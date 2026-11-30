@@ -94,5 +94,3 @@ psql $DATABASE_URL -f olap_queries.sql
 
 > **Database Engineer 2** — Proyek Sistem Pre-order Kantin UPN  
 > Tanggal: 2026-11-30
-
-<!-- Latihan Git Manual -->
