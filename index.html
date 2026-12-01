@@ -19,7 +19,6 @@
   <section id="view-landing" class="view active landing-stage">
     <canvas id="food-playground-canvas"></canvas>
 
-    <!-- Kontrol Mainan Makanan di Pojok Atas -->
     <div class="toy-toolbar">
       <div class="toy-counter" title="Klik atau lempar makanan yang melayang!">
         <span class="toy-dot"></span>
@@ -32,7 +31,6 @@
       </div>
     </div>
 
-    <!-- Pusat Layar: Logo YUPEND.png & Tombol Akses Utama -->
     <div class="landing-center-card">
       <div class="logo-showcase">
         <img
@@ -61,10 +59,9 @@
   </section>
 
   <!-- =========================================================
-       2. HALAMAN PEMBELI (TANPA LOGIN & TANPA E-WALLET)
+       2. HALAMAN PEMBELI
   ========================================================== -->
   <section id="view-buyer" class="view">
-    <!-- Top Navbar Pembeli -->
     <header class="buyer-navbar">
       <div class="nav-inner">
         <button type="button" id="btn-buyer-to-landing" class="brand-mini-btn" title="Kembali ke Dashboard Logo">
@@ -94,7 +91,7 @@
     </header>
 
     <main class="buyer-container">
-      <!-- TAB A: BERANDA, PETA UPN & DAFTAR STAND TERDAFTAR -->
+      <!-- TAB A: BERANDA, PETA UPN & DAFTAR STAND -->
       <div id="buyer-tab-home" class="buyer-subview active">
         <div class="hero-upn-grid">
           <div class="hero-intro-card">
@@ -102,7 +99,7 @@
             <h1>Makan enak di kampus, tanpa antre panjang.</h1>
             <p>
               Pilih stand yang telah terdaftar di area Fasilkom, FEB, atau Kantin Pusat. Bayar langsung lewat
-              <strong>QRIS Stand</strong>, unggah bukti transfer, dan ambil sesuai jam istirahat.
+              <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
             </p>
             <div class="hero-quick-stats">
               <div class="q-stat">
@@ -190,7 +187,6 @@
           <div id="buyer-stand-grid" class="stand-cards-grid"></div>
         </div>
 
-        <!-- Alur 3 Langkah di Bagian Bawah -->
         <div class="steps-banner-card">
           <div class="steps-title">Istirahatmu, bukan waktu antremu.</div>
           <div class="steps-grid">
@@ -205,14 +201,14 @@
               <span class="step-num">02</span>
               <div>
                 <strong>Isi data diri & scan QRIS</strong>
-                <p>Isi Nama Lengkap, NPM (10 angka), No. WA, jam ambil, lalu unggah bukti TF.</p>
+                <p>Isi Nama Lengkap, NPM (11 angka), No. WA, jam ambil, lalu unggah bukti TF.</p>
               </div>
             </div>
             <div class="step-item">
               <span class="step-num">03</span>
               <div>
-                <strong>Konfirmasi Bot WA & ambil</strong>
-                <p>Pedagang memverifikasi bukti TF dan pesanan siap diambil sesuai jadwal.</p>
+                <strong>Konfirmasi WhatsApp & ambil</strong>
+                <p>Klik langsung ke WhatsApp untuk mengirim konfirmasi dan ambil saat jam istirahat.</p>
               </div>
             </div>
           </div>
@@ -227,11 +223,9 @@
           </button>
         </div>
 
-        <!-- Header Profil Stand Terpilih -->
         <div id="selected-stand-banner" class="stand-detail-header"></div>
 
         <div class="stand-workspace-grid">
-          <!-- Kolom Kiri: Daftar Menu Stand -->
           <div class="stand-menu-column">
             <div class="menu-filter-top">
               <h3>Menu Tersedia di Stand Ini</h3>
@@ -245,7 +239,6 @@
             <div id="stand-menu-grid" class="menu-cards-grid"></div>
           </div>
 
-          <!-- Kolom Kanan: Keranjang & Form Data Diri Diisi Sendiri oleh Pembeli -->
           <aside class="checkout-sidebar-card">
             <div class="checkout-head">
               <h3>Keranjang & Data Pemesan</h3>
@@ -278,23 +271,23 @@
               </div>
 
               <div class="form-group">
-                <label for="buyer-npm">NPM (Wajib Pas 10 Angka) <span class="req">*</span></label>
+                <label for="buyer-npm">NPM (Wajib Pas 11 Angka) <span class="req">*</span></label>
                 <input
                   type="text"
                   id="buyer-npm"
                   class="input-control"
-                  placeholder="Ketik 10 digit NPM Anda"
+                  placeholder="Contoh: 25081010203"
                   inputmode="numeric"
-                  maxlength="10"
+                  maxlength="11"
                   required
                 />
-                <small class="field-hint" id="npm-digit-counter">Harus tepat 10 digit angka (0/10 digit).</small>
+                <small class="field-hint" id="npm-digit-counter">Harus tepat 11 digit angka (0/11 digit).</small>
                 <small class="field-error" id="err-buyer-npm"></small>
               </div>
 
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="buyer-wa">No. WhatsApp <span class="req">*</span></label>
+                  <label for="buyer-wa">No. WhatsApp Anda <span class="req">*</span></label>
                   <input
                     type="tel"
                     id="buyer-wa"
@@ -340,21 +333,21 @@
         </div>
       </div>
 
-      <!-- TAB C: PESANAN SAYA & STATUS KONFIRMASI BOT WA -->
+      <!-- TAB C: PESANAN SAYA (PRIVAT BERDASARKAN 11 DIGIT NPM + WA KLIK LANGSUNG) -->
       <div id="buyer-tab-orders" class="buyer-subview">
         <div class="section-head-row">
           <div>
-            <h2>Pesanan Saya & Konfirmasi Bot WA</h2>
-            <p>Pantau persetujuan pedagang atau cari berdasarkan NPM (10 angka)</p>
+            <h2>Pesanan Saya & Konfirmasi WhatsApp</h2>
+            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk melihat pesanan pribadi (pesanan pengguna lain disembunyikan).</p>
           </div>
           <div class="search-filter-bar">
             <input
               type="text"
               id="filter-order-npm"
               class="input-control"
-              placeholder="Filter NPM 10 angka..."
+              placeholder="Ketik 11 digit NPM Anda..."
               inputmode="numeric"
-              maxlength="10"
+              maxlength="11"
             />
           </div>
         </div>
@@ -389,7 +382,7 @@
 
         <form id="form-upload-proof" novalidate>
           <div class="form-group">
-            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 5MB) <span class="req">*</span></label>
+            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span class="req">*</span></label>
             <input
               type="file"
               id="input-proof-file"
@@ -407,7 +400,7 @@
           <div class="modal-footer-actions">
             <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
             <button type="submit" id="btn-submit-order-final" class="btn-primary">
-              Kirim Bukti TF & Konfirmasi WA
+              Kirim Bukti TF & Lanjut WA
             </button>
           </div>
         </form>
@@ -416,11 +409,10 @@
   </div>
 
   <!-- =========================================================
-       3. HALAMAN DAFTAR & LOGIN PEDAGANG (MULAI DARI KOSONG)
+       3. HALAMAN DAFTAR & LOGIN PEDAGANG
   ========================================================== -->
   <section id="view-merchant-auth" class="view">
     <div class="auth-split-layout">
-      <!-- Panel Kiri -->
       <div class="auth-left-panel">
         <div class="auth-brand-top">
           <img
@@ -436,15 +428,15 @@
           <span class="auth-kicker">PORTAL TENANT KANTIN UPN</span>
           <h2>Buka stand Anda.<br />Kelola menu mandiri.</h2>
           <p>
-            Daftarkan stand kantin Anda terlebih dahulu, unggah foto stand dan QRIS pembayaran,
-            lalu tambahkan menu makanan dan minuman agar dapat dipesan mahasiswa.
+            Daftarkan stand kantin Anda, unggah QRIS pembayaran (ukuran 20–200 KB), lalu tambahkan
+            menu makanan dan minuman beserta fotonya. Pesanan tiap toko bersifat privat.
           </p>
         </div>
 
         <div class="auth-illustration-box">
           <div class="illus-food-badge">🍛 🍗 🧋 🍜</div>
           <div class="illus-check-pill">
-            <span>&#10003;</span> 1 Akun Pedagang = 1 Stand Kantin UPN
+            <span>&#10003;</span> Data Pesanan Terisolasi Per Stand
           </div>
         </div>
 
@@ -453,7 +445,6 @@
         </div>
       </div>
 
-      <!-- Panel Kanan: Form Daftar Stand Baru / Login Pedagang -->
       <div class="auth-right-panel">
         <div class="auth-form-wrapper">
           <button type="button" id="btn-auth-back-buyer" class="btn-text-back">
@@ -468,7 +459,7 @@
           <!-- FORM REGISTRASI PEDAGANG BARU -->
           <form id="form-merchant-register" class="auth-form active" novalidate autocomplete="off">
             <h3>Daftarkan Stand Kantin Anda</h3>
-            <p class="auth-sub">Buat akun sendiri untuk membuka stand dan menambahkan menu makanan/minuman.</p>
+            <p class="auth-sub">Buat akun sendiri, unggah QRIS stand (20–200 KB), dan tambahkan menu Anda.</p>
 
             <div class="form-row-2">
               <div class="form-group">
@@ -552,31 +543,46 @@
             </div>
 
             <div class="form-group">
-              <label for="reg-email">Email Pedagang <span class="req">*</span></label>
+              <label for="reg-qris-file">Unggah Gambar QRIS Stand (Wajib 20 KB – 200 KB) <span class="req">*</span></label>
               <input
-                type="email"
-                id="reg-email"
-                class="input-control"
-                placeholder="nama@kantinkampus.id"
+                type="file"
+                id="reg-qris-file"
+                class="input-file-control"
+                accept="image/png, image/jpeg, image/webp"
                 required
               />
-              <small class="field-error" id="err-reg-email"></small>
+              <small class="field-hint">Format JPG/PNG/WEBP dengan ukuran file antara 20 KB hingga 200 KB.</small>
+              <small class="field-error" id="err-reg-qris"></small>
             </div>
 
-            <div class="form-group">
-              <label for="reg-pass">Buat Kata Sandi (Min. 6 Karakter) <span class="req">*</span></label>
-              <div class="password-input-wrap">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="reg-email">Email Pedagang <span class="req">*</span></label>
                 <input
-                  type="password"
-                  id="reg-pass"
+                  type="email"
+                  id="reg-email"
                   class="input-control"
-                  placeholder="Minimal 6 karakter"
-                  minlength="6"
+                  placeholder="nama@kantinkampus.id"
                   required
                 />
-                <button type="button" class="btn-toggle-pass" data-target="reg-pass">Lihat</button>
+                <small class="field-error" id="err-reg-email"></small>
               </div>
-              <small class="field-error" id="err-reg-pass"></small>
+
+              <div class="form-group">
+                <label for="reg-pass">Kata Sandi (Min. 6 Karakter) <span class="req">*</span></label>
+                <div class="password-input-wrap">
+                  <input
+                    type="password"
+                    id="reg-pass"
+                    class="input-control"
+                    placeholder="Minimal 6 karakter"
+                    minlength="6"
+                    required
+                  />
+                  <button type="button" class="btn-toggle-pass" data-target="reg-pass">Lihat</button>
+                </div>
+                <small class="field-error" id="err-reg-pass"></small>
+              </div>
             </div>
 
             <button type="submit" class="btn-primary btn-block">Daftar & Buka Portal Stand &rarr;</button>
@@ -585,7 +591,7 @@
           <!-- FORM LOGIN PEDAGANG -->
           <form id="form-merchant-login" class="auth-form" novalidate autocomplete="off">
             <h3>Masuk ke Portal Pedagang</h3>
-            <p class="auth-sub">Gunakan email dan kata sandi yang sudah Anda daftarkan.</p>
+            <p class="auth-sub">Gunakan email dan kata sandi stand Anda untuk melihat pesanan toko Anda.</p>
 
             <div class="form-group">
               <label for="login-email">Email Pedagang <span class="req">*</span></label>
@@ -626,7 +632,6 @@
   ========================================================== -->
   <section id="view-merchant" class="view">
     <div class="merchant-layout">
-      <!-- Sidebar Kiri Ruang Penjual -->
       <aside class="merchant-sidebar">
         <div class="sidebar-top">
           <div class="sidebar-brand">
@@ -675,9 +680,7 @@
         </div>
       </aside>
 
-      <!-- Konten Utama Portal Pedagang -->
       <div class="merchant-main">
-        <!-- Top Header Portal Tenant -->
         <header class="merchant-topbar">
           <div>
             <span class="topbar-portal-label">Portal Tenant &bull; <span id="topbar-area-label">Kantin UPN</span></span>
@@ -714,9 +717,9 @@
 
           <div class="kpi-cards-grid">
             <div class="kpi-card">
-              <span>Pesanan Hari Ini</span>
+              <span>Pesanan Toko Ini</span>
               <strong id="kpi-total-orders">0</strong>
-              <small>Total transaksi masuk</small>
+              <small>Khusus stand Anda</small>
             </div>
             <div class="kpi-card">
               <span>Menunggu / Disiapkan</span>
@@ -736,7 +739,6 @@
           </div>
 
           <div class="dashboard-mid-grid">
-            <!-- Grafik Batang Mingguan -->
             <div class="white-panel-card">
               <div class="panel-card-head">
                 <div>
@@ -748,13 +750,12 @@
               <div id="weekly-bar-chart" class="bar-chart-area"></div>
             </div>
 
-            <!-- Kartu Langkah Cepat Tenant -->
             <div class="sage-highlight-card">
               <span class="yellow-tag">LANGKAH AWAL TENANT</span>
-              <h3>Lengkapi Menu & Foto QRIS</h3>
+              <h3>Lengkapi Menu & Foto Produk</h3>
               <p>
-                Menu yang Anda tambahkan pada tab <strong>Kelola Menu & Stok</strong> akan langsung
-                muncul di katalog pembeli.
+                Setiap menu wajib memiliki foto produk (ukuran <strong>20 KB – 200 KB</strong>) agar
+                tampil menarik di halaman pembeli.
               </p>
               <button type="button" id="btn-dash-to-menu" class="btn-primary">
                 Kelola Menu Sekarang &rarr;
@@ -762,10 +763,9 @@
             </div>
           </div>
 
-          <!-- Tabel Pesanan Terbaru -->
           <div class="white-panel-card">
             <div class="panel-card-head">
-              <h3>Pesanan Terbaru</h3>
+              <h3>Pesanan Terbaru Stand Anda</h3>
               <button type="button" id="btn-dash-all-orders" class="btn-soft btn-sm">Lihat Semua &rarr;</button>
             </div>
             <div class="table-responsive">
@@ -785,13 +785,13 @@
           </div>
         </div>
 
-        <!-- M-TAB 2: PESANAN MASUK (VERIFIKASI QRIS & BOT WA) -->
+        <!-- M-TAB 2: PESANAN MASUK (KHUSUS STAND YANG SEDANG LOGIN) -->
         <div id="m-tab-orders" class="merchant-subview">
           <div class="m-page-header">
             <div>
               <span class="breadcrumb-tiny">TENANT / PESANAN MASUK</span>
-              <h2>Pesanan Masuk</h2>
-              <p>Verifikasi bukti transfer QRIS mahasiswa, kirim konfirmasi Bot WA, atau tolak pesanan.</p>
+              <h2>Pesanan Masuk Stand Anda</h2>
+              <p>Hanya pesanan untuk stand Anda yang tampil di sini. Verifikasi bukti QRIS atau hubungi WA pembeli.</p>
             </div>
             <div class="filter-pills-row">
               <button type="button" class="order-filter-pill active" data-ostatus="ALL">Semua</button>
@@ -810,7 +810,7 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / KELOLA MENU</span>
               <h2>Kelola Menu & Pengaturan Stok</h2>
-              <p>Tambahkan produk makanan/minuman beserta foto, batas pemesanan, dan atur stok cepat.</p>
+              <p>Setiap menu wajib mengunggah foto produk berukuran <strong>20 KB – 200 KB</strong>.</p>
             </div>
             <div class="menu-sub-tabs">
               <button type="button" id="btn-sub-menu-list" class="sub-tab-btn active">Daftar & Tambah Menu</button>
@@ -818,7 +818,6 @@
             </div>
           </div>
 
-          <!-- Sub-Panel 3A: Form Tambah/Edit Menu + Tabel Menu -->
           <div id="panel-menu-crud" class="menu-crud-grid">
             <div class="white-panel-card">
               <div class="panel-card-head">
@@ -911,13 +910,14 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="menu-photo-file">Foto Produk (Upload JPG/PNG, Maks. 5MB)</label>
+                  <label for="menu-photo-file">Foto Produk (Wajib 20 KB – 200 KB) <span class="req">*</span></label>
                   <input
                     type="file"
                     id="menu-photo-file"
                     class="input-file-control"
                     accept="image/png, image/jpeg, image/webp"
                   />
+                  <small class="field-hint">Format JPG/PNG/WEBP, ukuran file wajib antara 20 KB sampai 200 KB.</small>
                   <small class="field-error" id="err-menu-photo"></small>
                   <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
                     <img id="menu-photo-preview" src="" alt="Preview Menu" />
@@ -930,7 +930,6 @@
               </form>
             </div>
 
-            <!-- Daftar Menu Etalase -->
             <div class="white-panel-card">
               <div class="panel-card-head">
                 <h3>Daftar Menu Stand Anda</h3>
@@ -953,7 +952,6 @@
             </div>
           </div>
 
-          <!-- Sub-Panel 3B: Pengaturan Stok Cepat (At The Stock) -->
           <div id="panel-at-the-stock" class="white-panel-card" style="display: none;">
             <div class="panel-card-head">
               <div>
@@ -985,7 +983,7 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / RIWAYAT & ANALITIK</span>
               <h2>Laporan Penjualan & Ekspor Arsip</h2>
-              <p>Ringkasan omzet harian (OLAP ROLLUP), peringkat menu terlaris (RANK), dan ekspor data.</p>
+              <p>Ringkasan omzet harian khusus stand Anda (OLAP ROLLUP), peringkat menu terlaris, dan ekspor data.</p>
             </div>
             <div class="export-btn-group">
               <button type="button" id="btn-export-csv" class="btn-primary btn-sm">
@@ -1021,7 +1019,7 @@
           </div>
 
           <div class="white-panel-card" style="margin-top: 20px;">
-            <h3>Semua Riwayat Transaksi</h3>
+            <h3>Semua Riwayat Transaksi Stand Anda</h3>
             <div class="table-responsive">
               <table class="clean-table">
                 <thead>
@@ -1040,18 +1038,17 @@
           </div>
         </div>
 
-        <!-- M-TAB 5: PROFIL TOKO, FOTO STAND & QRIS PEMBAYARAN -->
+        <!-- M-TAB 5: PROFIL TOKO, FOTO STAND & QRIS PEMBAYARAN (20-200 KB) -->
         <div id="m-tab-profile" class="merchant-subview">
           <div class="m-page-header">
             <div>
               <span class="breadcrumb-tiny">TENANT / PROFIL TOKO</span>
               <h2>Profil Toko, Foto Stand & QRIS</h2>
-              <p>Lengkapi identitas warung, lokasi lapak kantin UPN, foto stand, dan kode QRIS pembayaran.</p>
+              <p>Semua unggahan gambar (Foto Pedagang, Foto Toko, QRIS Stand) wajib berukuran <strong>20 KB – 200 KB</strong>.</p>
             </div>
           </div>
 
           <form id="form-merchant-profile" class="profile-layout-grid" novalidate>
-            <!-- Kolom Kiri: Data Teks Toko & Pedagang -->
             <div class="white-panel-card">
               <h3>Informasi Toko & Pedagang</h3>
 
@@ -1097,7 +1094,7 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="prof-phone">No. HP / WhatsApp <span class="req">*</span></label>
+                  <label for="prof-phone">No. HP / WhatsApp Stand <span class="req">*</span></label>
                   <input type="tel" id="prof-phone" class="input-control" inputmode="numeric" maxlength="14" required />
                   <small class="field-error" id="err-prof-phone"></small>
                 </div>
@@ -1123,17 +1120,16 @@
               <button type="submit" class="btn-primary">Simpan Perubahan Profil</button>
             </div>
 
-            <!-- Kolom Kanan: Upload Foto Pedagang, Foto Toko & QRIS Stand -->
             <div class="white-panel-card">
               <h3>Media Toko & QRIS Pembayaran</h3>
-              <p class="muted-sub">Unggah foto asli stand dan QRIS Anda agar tampil di halaman pembeli.</p>
+              <p class="muted-sub">Wajib format JPG/PNG/WEBP dengan ukuran file <strong>20 KB – 200 KB</strong>.</p>
 
               <div class="media-upload-stack">
                 <div class="media-slot-card">
                   <img id="prev-prof-owner" src="" alt="Foto Pedagang" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>Foto Pedagang</strong>
-                    <small>JPG / PNG (Maks. 5MB)</small>
+                    <small>Ukuran file: 20 KB – 200 KB</small>
                     <input type="file" id="file-prof-owner" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
@@ -1142,7 +1138,7 @@
                   <img id="prev-prof-shop" src="" alt="Foto Toko" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>Foto Toko / Stand</strong>
-                    <small>Ditampilkan pada kartu stand pembeli</small>
+                    <small>Ukuran file: 20 KB – 200 KB</small>
                     <input type="file" id="file-prof-shop" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
@@ -1151,7 +1147,7 @@
                   <img id="prev-prof-qris" src="" alt="QRIS Stand" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>QRIS Pembayaran Stand</strong>
-                    <small>Dipindai mahasiswa saat checkout</small>
+                    <small>Ukuran file: 20 KB – 200 KB</small>
                     <input type="file" id="file-prof-qris" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
@@ -1177,7 +1173,7 @@
     </div>
   </div>
 
- <!-- CDN Supabase JS v2 -->
+  <!-- CDN Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>

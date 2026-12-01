@@ -1,7 +1,9 @@
 /* =========================================================
    YUPIEN CLICK! — TERHUBUNG KE SUPABASE POSTGRESQL + REALTIME
-   - Bagian Pedagang mulai dari kosong (Daftar Stand -> Tambah Menu)
-   - Bagian Pembeli diisi mandiri dengan Error Handling lengkap
+   - NPM wajib tepat 11 digit angka
+   - Konfirmasi WA bisa diketik nomor tujuan sendiri & langsung klik wa.me
+   - Privasi pesanan terisolasi per toko (merchant) & per NPM pembeli
+   - Setiap menu wajib punya gambar & unggahan QRIS/menu wajib 20–200 KB
 ========================================================= */
 
 (() => {
@@ -25,7 +27,7 @@
     : null;
 
   // =========================================================
-  // 2. GENERATOR ILUSTRASI DEFAULT (SAAT PEDAGANG BELUM UPLOAD FOTO)
+  // 2. GENERATOR ILUSTRASI DEFAULT PROFIL
   // =========================================================
   function createIllustrationSvg(bg, accent, emoji, title) {
     const safeTitle = String(title || "").slice(0, 22);
@@ -74,13 +76,14 @@
   }
 
   // =========================================================
-  // 3. STATE MEMORI LOKAL (DISINKRONKAN DARI SUPABASE)
+  // 3. STATE MEMORI LOKAL (TERISOLASI PER TOKO & PER NPM)
   // =========================================================
   let appState = {
     currentMerchantId: localStorage.getItem(SESSION_MERCHANT_KEY) || null,
     merchants: [],
     products: [],
-    orders: []
+    merchantOrders: [], // Hanya pesanan milik stand yang sedang login
+    buyerOrders: []     // Hanya pesanan milik NPM 11 digit yang dicari pembeli
   };
 
   let selectedAreaFilter = "ALL";
@@ -96,11 +99,12 @@
       localStorage.setItem(SESSION_MERCHANT_KEY, merchantId);
     } else {
       localStorage.removeItem(SESSION_MERCHANT_KEY);
+      appState.merchantOrders = [];
     }
   }
 
   // =========================================================
-  // 4. SINKRONISASI DATA SUPABASE (READ & REALTIME)
+  // 4. SINKRONISASI DATA SUPABASE (DENGAN PRIVASI PESANAN)
   // =========================================================
   function mapMerchantFromDb(row) {
     return {
@@ -164,19 +168,44 @@
     }
 
     try {
-      const [mRes, pRes, oRes] = await Promise.all([
+      // Ambil daftar stand dan menu untuk katalog publik
+      const [mRes, pRes] = await Promise.all([
         db.from("merchants").select("*").order("created_at", { ascending: true }),
-        db.from("products").select("*").order("created_at", { ascending: true }),
-        db.from("orders").select("*").order("created_at", { ascending: false })
+        db.from("products").select("*").order("created_at", { ascending: true })
       ]);
 
       if (mRes.error) throw mRes.error;
       if (pRes.error) throw pRes.error;
-      if (oRes.error) throw oRes.error;
 
       appState.merchants = (mRes.data || []).map(mapMerchantFromDb);
       appState.products = (pRes.data || []).map(mapProductFromDb);
-      appState.orders = (oRes.data || []).map(mapOrderFromDb);
+
+      // PRIVASI PEDAGANG: Tarik pesanan HANYA untuk stand yang sedang login
+      if (appState.currentMerchantId) {
+        const { data: moData, error: moErr } = await db
+          .from("orders")
+          .select("*")
+          .eq("merchant_id", appState.currentMerchantId)
+          .order("created_at", { ascending: false });
+        if (moErr) throw moErr;
+        appState.merchantOrders = (moData || []).map(mapOrderFromDb);
+      } else {
+        appState.merchantOrders = [];
+      }
+
+      // PRIVASI PEMBELI: Tarik pesanan HANYA jika NPM 11 digit diketik
+      const buyerNpmLookup = (document.getElementById("filter-order-npm")?.value || "").trim();
+      if (/^\d{11}$/.test(buyerNpmLookup)) {
+        const { data: boData, error: boErr } = await db
+          .from("orders")
+          .select("*")
+          .eq("npm", buyerNpmLookup)
+          .order("created_at", { ascending: false });
+        if (boErr) throw boErr;
+        appState.buyerOrders = (boData || []).map(mapOrderFromDb);
+      } else {
+        appState.buyerOrders = [];
+      }
 
       refreshActiveUi();
     } catch (err) {
@@ -221,7 +250,7 @@
   }
 
   // =========================================================
-  // 5. UTILITAS HELPER & KOMPRESI GAMBAR
+  // 5. UTILITAS HELPER & VALIDASI GAMBAR (20 KB – 200 KB)
   // =========================================================
   function formatRupiah(num) {
     const clean = Number(num) || 0;
@@ -237,6 +266,17 @@
       .replace(/'/g, "&#039;");
   }
 
+  function formatWhatsAppTarget(rawPhone) {
+    const digits = String(rawPhone || "").replace(/\D/g, "");
+    if (digits.startsWith("08") && digits.length >= 10 && digits.length <= 14) {
+      return "62" + digits.slice(1);
+    }
+    if (digits.startsWith("628") && digits.length >= 11 && digits.length <= 15) {
+      return digits;
+    }
+    return null;
+  }
+
   function showToast(message, type = "success") {
     const container = document.getElementById("toast-container");
     if (!container) return;
@@ -248,7 +288,7 @@
       toast.style.opacity = "0";
       toast.style.transform = "translateY(-8px)";
       setTimeout(() => toast.remove(), 220);
-    }, 3400);
+    }, 3600);
   }
 
   function setFieldError(inputId, errorId, message) {
@@ -270,7 +310,8 @@
     pairs.forEach(([inputId, errId]) => setFieldError(inputId, errId, ""));
   }
 
-  function processAndCompressImage(file, maxWidth = 480, quality = 0.72) {
+  // Validasi ketat ukuran file gambar antara 20 KB hingga 200 KB (untuk Foto Menu & QRIS Stand)
+  function validateAndReadImage20to200KB(file) {
     return new Promise((resolve, reject) => {
       if (!file) {
         reject(new Error("File gambar belum dipilih."));
@@ -281,16 +322,46 @@
         reject(new Error("Format gambar wajib JPG, PNG, atau WEBP."));
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        reject(new Error("Ukuran file maksimal 5 MB."));
+
+      const sizeKB = file.size / 1024;
+      if (sizeKB < 20 || sizeKB > 200) {
+        reject(
+          new Error(
+            `Ukuran file Anda ${sizeKB.toFixed(1)} KB. Wajib antara 20 KB – 200 KB.`
+          )
+        );
         return;
       }
 
       const reader = new FileReader();
       reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      reader.onload = (e) => resolve(e.target.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Kompresi untuk bukti transfer QRIS pembeli (maks 2 MB)
+  function processTransferProofImage(file, maxWidth = 480, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error("Bukti transfer belum dipilih."));
+        return;
+      }
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        reject(new Error("Format bukti transfer wajib JPG, PNG, atau WEBP."));
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        reject(new Error("Ukuran file bukti transfer maksimal 2 MB."));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca bukti transfer."));
       reader.onload = (e) => {
         const img = new Image();
-        img.onerror = () => reject(new Error("File gambar rusak atau tidak valid."));
+        img.onerror = () => reject(new Error("Gambar bukti transfer rusak."));
         img.onload = () => {
           const canvas = document.createElement("canvas");
           let width = img.width;
@@ -550,7 +621,7 @@
   }
 
   // =========================================================
-  // 7. LOGIKA HALAMAN PEMBELI (DIISI SENDIRI + ERROR HANDLING)
+  // 7. LOGIKA HALAMAN PEMBELI (NPM 11 ANGKA & PRIVASI PESANAN)
   // =========================================================
   function switchBuyerSubtab(tabName) {
     document.querySelectorAll(".b-nav-item").forEach((btn) => {
@@ -587,7 +658,7 @@
           <h3>Belum Ada Stand Kantin yang Terdaftar</h3>
           <p>
             Daftar stand dan menu masih kosong di database Supabase. Silakan pedagang mendaftarkan stand
-            melalui Portal Pedagang, lalu stand beserta menunya akan langsung muncul di semua perangkat.
+            melalui Portal Pedagang, lalu stand beserta menunya akan otomatis muncul di halaman ini.
           </p>
           <button type="button" id="btn-empty-goto-merchant" class="btn-primary">
             Daftarkan Stand di Portal Pedagang &rarr;
@@ -863,9 +934,10 @@
   function updateNpmCounterHint(val) {
     const hintEl = document.getElementById("npm-digit-counter");
     if (!hintEl) return;
-    hintEl.textContent = `Harus tepat 10 digit angka (${val.length}/10 digit).`;
+    hintEl.textContent = `Harus tepat 11 digit angka (${val.length}/11 digit).`;
   }
 
+  // Validasi Form Pembeli: NPM wajib pas 11 digit angka
   function validateBuyerCheckoutForm() {
     clearErrors([
       ["buyer-name", "err-buyer-name"],
@@ -896,15 +968,19 @@
     }
 
     if (!npm) {
-      setFieldError("buyer-npm", "err-buyer-npm", "NPM wajib diisi (10 digit angka).");
+      setFieldError("buyer-npm", "err-buyer-npm", "NPM wajib diisi (tepat 11 digit angka).");
       isValid = false;
-    } else if (!/^\d{10}$/.test(npm)) {
-      setFieldError("buyer-npm", "err-buyer-npm", `NPM wajib tepat 10 digit angka (saat ini baru ${npm.length} digit).`);
+    } else if (!/^\d{11}$/.test(npm)) {
+      setFieldError(
+        "buyer-npm",
+        "err-buyer-npm",
+        `NPM wajib pas 11 digit angka, tidak boleh kurang atau lebih (saat ini ${npm.length} digit).`
+      );
       isValid = false;
     }
 
     if (!wa) {
-      setFieldError("buyer-wa", "err-buyer-wa", "Nomor WhatsApp wajib diisi.");
+      setFieldError("buyer-wa", "err-buyer-wa", "Nomor WhatsApp Anda wajib diisi.");
       isValid = false;
     } else if (!/^08\d{8,12}$/.test(wa)) {
       setFieldError("buyer-wa", "err-buyer-wa", "No. WA wajib diawali 08 dan berisi 10–14 digit angka.");
@@ -928,7 +1004,7 @@
     }
 
     if (!isValid) {
-      showToast("Lengkapi data diri Anda dengan benar sesuai petunjuk merah.", "error");
+      showToast("Periksa kembali data diri Anda yang bertanda merah.", "error");
       return null;
     }
 
@@ -985,9 +1061,8 @@
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      const compressedProof = await processAndCompressImage(file, 460, 0.72);
+      const compressedProof = await processTransferProofImage(file, 460, 0.72);
 
-      // Verifikasi stok terbaru langsung dari Supabase sebelum transaksi ACID
       for (const item of pendingCheckoutPayload.items) {
         const { data: latestProd, error: fetchErr } = await db
           .from("products")
@@ -1000,7 +1075,6 @@
         }
       }
 
-      // Kurangi stok masing-masing produk di Supabase
       for (const item of pendingCheckoutPayload.items) {
         const currentProd = appState.products.find((p) => p.id === item.productId);
         const nextStock = Math.max(0, (currentProd ? currentProd.stock : item.qty) - item.qty);
@@ -1015,12 +1089,13 @@
       const now = new Date();
       const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
       const dateStr = now.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      const buyerNpm = pendingCheckoutPayload.npm;
 
       const { error: insertErr } = await db.from("orders").insert({
         id: orderId,
         merchant_id: pendingCheckoutPayload.merchantId,
         buyer_name: pendingCheckoutPayload.buyerName,
-        npm: pendingCheckoutPayload.npm,
+        npm: buyerNpm,
         wa: pendingCheckoutPayload.wa,
         pickup_time: pendingCheckoutPayload.pickupTime,
         note: pendingCheckoutPayload.note,
@@ -1042,8 +1117,12 @@
       updateNpmCounterHint("");
       renderBuyerCart();
 
+      // Otomatis isi pencarian NPM pribadi agar pembeli langsung melihat pesanannya & klik WA
+      const npmFilterEl = document.getElementById("filter-order-npm");
+      if (npmFilterEl) npmFilterEl.value = buyerNpm;
+
       await syncAllFromSupabase();
-      showToast(`Pesanan ${orderId} tersimpan ke database! Menunggu verifikasi pedagang.`);
+      showToast(`Pesanan ${orderId} tersimpan! Silakan ketik/cek nomor WA dan klik tombol WhatsApp.`);
       switchBuyerSubtab("orders");
     } catch (err) {
       setFieldError("input-proof-file", "err-proof-file", err.message);
@@ -1055,34 +1134,44 @@
 
   function updateBuyerOrderBadge() {
     const badge = document.getElementById("buyer-order-count");
-    if (badge) badge.textContent = String(appState.orders.length);
+    if (badge) badge.textContent = String(appState.buyerOrders.length);
   }
 
+  // Render Pesanan Pembeli (Privat 11 Digit NPM + Input Nomor WA Sendiri + Klik Langsung)
   function renderBuyerOrders() {
     const container = document.getElementById("buyer-orders-list");
     if (!container) return;
 
     const npmQuery = (document.getElementById("filter-order-npm")?.value || "").trim();
-    const list = appState.orders.filter((o) => !npmQuery || o.npm.includes(npmQuery));
 
-    if (list.length === 0) {
+    if (!/^\d{11}$/.test(npmQuery)) {
       container.innerHTML = `
         <div class="empty-state-banner">
-          <h3>Belum Ada Pesanan</h3>
-          <p>Silakan pilih stand yang tersedia dan buat pesanan Anda terlebih dahulu.</p>
+          <h3>Masukkan 11 Digit NPM Anda</h3>
+          <p>
+            Demi privasi, daftar pesanan tidak ditampilkan secara umum. Ketik tepat <strong>11 digit NPM Anda</strong>
+            (${npmQuery.length}/11 digit) pada kolom pencarian di atas untuk melihat pesanan Anda dan mengirim konfirmasi WhatsApp.
+          </p>
         </div>
       `;
       return;
     }
 
-    container.innerHTML = list
+    if (appState.buyerOrders.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state-banner">
+          <h3>Tidak Ada Pesanan untuk NPM ${escapeHtml(npmQuery)}</h3>
+          <p>Pastikan 11 digit NPM sudah sesuai dengan yang Anda masukkan saat checkout.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = appState.buyerOrders
       .map((o) => {
         const merchant = appState.merchants.find((m) => m.id === o.merchantId);
         const shopName = merchant ? merchant.shopName : "Stand Kantin";
-        const phoneIntl = merchant ? merchant.phone.replace(/^0/, "62") : "6281234567890";
-        const waText = encodeURIComponent(
-          `Halo ${shopName}, saya ${o.buyerName} (NPM ${o.npm}) sudah bayar QRIS untuk pesanan *${o.id}* senilai ${formatRupiah(o.total)}. Jam ambil pukul ${o.pickupTime}.`
-        );
+        const defaultWa = merchant ? merchant.phone : "";
 
         let badgeClass = "st-wait";
         if (o.status === "Sedang Disiapkan") badgeClass = "st-prep";
@@ -1098,29 +1187,84 @@
             <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px;">
               Pemesan: <strong>${escapeHtml(o.buyerName)}</strong> (NPM ${escapeHtml(o.npm)}) &bull; Ambil <strong>${escapeHtml(o.pickupTime)}</strong>
             </p>
-            <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:10px;">
+            <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:12px;">
               ${o.items.map((it) => `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah(it.price * it.qty)})</li>`).join("")}
             </ul>
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid #E6E2D6;">
+
+            <!-- Input Nomor WA Tujuan Bisa Diketik Sendiri + Klik Langsung -->
+            <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
+              <label style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
+                No. WhatsApp Tujuan Konfirmasi (Bisa ketik nomor sendiri):
+              </label>
+              <div style="display:flex; gap:8px;">
+                <input
+                  type="tel"
+                  id="wa-target-${escapeHtml(o.id)}"
+                  class="input-control"
+                  style="padding:7px 10px; font-size:0.84rem;"
+                  value="${escapeHtml(defaultWa)}"
+                  placeholder="Ketik 08xxxxxxxxxx..."
+                  maxlength="15"
+                />
+                <button
+                  type="button"
+                  class="btn-primary btn-sm btn-direct-wa"
+                  data-oid="${escapeHtml(o.id)}"
+                  style="white-space:nowrap;"
+                >
+                  Klik Kirim WA &nearr;
+                </button>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #E6E2D6;">
               <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
-              <a
-                href="https://wa.me/${phoneIntl}?text=${waText}"
-                target="_blank"
-                rel="noopener"
-                class="btn-soft btn-sm"
-                style="text-decoration:none;"
-              >
-                ${o.waConfirmed ? "&#10003; Terkonfirmasi Bot WA" : "Kirim Bukti ke Bot WA &nearr;"}
-              </a>
+              <span style="font-size:0.78rem; font-weight:700; color:${o.waConfirmed ? "#16442E" : "#854D0E"};">
+                ${o.waConfirmed ? "&#10003; Diterima Pedagang" : "Menunggu Verifikasi"}
+              </span>
             </div>
           </article>
         `;
       })
       .join("");
+
+    // Event klik langsung menuju WhatsApp sesuai nomor yang diketik user
+    container.querySelectorAll(".btn-direct-wa").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const oid = btn.dataset.oid;
+        const order = appState.buyerOrders.find((x) => x.id === oid);
+        if (!order) return;
+
+        const inputEl = document.getElementById(`wa-target-${oid}`);
+        const typedWa = (inputEl?.value || "").trim();
+        const intlPhone = formatWhatsAppTarget(typedWa);
+
+        if (!intlPhone) {
+          showToast("Nomor WhatsApp tujuan tidak valid! Ketik nomor diawali 08 atau 628.", "error");
+          inputEl?.focus();
+          return;
+        }
+
+        const merchant = appState.merchants.find((m) => m.id === order.merchantId);
+        const shopName = merchant ? merchant.shopName : "Stand Kantin";
+        const itemSummary = order.items.map((it) => `${it.qty}x ${it.name}`).join(", ");
+        const waMessage = encodeURIComponent(
+          `Halo ${shopName}, konfirmasi pesanan *${order.id}*\n` +
+            `Nama: ${order.buyerName}\n` +
+            `NPM: ${order.npm}\n` +
+            `Menu: ${itemSummary}\n` +
+            `Total QRIS: ${formatRupiah(order.total)}\n` +
+            `Jam Ambil: ${order.pickupTime}\n` +
+            `Bukti transfer sudah diunggah di YUPIEN CLICK!.`
+        );
+
+        window.open(`https://wa.me/${intlPhone}?text=${waMessage}`, "_blank", "noopener");
+      });
+    });
   }
 
   // =========================================================
-  // 8. AUTH PEDAGANG (DAFTAR STAND BARU & LOGIN KE SUPABASE)
+  // 8. AUTH PEDAGANG (DAFTAR STAND + QRIS 20-200 KB & LOGIN)
   // =========================================================
   function openMerchantAuthView(defaultMode = "register") {
     const regTab = document.getElementById("tab-btn-register");
@@ -1152,6 +1296,7 @@
       ["reg-area", "err-reg-area"],
       ["reg-lapak", "err-reg-lapak"],
       ["reg-phone", "err-reg-phone"],
+      ["reg-qris-file", "err-reg-qris"],
       ["reg-email", "err-reg-email"],
       ["reg-pass", "err-reg-pass"]
     ]);
@@ -1162,6 +1307,7 @@
     const area = document.getElementById("reg-area").value;
     const lapak = document.getElementById("reg-lapak").value.trim();
     const phone = document.getElementById("reg-phone").value.trim();
+    const qrisFile = document.getElementById("reg-qris-file").files?.[0];
     const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-pass").value;
 
@@ -1194,6 +1340,10 @@
       setFieldError("reg-phone", "err-reg-phone", "No. HP wajib diawali 08 dan berisi 10–14 digit angka.");
       valid = false;
     }
+    if (!qrisFile) {
+      setFieldError("reg-qris-file", "err-reg-qris", "Gambar QRIS stand wajib diunggah (ukuran 20 KB – 200 KB).");
+      valid = false;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFieldError("reg-email", "err-reg-email", "Masukkan alamat email yang valid.");
       valid = false;
@@ -1208,6 +1358,15 @@
 
     if (!valid) {
       showToast("Periksa kembali data pendaftaran stand Anda.", "error");
+      return;
+    }
+
+    let qrisDataUrl = "";
+    try {
+      qrisDataUrl = await validateAndReadImage20to200KB(qrisFile);
+    } catch (err) {
+      setFieldError("reg-qris-file", "err-reg-qris", err.message);
+      showToast(err.message, "error");
       return;
     }
 
@@ -1233,7 +1392,7 @@
       is_open: true,
       owner_photo: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", ownerName),
       shop_photo: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", shopName),
-      qris_photo: createQrisSvg(shopName, lapak)
+      qris_photo: qrisDataUrl
     });
 
     if (error) {
@@ -1244,7 +1403,7 @@
     setActiveMerchantSession(newId);
     document.getElementById("form-merchant-register").reset();
     await syncAllFromSupabase();
-    showToast(`Stand "${shopName}" berhasil tersimpan di Supabase! Silakan tambahkan menu Anda.`);
+    showToast(`Stand "${shopName}" berhasil terdaftar! Silakan tambahkan menu makanan/minuman Anda.`);
     enterMerchantPortal("menu");
   }
 
@@ -1297,7 +1456,7 @@
   }
 
   // =========================================================
-  // 9. PORTAL PEDAGANG (CRUD SUPABASE)
+  // 9. PORTAL PEDAGANG (PESANAN TERISOLASI PER TOKO & MENU WAJIB GAMBAR 20-200 KB)
   // =========================================================
   function enterMerchantPortal(initialSubtab = "dashboard") {
     const merchant = getActiveMerchant();
@@ -1326,7 +1485,7 @@
       statusText.textContent = merchant.isOpen ? "Toko Buka" : "Toko Tutup";
     }
 
-    const pendingCount = appState.orders.filter(
+    const pendingCount = appState.merchantOrders.filter(
       (o) => o.merchantId === merchant.id && o.status === "Menunggu Konfirmasi"
     ).length;
     const badge = document.getElementById("sidebar-pending-badge");
@@ -1354,7 +1513,7 @@
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const orders = appState.orders.filter((o) => o.merchantId === merchant.id);
+    const orders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
     const activeOrders = orders.filter(
       (o) => o.status === "Menunggu Konfirmasi" || o.status === "Sedang Disiapkan"
     );
@@ -1427,7 +1586,7 @@
     const container = document.getElementById("merchant-incoming-list");
     if (!merchant || !container) return;
 
-    const orders = appState.orders.filter(
+    const orders = appState.merchantOrders.filter(
       (o) =>
         o.merchantId === merchant.id &&
         (merchantOrderFilter === "ALL" || o.status === merchantOrderFilter)
@@ -1439,58 +1598,72 @@
     }
 
     container.innerHTML = orders
-      .map(
-        (o) => `
-        <div class="incoming-card">
-          <div>
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px;">
-              <strong>#${escapeHtml(o.id)}</strong>
-              <span>&bull; ${escapeHtml(o.buyerName)} (NPM ${escapeHtml(o.npm)})</span>
-              <span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
-            </div>
-            <p style="font-size:0.86rem; margin-bottom:4px;">
-              ${o.items.map((i) => `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}`).join(" &bull; ")}
-            </p>
-            <small style="color:#5C6B62;">
-              Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull; WA: ${escapeHtml(o.wa)}
-              ${o.note ? ` &bull; Catatan: "${escapeHtml(o.note)}"` : ""}
-            </small>
-          </div>
+      .map((o) => {
+        const buyerIntlWa = formatWhatsAppTarget(o.wa) || "6281234567890";
+        const waReplyText = encodeURIComponent(
+          `Halo ${o.buyerName} (NPM ${o.npm}), pesanan *${o.id}* di *${merchant.shopName}* telah kami konfirmasi dan sedang disiapkan untuk diambil pukul ${o.pickupTime}.`
+        );
 
-          <div style="text-align:right;">
-            <strong style="display:block; font-size:1.15rem; color:#133C29; margin-bottom:8px;">
-              ${formatRupiah(o.total)}
-            </strong>
-            <div class="incoming-actions">
-              <button type="button" class="btn-soft btn-sm btn-view-proof" data-oid="${o.id}">
-                Lihat Bukti TF QRIS
-              </button>
-              ${
-                o.status === "Menunggu Konfirmasi"
-                  ? `
-                    <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${o.id}">
-                      Terima & Kirim WA
-                    </button>
-                    <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" style="width:auto;" data-oid="${o.id}">
-                      Tolak (Rollback)
-                    </button>
-                  `
-                  : ""
-              }
-              ${
-                o.status === "Sedang Disiapkan"
-                  ? `
-                    <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${o.id}">
-                      Tandai Selesai Diambil
-                    </button>
-                  `
-                  : ""
-              }
+        return `
+          <div class="incoming-card">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px;">
+                <strong>#${escapeHtml(o.id)}</strong>
+                <span>&bull; ${escapeHtml(o.buyerName)} (NPM ${escapeHtml(o.npm)})</span>
+                <span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
+              </div>
+              <p style="font-size:0.86rem; margin-bottom:4px;">
+                ${o.items.map((i) => `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}`).join(" &bull; ")}
+              </p>
+              <small style="color:#5C6B62;">
+                Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull; WA Pembeli: ${escapeHtml(o.wa)}
+                ${o.note ? ` &bull; Catatan: "${escapeHtml(o.note)}"` : ""}
+              </small>
+            </div>
+
+            <div style="text-align:right;">
+              <strong style="display:block; font-size:1.15rem; color:#133C29; margin-bottom:8px;">
+                ${formatRupiah(o.total)}
+              </strong>
+              <div class="incoming-actions">
+                <button type="button" class="btn-soft btn-sm btn-view-proof" data-oid="${o.id}">
+                  Lihat Bukti TF QRIS
+                </button>
+                <a
+                  href="https://wa.me/${buyerIntlWa}?text=${waReplyText}"
+                  target="_blank"
+                  rel="noopener"
+                  class="btn-soft btn-sm"
+                  style="text-decoration:none;"
+                >
+                  Chat WA Pembeli &nearr;
+                </a>
+                ${
+                  o.status === "Menunggu Konfirmasi"
+                    ? `
+                      <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${o.id}">
+                        Terima Pesanan
+                      </button>
+                      <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" style="width:auto;" data-oid="${o.id}">
+                        Tolak (Rollback)
+                      </button>
+                    `
+                    : ""
+                }
+                ${
+                  o.status === "Sedang Disiapkan"
+                    ? `
+                      <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${o.id}">
+                        Tandai Selesai Diambil
+                      </button>
+                    `
+                    : ""
+                }
+              </div>
             </div>
           </div>
-        </div>
-      `
-      )
+        `;
+      })
       .join("");
 
     container.querySelectorAll(".btn-view-proof").forEach((b) =>
@@ -1508,7 +1681,7 @@
   }
 
   function openReceiptModal(orderId) {
-    const order = appState.orders.find((o) => o.id === orderId);
+    const order = appState.merchantOrders.find((o) => o.id === orderId);
     if (!order) return;
 
     document.getElementById("receipt-modal-title").textContent = `Bukti Transfer #${order.id}`;
@@ -1529,7 +1702,7 @@
         <button type="button" class="btn-soft" id="btn-receipt-close-inner">Tutup</button>
         ${
           order.status === "Menunggu Konfirmasi"
-            ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Terima & Kirim WA</button>`
+            ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Terima Pesanan</button>`
             : ""
         }
       </div>
@@ -1546,12 +1719,11 @@
   }
 
   async function updateMerchantOrderStatus(orderId, nextStatus) {
-    const order = appState.orders.find((o) => o.id === orderId);
+    const order = appState.merchantOrders.find((o) => o.id === orderId);
     const merchant = getActiveMerchant();
     if (!order || !merchant || !db) return;
 
     try {
-      // Auto-Rollback stok ke Supabase jika pedagang menolak pesanan
       if (nextStatus === "Ditolak" && order.status !== "Ditolak") {
         for (const it of order.items) {
           const prod = appState.products.find((p) => p.id === it.productId);
@@ -1568,7 +1740,8 @@
       const { error } = await db
         .from("orders")
         .update({ status: nextStatus, wa_confirmed: waConfirmed })
-        .eq("id", orderId);
+        .eq("id", orderId)
+        .eq("merchant_id", merchant.id);
 
       if (error) throw error;
 
@@ -1577,7 +1750,7 @@
       if (nextStatus === "Ditolak") {
         showToast(`Pesanan #${order.id} ditolak & stok dikembalikan otomatis.`, "warning");
       } else if (nextStatus === "Sedang Disiapkan") {
-        showToast(`Pesanan #${order.id} diterima! Konfirmasi Bot WA dikirim ke ${order.buyerName}.`);
+        showToast(`Pesanan #${order.id} diterima!`);
       } else if (nextStatus === "Selesai") {
         showToast(`Pesanan #${order.id} telah selesai diambil.`);
       }
@@ -1586,6 +1759,7 @@
     }
   }
 
+  // Kelola Menu: Wajib ada gambar & ukuran 20 KB – 200 KB
   async function handleSaveMerchantMenu(evt) {
     evt.preventDefault();
     const merchant = getActiveMerchant();
@@ -1650,6 +1824,12 @@
       valid = false;
     }
 
+    // Wajib mengunggah gambar untuk setiap menu baru
+    if (!editId && !photoFile) {
+      setFieldError("menu-photo-file", "err-menu-photo", "Setiap menu wajib mengunggah foto produk (20 KB – 200 KB).");
+      valid = false;
+    }
+
     if (!valid) {
       showToast("Periksa kembali detail menu yang bertanda merah.", "error");
       return;
@@ -1663,7 +1843,7 @@
     try {
       let photoData = null;
       if (photoFile) {
-        photoData = await processAndCompressImage(photoFile, 440, 0.72);
+        photoData = await validateAndReadImage20to200KB(photoFile);
       }
 
       if (editId) {
@@ -1686,7 +1866,6 @@
         if (error) throw error;
         showToast(`Menu "${name}" berhasil diperbarui.`);
       } else {
-        const emoji = category === "Minuman" ? "🥤" : category === "Camilan" ? "🍟" : "🍽️";
         const { error } = await db.from("products").insert({
           id: "p-" + Date.now(),
           merchant_id: merchant.id,
@@ -1696,11 +1875,11 @@
           stock,
           max_order: maxOrder,
           note: note || "Menu segar siap dipesan.",
-          photo: photoData || createIllustrationSvg("#F9EBD2", "#C85224", emoji, name)
+          photo: photoData
         });
 
         if (error) throw error;
-        showToast(`Menu "${name}" ditambahkan ke Supabase & tampil di halaman pembeli!`);
+        showToast(`Menu "${name}" beserta fotonya berhasil ditambahkan!`);
       }
 
       resetMenuForm();
@@ -1787,7 +1966,11 @@
     tbody.querySelectorAll(".btn-del-menu").forEach((btn) => {
       btn.addEventListener("click", async () => {
         if (!db) return;
-        const { error } = await db.from("products").delete().eq("id", btn.dataset.pid);
+        const { error } = await db
+          .from("products")
+          .delete()
+          .eq("id", btn.dataset.pid)
+          .eq("merchant_id", merchant.id);
         if (error) {
           showToast("Gagal menghapus menu: " + error.message, "error");
           return;
@@ -1865,7 +2048,11 @@
         const prod = appState.products.find((x) => x.id === pid);
         if (!prod || !db) return;
         const nextStock = tempStockEdits[pid] ?? prod.stock;
-        const { error } = await db.from("products").update({ stock: nextStock }).eq("id", pid);
+        const { error } = await db
+          .from("products")
+          .update({ stock: nextStock })
+          .eq("id", pid)
+          .eq("merchant_id", merchant.id);
         if (error) {
           showToast("Gagal menyimpan stok: " + error.message, "error");
           return;
@@ -1880,7 +2067,7 @@
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const validOrders = appState.orders.filter(
+    const validOrders = appState.merchantOrders.filter(
       (o) => o.merchantId === merchant.id && o.status !== "Ditolak"
     );
 
@@ -1947,7 +2134,7 @@
     }
 
     const histBody = document.getElementById("history-transactions-tbody");
-    const allOrders = appState.orders.filter((o) => o.merchantId === merchant.id);
+    const allOrders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
     if (histBody) {
       if (allOrders.length === 0) {
         histBody.innerHTML = `<tr><td colspan="6" class="empty-muted">Belum ada riwayat transaksi.</td></tr>`;
@@ -1973,7 +2160,7 @@
   function exportMerchantOrders(format) {
     const merchant = getActiveMerchant();
     if (!merchant) return;
-    const orders = appState.orders.filter((o) => o.merchantId === merchant.id);
+    const orders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
     if (orders.length === 0) {
       showToast("Belum ada data transaksi untuk diekspor.", "warning");
       return;
@@ -2105,6 +2292,7 @@
     showToast("Profil stand dan informasi toko berhasil disimpan!");
   }
 
+  // Upload Foto Pedagang, Foto Toko & QRIS Stand wajib 20 KB – 200 KB
   function bindMediaSlotUpload(inputId, previewId, dbColumnName, labelName) {
     const input = document.getElementById(inputId);
     if (!input) return;
@@ -2113,7 +2301,7 @@
       const merchant = getActiveMerchant();
       if (!file || !merchant || !db) return;
       try {
-        const dataUrl = await processAndCompressImage(file, 480, 0.72);
+        const dataUrl = await validateAndReadImage20to200KB(file);
         const { error } = await db
           .from("merchants")
           .update({ [dbColumnName]: dataUrl })
@@ -2124,6 +2312,7 @@
         await syncAllFromSupabase();
         showToast(`${labelName} berhasil diperbarui!`);
       } catch (err) {
+        input.value = "";
         showToast(err.message, "error");
       }
     });
@@ -2192,10 +2381,22 @@
     document.getElementById("buyer-search-input")?.addEventListener("input", renderBuyerStands);
     document.getElementById("buyer-type-filter")?.addEventListener("change", renderBuyerStands);
     document.getElementById("stand-menu-search")?.addEventListener("input", renderStandMenus);
-    document.getElementById("filter-order-npm")?.addEventListener("input", renderBuyerOrders);
 
+    // Pencarian privat Pesanan Saya berdasarkan tepat 11 digit NPM
+    document.getElementById("filter-order-npm")?.addEventListener("input", async (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
+      if (e.target.value.length === 11) {
+        await syncAllFromSupabase();
+      } else {
+        appState.buyerOrders = [];
+        updateBuyerOrderBadge();
+        renderBuyerOrders();
+      }
+    });
+
+    // Batasi NPM pembeli pas 11 digit angka
     document.getElementById("buyer-npm")?.addEventListener("input", (e) => {
-      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
       updateNpmCounterHint(e.target.value);
     });
 
@@ -2226,7 +2427,7 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const previewUrl = await processAndCompressImage(file, 420, 0.72);
+        const previewUrl = await processTransferProofImage(file, 420, 0.72);
         document.getElementById("proof-preview-img").src = previewUrl;
         document.getElementById("proof-preview-wrap").style.display = "block";
         setFieldError("input-proof-file", "err-proof-file", "");
@@ -2342,15 +2543,20 @@
       renderAtTheStockTable();
     });
 
+    // Validasi langsung saat pedagang memilih foto menu (20 KB - 200 KB)
     document.getElementById("menu-photo-file")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const preview = await processAndCompressImage(file, 360, 0.72);
+        const preview = await validateAndReadImage20to200KB(file);
         document.getElementById("menu-photo-preview").src = preview;
         document.getElementById("menu-photo-preview-box").style.display = "block";
+        setFieldError("menu-photo-file", "err-menu-photo", "");
       } catch (err) {
+        e.target.value = "";
+        document.getElementById("menu-photo-preview-box").style.display = "none";
         setFieldError("menu-photo-file", "err-menu-photo", err.message);
+        showToast(err.message, "error");
       }
     });
 
