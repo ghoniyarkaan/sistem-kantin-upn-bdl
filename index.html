@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YUPIEN CLICK! — Pemesanan Kantin UPN "Veteran" Jawa Timur</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Toast Notifikasi Global -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- =========================================================
+       1. DASHBOARD AWAL: LOGO + PLAYGROUND MAKANAN INTERAKTIF
+  ========================================================== -->
+  <section id="view-landing" class="view active landing-stage">
+    <canvas id="food-playground-canvas"></canvas>
+
+    <!-- Kontrol Mainan Makanan di Pojok Atas -->
+    <div class="toy-toolbar">
+      <div class="toy-counter" title="Klik atau lempar makanan yang melayang!">
+        <span class="toy-dot"></span>
+        <span>Skor Mainan: <strong id="toy-score">0</strong></span>
+      </div>
+      <div class="toy-actions">
+        <button type="button" id="btn-toy-spawn" class="btn-toy">+ Tambah Jajanan</button>
+        <button type="button" id="btn-toy-shake" class="btn-toy">Goyang!</button>
+        <button type="button" id="btn-toy-reset" class="btn-toy">Reset</button>
+      </div>
+    </div>
+
+    <!-- Pusat Layar: Logo YUPEND.png & Tombol Akses Utama -->
+    <div class="landing-center-card">
+      <div class="logo-showcase">
+        <img
+          src="YUPEND.png"
+          alt="Logo YUPIEN CLICK!"
+          class="main-brand-logo"
+          onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';"
+        />
+        <div id="logo-fallback" class="logo-fallback" style="display: none;">
+          <span class="lf-top">YUPIEN!</span>
+          <span class="lf-bottom">CLICK</span>
+        </div>
+      </div>
+
+      <p class="landing-hint">Tarik, lempar, atau klik makanan warna-warni di sekitarmu!</p>
+
+      <div class="landing-cta-group">
+        <button type="button" id="btn-enter-buyer" class="btn-primary btn-lg">
+          Pesan Makanan Kantin
+        </button>
+        <button type="button" id="btn-enter-merchant" class="btn-secondary btn-lg">
+          Portal Pedagang (Daftar / Masuk)
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       2. HALAMAN PEMBELI (TANPA LOGIN & TANPA E-WALLET)
+  ========================================================== -->
+  <section id="view-buyer" class="view">
+    <!-- Top Navbar Pembeli -->
+    <header class="buyer-navbar">
+      <div class="nav-inner">
+        <button type="button" id="btn-buyer-to-landing" class="brand-mini-btn" title="Kembali ke Dashboard Logo">
+          <img
+            src="YUPEND.png"
+            alt="YUPIEN CLICK!"
+            class="nav-logo-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
+          />
+          <span class="nav-logo-text" style="display: none;">yupien <strong>click!</strong></span>
+        </button>
+
+        <nav class="buyer-nav-links" aria-label="Navigasi Pembeli">
+          <button type="button" class="b-nav-item active" data-btab="home">Beranda & Peta UPN</button>
+          <button type="button" class="b-nav-item" data-btab="stands">Daftar Stand</button>
+          <button type="button" class="b-nav-item" data-btab="orders">
+            Pesanan Saya <span id="buyer-order-count" class="pill-count">0</span>
+          </button>
+        </nav>
+
+        <div class="nav-right-actions">
+          <button type="button" id="btn-switch-to-merchant" class="btn-outline-sm">
+            Portal Pedagang
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="buyer-container">
+      <!-- TAB A: BERANDA, PETA UPN & DAFTAR STAND TERDAFTAR -->
+      <div id="buyer-tab-home" class="buyer-subview active">
+        <div class="hero-upn-grid">
+          <div class="hero-intro-card">
+            <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
+            <h1>Makan enak di kampus, tanpa antre panjang.</h1>
+            <p>
+              Pilih stand yang telah terdaftar di area Fasilkom, FEB, atau Kantin Pusat. Bayar langsung lewat
+              <strong>QRIS Stand</strong>, unggah bukti transfer, dan ambil sesuai jam istirahat.
+            </p>
+            <div class="hero-quick-stats">
+              <div class="q-stat">
+                <strong id="stat-open-stands">0</strong>
+                <span>Stand Terdaftar</span>
+              </div>
+              <div class="q-stat">
+                <strong>09.00 – 15.00</strong>
+                <span>Jam Pengambilan</span>
+              </div>
+              <div class="q-stat">
+                <strong>QRIS + Bot WA</strong>
+                <span>Konfirmasi Cepat</span>
+              </div>
+            </div>
+            <div class="hero-cta-row">
+              <button type="button" id="btn-scroll-stands" class="btn-primary">Lihat Daftar Stand</button>
+              <button type="button" id="btn-go-my-orders" class="btn-soft">Cek Status Pesanan</button>
+            </div>
+          </div>
+
+          <!-- Peta Interaktif Lokasi Kantin UPN Batas Kota -->
+          <div class="upn-map-card">
+            <div class="map-card-header">
+              <div>
+                <h3>Peta Area Kantin UPN Batas Kota</h3>
+                <p>Klik pin area untuk memfilter stand berdasarkan lokasi</p>
+              </div>
+              <span class="coord-chip">-7.3337, 112.7883</span>
+            </div>
+
+            <div class="interactive-campus-map" id="campus-map-canvas">
+              <div class="map-road-main">Jl. Raya Rungkut Madya (Batas Kota Surabaya)</div>
+              <div class="map-building b-gerbang">Gerbang Utama UPN</div>
+              <div class="map-building b-rektorat">Gedung Rektorat</div>
+
+              <button type="button" class="map-pin pin-fasilkom" data-area="Kantin Fasilkom">
+                <strong>Kantin Fasilkom</strong>
+                <small>Blok A &bull; Timur</small>
+              </button>
+
+              <button type="button" class="map-pin pin-pusat" data-area="Kantin Pusat">
+                <strong>Kantin Pusat</strong>
+                <small>Area Tengah &bull; Lantai 1</small>
+              </button>
+
+              <button type="button" class="map-pin pin-feb" data-area="Kantin FEB">
+                <strong>Kantin FEB</strong>
+                <small>Gedung B &bull; Selatan</small>
+              </button>
+            </div>
+
+            <div class="map-filter-pills">
+              <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin Fasilkom">Kantin Fasilkom</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin FEB">Kantin FEB</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bar Pencarian & Daftar Stand -->
+        <div id="stands-section" class="section-block">
+          <div class="section-head-row">
+            <div>
+              <h2>Daftar Stand Kantin</h2>
+              <p>Menu akan tampil setelah pedagang mendaftarkan stand dan produk mereka</p>
+            </div>
+            <div class="search-filter-bar">
+              <input
+                type="text"
+                id="buyer-search-input"
+                class="input-control"
+                placeholder="Cari nama stand atau makanan..."
+              />
+              <select id="buyer-type-filter" class="input-control">
+                <option value="ALL">Semua Jenis Toko</option>
+                <option value="Makanan">Makanan</option>
+                <option value="Minuman">Minuman</option>
+                <option value="Makanan & minuman">Makanan & minuman</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="buyer-stand-grid" class="stand-cards-grid"></div>
+        </div>
+
+        <!-- Alur 3 Langkah di Bagian Bawah -->
+        <div class="steps-banner-card">
+          <div class="steps-title">Istirahatmu, bukan waktu antremu.</div>
+          <div class="steps-grid">
+            <div class="step-item">
+              <span class="step-num">01</span>
+              <div>
+                <strong>Pilih stand & menu</strong>
+                <p>Pilih stand yang buka, lalu masukkan jumlah pesanan sesuai batas maksimal.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">02</span>
+              <div>
+                <strong>Isi data diri & scan QRIS</strong>
+                <p>Isi Nama Lengkap, NPM (10 angka), No. WA, jam ambil, lalu unggah bukti TF.</p>
+              </div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">03</span>
+              <div>
+                <strong>Konfirmasi Bot WA & ambil</strong>
+                <p>Pedagang memverifikasi bukti TF dan pesanan siap diambil sesuai jadwal.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB B: DETAIL STAND, PILIH MENU & FORM DATA DIRI PEMBELI -->
+      <div id="buyer-tab-stand-detail" class="buyer-subview">
+        <div class="breadcrumb-row">
+          <button type="button" id="btn-back-to-stands" class="btn-text-back">
+            &larr; Kembali ke Daftar Stand
+          </button>
+        </div>
+
+        <!-- Header Profil Stand Terpilih -->
+        <div id="selected-stand-banner" class="stand-detail-header"></div>
+
+        <div class="stand-workspace-grid">
+          <!-- Kolom Kiri: Daftar Menu Stand -->
+          <div class="stand-menu-column">
+            <div class="menu-filter-top">
+              <h3>Menu Tersedia di Stand Ini</h3>
+              <input
+                type="text"
+                id="stand-menu-search"
+                class="input-control input-sm"
+                placeholder="Cari menu di stand ini..."
+              />
+            </div>
+            <div id="stand-menu-grid" class="menu-cards-grid"></div>
+          </div>
+
+          <!-- Kolom Kanan: Keranjang & Form Data Diri Diisi Sendiri oleh Pembeli -->
+          <aside class="checkout-sidebar-card">
+            <div class="checkout-head">
+              <h3>Keranjang & Data Pemesan</h3>
+              <button type="button" id="btn-clear-cart" class="btn-link-danger">Kosongkan</button>
+            </div>
+
+            <div id="buyer-cart-list" class="cart-items-box">
+              <p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu.</p>
+            </div>
+
+            <div class="cart-total-strip">
+              <span>Total Bayar QRIS</span>
+              <strong id="buyer-cart-total">Rp0</strong>
+            </div>
+
+            <form id="form-buyer-checkout" class="checkout-form" novalidate autocomplete="off">
+              <h4>Isi Data Diri Pengambilan</h4>
+
+              <div class="form-group">
+                <label for="buyer-name">Nama Lengkap <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="buyer-name"
+                  class="input-control"
+                  placeholder="Ketik nama lengkap Anda"
+                  maxlength="60"
+                  required
+                />
+                <small class="field-error" id="err-buyer-name"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="buyer-npm">NPM (Wajib Pas 10 Angka) <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="buyer-npm"
+                  class="input-control"
+                  placeholder="Ketik 10 digit NPM Anda"
+                  inputmode="numeric"
+                  maxlength="10"
+                  required
+                />
+                <small class="field-hint" id="npm-digit-counter">Harus tepat 10 digit angka (0/10 digit).</small>
+                <small class="field-error" id="err-buyer-npm"></small>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="buyer-wa">No. WhatsApp <span class="req">*</span></label>
+                  <input
+                    type="tel"
+                    id="buyer-wa"
+                    class="input-control"
+                    placeholder="08xxxxxxxxxx"
+                    inputmode="numeric"
+                    maxlength="14"
+                    required
+                  />
+                  <small class="field-error" id="err-buyer-wa"></small>
+                </div>
+
+                <div class="form-group">
+                  <label for="buyer-pickup">Jam Ambil (09.00–15.00) <span class="req">*</span></label>
+                  <input
+                    type="time"
+                    id="buyer-pickup"
+                    class="input-control"
+                    min="09:00"
+                    max="15:00"
+                    required
+                  />
+                  <small class="field-error" id="err-buyer-pickup"></small>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="buyer-note">Catatan Tambahan (Opsional)</label>
+                <textarea
+                  id="buyer-note"
+                  class="input-control"
+                  rows="2"
+                  maxlength="150"
+                  placeholder="Tulis catatan pesanan jika ada..."
+                ></textarea>
+              </div>
+
+              <button type="submit" id="btn-proceed-qris" class="btn-primary btn-block">
+                Lanjut Bayar QRIS Stand &rarr;
+              </button>
+            </form>
+          </aside>
+        </div>
+      </div>
+
+      <!-- TAB C: PESANAN SAYA & STATUS KONFIRMASI BOT WA -->
+      <div id="buyer-tab-orders" class="buyer-subview">
+        <div class="section-head-row">
+          <div>
+            <h2>Pesanan Saya & Konfirmasi Bot WA</h2>
+            <p>Pantau persetujuan pedagang atau cari berdasarkan NPM (10 angka)</p>
+          </div>
+          <div class="search-filter-bar">
+            <input
+              type="text"
+              id="filter-order-npm"
+              class="input-control"
+              placeholder="Filter NPM 10 angka..."
+              inputmode="numeric"
+              maxlength="10"
+            />
+          </div>
+        </div>
+
+        <div id="buyer-orders-list" class="buyer-orders-grid"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- MODAL PEMBAYARAN QRIS STAND & UNGGAH BUKTI TRANSFER -->
+  <div id="modal-qris-pay" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-badge">PEMBAYARAN QRIS STAND</span>
+          <h3 id="qris-modal-stand-name">Stand Kantin</h3>
+        </div>
+        <button type="button" id="btn-close-qris-modal" class="btn-icon-close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="qris-box-panel">
+          <div class="qris-image-frame">
+            <img id="qris-modal-img" src="" alt="QRIS Stand" />
+          </div>
+          <div class="qris-pay-meta">
+            <span>Total Nominal Transfer</span>
+            <strong id="qris-modal-amount">Rp0</strong>
+            <small id="qris-modal-buyer-info">Pemesan: -</small>
+          </div>
+        </div>
+
+        <form id="form-upload-proof" novalidate>
+          <div class="form-group">
+            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 5MB) <span class="req">*</span></label>
+            <input
+              type="file"
+              id="input-proof-file"
+              class="input-file-control"
+              accept="image/png, image/jpeg, image/webp"
+              required
+            />
+            <small class="field-error" id="err-proof-file"></small>
+          </div>
+
+          <div id="proof-preview-wrap" class="proof-preview-box" style="display: none;">
+            <img id="proof-preview-img" src="" alt="Pratinjau Bukti Transfer" />
+          </div>
+
+          <div class="modal-footer-actions">
+            <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
+            <button type="submit" id="btn-submit-order-final" class="btn-primary">
+              Kirim Bukti TF & Konfirmasi WA
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. HALAMAN DAFTAR & LOGIN PEDAGANG (MULAI DARI KOSONG)
+  ========================================================== -->
+  <section id="view-merchant-auth" class="view">
+    <div class="auth-split-layout">
+      <!-- Panel Kiri -->
+      <div class="auth-left-panel">
+        <div class="auth-brand-top">
+          <img
+            src="YUPEND.png"
+            alt="YUPIEN CLICK!"
+            class="auth-logo-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
+          />
+          <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
+        </div>
+
+        <div class="auth-hero-copy">
+          <span class="auth-kicker">PORTAL TENANT KANTIN UPN</span>
+          <h2>Buka stand Anda.<br />Kelola menu mandiri.</h2>
+          <p>
+            Daftarkan stand kantin Anda terlebih dahulu, unggah foto stand dan QRIS pembayaran,
+            lalu tambahkan menu makanan dan minuman agar dapat dipesan mahasiswa.
+          </p>
+        </div>
+
+        <div class="auth-illustration-box">
+          <div class="illus-food-badge">🍛 🍗 🧋 🍜</div>
+          <div class="illus-check-pill">
+            <span>&#10003;</span> 1 Akun Pedagang = 1 Stand Kantin UPN
+          </div>
+        </div>
+
+        <div class="auth-left-footer">
+          &copy; 2026 YUPIEN CLICK! &bull; Kantin UPN "Veteran" Jawa Timur
+        </div>
+      </div>
+
+      <!-- Panel Kanan: Form Daftar Stand Baru / Login Pedagang -->
+      <div class="auth-right-panel">
+        <div class="auth-form-wrapper">
+          <button type="button" id="btn-auth-back-buyer" class="btn-text-back">
+            &larr; Kembali ke Halaman Pembeli
+          </button>
+
+          <div class="auth-tab-switcher">
+            <button type="button" id="tab-btn-register" class="auth-tab active">Daftar Stand Baru</button>
+            <button type="button" id="tab-btn-login" class="auth-tab">Masuk Pedagang</button>
+          </div>
+
+          <!-- FORM REGISTRASI PEDAGANG BARU -->
+          <form id="form-merchant-register" class="auth-form active" novalidate autocomplete="off">
+            <h3>Daftarkan Stand Kantin Anda</h3>
+            <p class="auth-sub">Buat akun sendiri untuk membuka stand dan menambahkan menu makanan/minuman.</p>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="reg-owner">Nama Pemilik <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="reg-owner"
+                  class="input-control"
+                  placeholder="Nama lengkap pemilik"
+                  maxlength="60"
+                  required
+                />
+                <small class="field-error" id="err-reg-owner"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-shop">Nama Toko / Stand <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="reg-shop"
+                  class="input-control"
+                  placeholder="Contoh: Warung Bu Sari"
+                  maxlength="60"
+                  required
+                />
+                <small class="field-error" id="err-reg-shop"></small>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="reg-type">Jenis Toko <span class="req">*</span></label>
+                <select id="reg-type" class="input-control" required>
+                  <option value="">-- Pilih Jenis Toko --</option>
+                  <option value="Makanan">Makanan</option>
+                  <option value="Minuman">Minuman</option>
+                  <option value="Makanan & minuman">Makanan & minuman</option>
+                </select>
+                <small class="field-error" id="err-reg-type"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-area">Area Kantin UPN <span class="req">*</span></label>
+                <select id="reg-area" class="input-control" required>
+                  <option value="">-- Pilih Area Kantin --</option>
+                  <option value="Kantin Fasilkom">Kantin Fasilkom</option>
+                  <option value="Kantin Pusat">Kantin Pusat</option>
+                  <option value="Kantin FEB">Kantin FEB</option>
+                </select>
+                <small class="field-error" id="err-reg-area"></small>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="reg-lapak">Nomor Lapak <span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="reg-lapak"
+                  class="input-control"
+                  placeholder="Contoh: Lapak A-04"
+                  maxlength="25"
+                  required
+                />
+                <small class="field-error" id="err-reg-lapak"></small>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-phone">No. HP / WhatsApp <span class="req">*</span></label>
+                <input
+                  type="tel"
+                  id="reg-phone"
+                  class="input-control"
+                  placeholder="08xxxxxxxxxx"
+                  inputmode="numeric"
+                  maxlength="14"
+                  required
+                />
+                <small class="field-error" id="err-reg-phone"></small>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-email">Email Pedagang <span class="req">*</span></label>
+              <input
+                type="email"
+                id="reg-email"
+                class="input-control"
+                placeholder="nama@kantinkampus.id"
+                required
+              />
+              <small class="field-error" id="err-reg-email"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-pass">Buat Kata Sandi (Min. 6 Karakter) <span class="req">*</span></label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="reg-pass"
+                  class="input-control"
+                  placeholder="Minimal 6 karakter"
+                  minlength="6"
+                  required
+                />
+                <button type="button" class="btn-toggle-pass" data-target="reg-pass">Lihat</button>
+              </div>
+              <small class="field-error" id="err-reg-pass"></small>
+            </div>
+
+            <button type="submit" class="btn-primary btn-block">Daftar & Buka Portal Stand &rarr;</button>
+          </form>
+
+          <!-- FORM LOGIN PEDAGANG -->
+          <form id="form-merchant-login" class="auth-form" novalidate autocomplete="off">
+            <h3>Masuk ke Portal Pedagang</h3>
+            <p class="auth-sub">Gunakan email dan kata sandi yang sudah Anda daftarkan.</p>
+
+            <div class="form-group">
+              <label for="login-email">Email Pedagang <span class="req">*</span></label>
+              <input
+                type="email"
+                id="login-email"
+                class="input-control"
+                placeholder="Masukkan email terdaftar"
+                required
+              />
+              <small class="field-error" id="err-login-email"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="login-pass">Kata Sandi <span class="req">*</span></label>
+              <div class="password-input-wrap">
+                <input
+                  type="password"
+                  id="login-pass"
+                  class="input-control"
+                  placeholder="Masukkan kata sandi"
+                  required
+                />
+                <button type="button" class="btn-toggle-pass" data-target="login-pass">Lihat</button>
+              </div>
+              <small class="field-error" id="err-login-pass"></small>
+            </div>
+
+            <button type="submit" class="btn-primary btn-block">Masuk ke Portal Tenant &rarr;</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       4. PORTAL PEDAGANG / TENANT
+  ========================================================== -->
+  <section id="view-merchant" class="view">
+    <div class="merchant-layout">
+      <!-- Sidebar Kiri Ruang Penjual -->
+      <aside class="merchant-sidebar">
+        <div class="sidebar-top">
+          <div class="sidebar-brand">
+            <img
+              src="YUPEND.png"
+              alt="YUPIEN CLICK!"
+              class="sidebar-logo-img"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
+            />
+            <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+          </div>
+
+          <span class="sidebar-section-label">RUANG PENJUAL</span>
+
+          <nav class="sidebar-nav" aria-label="Menu Pedagang">
+            <button type="button" class="m-nav-item active" data-mtab="dashboard">
+              <span class="m-ico">&#9638;</span> Dashboard
+            </button>
+            <button type="button" class="m-nav-item" data-mtab="orders">
+              <span class="m-ico">&#128230;</span> Pesanan Masuk
+              <span id="sidebar-pending-badge" class="sidebar-badge">0</span>
+            </button>
+            <button type="button" class="m-nav-item" data-mtab="menu">
+              <span class="m-ico">&#127858;</span> Kelola Menu & Stok
+            </button>
+            <button type="button" class="m-nav-item" data-mtab="history">
+              <span class="m-ico">&#128202;</span> Riwayat & Analitik
+            </button>
+            <button type="button" class="m-nav-item" data-mtab="profile">
+              <span class="m-ico">&#127978;</span> Profil Toko & QRIS
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-bottom">
+          <div class="sidebar-help-box">
+            <strong>Cek Etalase Pembeli</strong>
+            <p>Lihat tampilan stand & menu Anda di halaman mahasiswa.</p>
+            <button type="button" id="btn-merchant-preview-buyer" class="btn-link-green">
+              Buka Halaman Pembeli &nearr;
+            </button>
+          </div>
+          <button type="button" id="btn-merchant-logout" class="btn-logout-sidebar">
+            &larr; Keluar / Logout
+          </button>
+        </div>
+      </aside>
+
+      <!-- Konten Utama Portal Pedagang -->
+      <div class="merchant-main">
+        <!-- Top Header Portal Tenant -->
+        <header class="merchant-topbar">
+          <div>
+            <span class="topbar-portal-label">Portal Tenant &bull; <span id="topbar-area-label">Kantin UPN</span></span>
+          </div>
+
+          <div class="topbar-right-info">
+            <span id="topbar-date-label" class="topbar-date">Selasa, 1 Des 2026</span>
+            <button type="button" id="btn-topbar-status-toggle" class="status-pill-btn open">
+              <span class="status-dot"></span>
+              <span id="topbar-shop-status-text">Toko Buka</span>
+            </button>
+            <div class="merchant-profile-chip">
+              <img id="topbar-owner-avatar" src="" alt="Foto Pedagang" />
+              <div>
+                <strong id="topbar-shop-name">Stand Anda</strong>
+                <small id="topbar-owner-sub">Tenant</small>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- M-TAB 1: DASHBOARD PEDAGANG -->
+        <div id="m-tab-dashboard" class="merchant-subview active">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / DASHBOARD</span>
+              <h2>Dashboard</h2>
+              <p id="dashboard-greeting">Selamat datang! Mulailah dengan menambahkan menu makanan & minuman Anda.</p>
+            </div>
+            <button type="button" id="btn-quick-add-menu" class="btn-primary btn-sm">
+              + Tambah Menu Makanan / Minuman
+            </button>
+          </div>
+
+          <div class="kpi-cards-grid">
+            <div class="kpi-card">
+              <span>Pesanan Hari Ini</span>
+              <strong id="kpi-total-orders">0</strong>
+              <small>Total transaksi masuk</small>
+            </div>
+            <div class="kpi-card">
+              <span>Menunggu / Disiapkan</span>
+              <strong id="kpi-active-orders">0</strong>
+              <small>Perlu tindakan segera</small>
+            </div>
+            <div class="kpi-card">
+              <span>Pesanan Selesai</span>
+              <strong id="kpi-done-orders">0</strong>
+              <small>Sudah diambil mahasiswa</small>
+            </div>
+            <div class="kpi-card kpi-card-dark">
+              <span>Pendapatan Terverifikasi</span>
+              <strong id="kpi-revenue">Rp0</strong>
+              <small>Lunas via QRIS Stand</small>
+            </div>
+          </div>
+
+          <div class="dashboard-mid-grid">
+            <!-- Grafik Batang Mingguan -->
+            <div class="white-panel-card">
+              <div class="panel-card-head">
+                <div>
+                  <h3>Pendapatan Minggu Ini</h3>
+                  <small>Rekap harian penjualan stand</small>
+                </div>
+                <span class="soft-chip">7 hari terakhir</span>
+              </div>
+              <div id="weekly-bar-chart" class="bar-chart-area"></div>
+            </div>
+
+            <!-- Kartu Langkah Cepat Tenant -->
+            <div class="sage-highlight-card">
+              <span class="yellow-tag">LANGKAH AWAL TENANT</span>
+              <h3>Lengkapi Menu & Foto QRIS</h3>
+              <p>
+                Menu yang Anda tambahkan pada tab <strong>Kelola Menu & Stok</strong> akan langsung
+                muncul di katalog pembeli.
+              </p>
+              <button type="button" id="btn-dash-to-menu" class="btn-primary">
+                Kelola Menu Sekarang &rarr;
+              </button>
+            </div>
+          </div>
+
+          <!-- Tabel Pesanan Terbaru -->
+          <div class="white-panel-card">
+            <div class="panel-card-head">
+              <h3>Pesanan Terbaru</h3>
+              <button type="button" id="btn-dash-all-orders" class="btn-soft btn-sm">Lihat Semua &rarr;</button>
+            </div>
+            <div class="table-responsive">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>ID / Mahasiswa</th>
+                    <th>Menu Dipesan</th>
+                    <th>Jam Ambil</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- M-TAB 2: PESANAN MASUK (VERIFIKASI QRIS & BOT WA) -->
+        <div id="m-tab-orders" class="merchant-subview">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / PESANAN MASUK</span>
+              <h2>Pesanan Masuk</h2>
+              <p>Verifikasi bukti transfer QRIS mahasiswa, kirim konfirmasi Bot WA, atau tolak pesanan.</p>
+            </div>
+            <div class="filter-pills-row">
+              <button type="button" class="order-filter-pill active" data-ostatus="ALL">Semua</button>
+              <button type="button" class="order-filter-pill" data-ostatus="Menunggu Konfirmasi">Menunggu</button>
+              <button type="button" class="order-filter-pill" data-ostatus="Sedang Disiapkan">Disiapkan</button>
+              <button type="button" class="order-filter-pill" data-ostatus="Selesai">Selesai</button>
+            </div>
+          </div>
+
+          <div id="merchant-incoming-list" class="incoming-orders-stack"></div>
+        </div>
+
+        <!-- M-TAB 3: KELOLA MENU & AT THE STOCK -->
+        <div id="m-tab-menu" class="merchant-subview">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / KELOLA MENU</span>
+              <h2>Kelola Menu & Pengaturan Stok</h2>
+              <p>Tambahkan produk makanan/minuman beserta foto, batas pemesanan, dan atur stok cepat.</p>
+            </div>
+            <div class="menu-sub-tabs">
+              <button type="button" id="btn-sub-menu-list" class="sub-tab-btn active">Daftar & Tambah Menu</button>
+              <button type="button" id="btn-sub-at-stock" class="sub-tab-btn">At The Stock (Stok Cepat)</button>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 3A: Form Tambah/Edit Menu + Tabel Menu -->
+          <div id="panel-menu-crud" class="menu-crud-grid">
+            <div class="white-panel-card">
+              <div class="panel-card-head">
+                <h3 id="menu-form-title">Tambah Menu Baru</h3>
+                <button type="button" id="btn-reset-menu-form" class="btn-link-danger" style="display: none;">
+                  Batal Edit
+                </button>
+              </div>
+
+              <form id="form-merchant-menu" novalidate autocomplete="off">
+                <input type="hidden" id="edit-menu-id" value="" />
+
+                <div class="form-group">
+                  <label for="menu-name">Nama Produk / Menu <span class="req">*</span></label>
+                  <input
+                    type="text"
+                    id="menu-name"
+                    class="input-control"
+                    placeholder="Contoh: Nasi Goreng Spesial / Es Teh Lemon"
+                    maxlength="60"
+                    required
+                  />
+                  <small class="field-error" id="err-menu-name"></small>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="menu-category">Kategori <span class="req">*</span></label>
+                    <select id="menu-category" class="input-control" required>
+                      <option value="">-- Pilih Kategori --</option>
+                      <option value="Makanan">Makanan</option>
+                      <option value="Minuman">Minuman</option>
+                      <option value="Camilan">Camilan</option>
+                    </select>
+                    <small class="field-error" id="err-menu-category"></small>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="menu-price">Harga (Rp) <span class="req">*</span></label>
+                    <input
+                      type="number"
+                      id="menu-price"
+                      class="input-control"
+                      placeholder="Contoh: 15000"
+                      min="500"
+                      step="500"
+                      required
+                    />
+                    <small class="field-error" id="err-menu-price"></small>
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="menu-stock">Stok Tersedia <span class="req">*</span></label>
+                    <input
+                      type="number"
+                      id="menu-stock"
+                      class="input-control"
+                      placeholder="Contoh: 20"
+                      min="0"
+                      required
+                    />
+                    <small class="field-error" id="err-menu-stock"></small>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="menu-max-order">Maks. Pemesanan / Transaksi <span class="req">*</span></label>
+                    <input
+                      type="number"
+                      id="menu-max-order"
+                      class="input-control"
+                      placeholder="Contoh: 5"
+                      min="1"
+                      required
+                    />
+                    <small class="field-error" id="err-menu-max"></small>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="menu-note">Catatan / Deskripsi Produk</label>
+                  <textarea
+                    id="menu-note"
+                    class="input-control"
+                    rows="2"
+                    maxlength="160"
+                    placeholder="Contoh: Telur mata sapi, ayam suwir, kerupuk, dan lalapan."
+                  ></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="menu-photo-file">Foto Produk (Upload JPG/PNG, Maks. 5MB)</label>
+                  <input
+                    type="file"
+                    id="menu-photo-file"
+                    class="input-file-control"
+                    accept="image/png, image/jpeg, image/webp"
+                  />
+                  <small class="field-error" id="err-menu-photo"></small>
+                  <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
+                    <img id="menu-photo-preview" src="" alt="Preview Menu" />
+                  </div>
+                </div>
+
+                <button type="submit" id="btn-save-menu" class="btn-primary btn-block">
+                  Simpan Menu ke Etalase
+                </button>
+              </form>
+            </div>
+
+            <!-- Daftar Menu Etalase -->
+            <div class="white-panel-card">
+              <div class="panel-card-head">
+                <h3>Daftar Menu Stand Anda</h3>
+                <span id="merchant-menu-count-chip" class="soft-chip">0 menu</span>
+              </div>
+              <div class="table-responsive">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th>Produk</th>
+                      <th>Harga</th>
+                      <th>Stok</th>
+                      <th>Maks. Pesan</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="merchant-menu-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Panel 3B: Pengaturan Stok Cepat (At The Stock) -->
+          <div id="panel-at-the-stock" class="white-panel-card" style="display: none;">
+            <div class="panel-card-head">
+              <div>
+                <h3>Pengaturan Stok Cepat (At The Stock)</h3>
+                <small>Perbarui ketersediaan porsi harian secara cepat dengan tombol - / + lalu klik Simpan.</small>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="clean-table yellow-head-table">
+                <thead>
+                  <tr>
+                    <th>Nama Menu</th>
+                    <th>Kategori</th>
+                    <th>Harga</th>
+                    <th>Jumlah Stok</th>
+                    <th>Status</th>
+                    <th>Aksi Cepat</th>
+                  </tr>
+                </thead>
+                <tbody id="at-the-stock-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- M-TAB 4: RIWAYAT PENJUALAN & ANALITIK OLAP -->
+        <div id="m-tab-history" class="merchant-subview">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / RIWAYAT & ANALITIK</span>
+              <h2>Laporan Penjualan & Ekspor Arsip</h2>
+              <p>Ringkasan omzet harian (OLAP ROLLUP), peringkat menu terlaris (RANK), dan ekspor data.</p>
+            </div>
+            <div class="export-btn-group">
+              <button type="button" id="btn-export-csv" class="btn-primary btn-sm">
+                &darr; Unduh CSV / Excel
+              </button>
+              <button type="button" id="btn-export-xml" class="btn-soft btn-sm">
+                &darr; Unduh Arsip XML
+              </button>
+            </div>
+          </div>
+
+          <div class="olap-two-col">
+            <div class="white-panel-card">
+              <h3>Rekap Omzet Harian & Total (ROLLUP)</h3>
+              <div class="table-responsive">
+                <table class="clean-table yellow-head-table">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Jumlah Pesanan</th>
+                      <th>Subtotal Omzet</th>
+                    </tr>
+                  </thead>
+                  <tbody id="olap-rollup-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="white-panel-card">
+              <h3>Peringkat Menu Terlaris (RANK)</h3>
+              <div id="olap-rank-list" class="rank-stack"></div>
+            </div>
+          </div>
+
+          <div class="white-panel-card" style="margin-top: 20px;">
+            <h3>Semua Riwayat Transaksi</h3>
+            <div class="table-responsive">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>No. Transaksi</th>
+                    <th>Waktu</th>
+                    <th>Mahasiswa (NPM)</th>
+                    <th>Item</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="history-transactions-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- M-TAB 5: PROFIL TOKO, FOTO STAND & QRIS PEMBAYARAN -->
+        <div id="m-tab-profile" class="merchant-subview">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / PROFIL TOKO</span>
+              <h2>Profil Toko, Foto Stand & QRIS</h2>
+              <p>Lengkapi identitas warung, lokasi lapak kantin UPN, foto stand, dan kode QRIS pembayaran.</p>
+            </div>
+          </div>
+
+          <form id="form-merchant-profile" class="profile-layout-grid" novalidate>
+            <!-- Kolom Kiri: Data Teks Toko & Pedagang -->
+            <div class="white-panel-card">
+              <h3>Informasi Toko & Pedagang</h3>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="prof-shop-name">Nama Warung / Stand <span class="req">*</span></label>
+                  <input type="text" id="prof-shop-name" class="input-control" required />
+                  <small class="field-error" id="err-prof-shop"></small>
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-owner-name">Nama Pemilik (Owner) <span class="req">*</span></label>
+                  <input type="text" id="prof-owner-name" class="input-control" required />
+                  <small class="field-error" id="err-prof-owner"></small>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="prof-shop-type">Jenis Toko <span class="req">*</span></label>
+                  <select id="prof-shop-type" class="input-control">
+                    <option value="Makanan">Makanan</option>
+                    <option value="Minuman">Minuman</option>
+                    <option value="Makanan & minuman">Makanan & minuman</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-area">Area Kantin UPN <span class="req">*</span></label>
+                  <select id="prof-area" class="input-control">
+                    <option value="Kantin Fasilkom">Kantin Fasilkom</option>
+                    <option value="Kantin Pusat">Kantin Pusat</option>
+                    <option value="Kantin FEB">Kantin FEB</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="prof-lapak">Nomor Lapak <span class="req">*</span></label>
+                  <input type="text" id="prof-lapak" class="input-control" placeholder="Lapak A-04" required />
+                  <small class="field-error" id="err-prof-lapak"></small>
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-phone">No. HP / WhatsApp <span class="req">*</span></label>
+                  <input type="tel" id="prof-phone" class="input-control" inputmode="numeric" maxlength="14" required />
+                  <small class="field-error" id="err-prof-phone"></small>
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="prof-coord">Koordinat Lokasi (Lat, Lng)</label>
+                  <input type="text" id="prof-coord" class="input-control" placeholder="-7.3337, 112.7883" />
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-sosmed">Sosial Media Toko (Opsional)</label>
+                  <input type="text" id="prof-sosmed" class="input-control" placeholder="@namastand.upn" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="prof-desc">Deskripsi Singkat Stand</label>
+                <input type="text" id="prof-desc" class="input-control" placeholder="Masakan rumahan hangat setiap hari." />
+              </div>
+
+              <button type="submit" class="btn-primary">Simpan Perubahan Profil</button>
+            </div>
+
+            <!-- Kolom Kanan: Upload Foto Pedagang, Foto Toko & QRIS Stand -->
+            <div class="white-panel-card">
+              <h3>Media Toko & QRIS Pembayaran</h3>
+              <p class="muted-sub">Unggah foto asli stand dan QRIS Anda agar tampil di halaman pembeli.</p>
+
+              <div class="media-upload-stack">
+                <div class="media-slot-card">
+                  <img id="prev-prof-owner" src="" alt="Foto Pedagang" class="media-thumb" />
+                  <div class="media-slot-info">
+                    <strong>Foto Pedagang</strong>
+                    <small>JPG / PNG (Maks. 5MB)</small>
+                    <input type="file" id="file-prof-owner" accept="image/png, image/jpeg, image/webp" />
+                  </div>
+                </div>
+
+                <div class="media-slot-card">
+                  <img id="prev-prof-shop" src="" alt="Foto Toko" class="media-thumb" />
+                  <div class="media-slot-info">
+                    <strong>Foto Toko / Stand</strong>
+                    <small>Ditampilkan pada kartu stand pembeli</small>
+                    <input type="file" id="file-prof-shop" accept="image/png, image/jpeg, image/webp" />
+                  </div>
+                </div>
+
+                <div class="media-slot-card">
+                  <img id="prev-prof-qris" src="" alt="QRIS Stand" class="media-thumb" />
+                  <div class="media-slot-info">
+                    <strong>QRIS Pembayaran Stand</strong>
+                    <small>Dipindai mahasiswa saat checkout</small>
+                    <input type="file" id="file-prof-qris" accept="image/png, image/jpeg, image/webp" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL VERIFIKASI BUKTI TRANSFER QRIS DI SISI PEDAGANG -->
+  <div id="modal-merchant-receipt" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-badge">VERIFIKASI BUKTI QRIS</span>
+          <h3 id="receipt-modal-title">Bukti Transfer #ORD</h3>
+        </div>
+        <button type="button" id="btn-close-receipt-modal" class="btn-icon-close">&times;</button>
+      </div>
+      <div class="modal-body" id="receipt-modal-body"></div>
+    </div>
+  </div>
+
+ <!-- CDN Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body>
+</html>
