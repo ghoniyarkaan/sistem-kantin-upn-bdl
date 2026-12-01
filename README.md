@@ -1,6 +1,6 @@
-# Sistem Pre-order Kantin UPN — Database Engineer 2
+# Sistem Pre-order Kantin UPN — YupienClick
 
-Repositori ini berisi implementasi basis data untuk **Sistem Pemesanan Kantin UPN Pembangunan Nasional** oleh tim Database Engineer 2.
+Repositori ini berisi implementasi basis data untuk **Sistem Pemesanan Kantin UPN Pembangunan Nasional** oleh tim Database 1 - Rasya Putra Ramudya & tim Database 2 - M. Ghoniy Arkaan Amanullah.
 
 ---
 
