@@ -8,9 +8,15 @@ Repositori ini berisi implementasi basis data untuk **Sistem Pemesanan Kantin UP
 
 ```
 Sistem Pre order kantin/
-├── olap_star_schema.sql        # Skema Bintang OLAP + SCD Type 2 + 10 data dummy
-├── fragmentasi_horizontal.sql  # Partisi horizontal 3 area kantin
-├── olap_queries.sql            # Kueri analitik ROLLUP, CUBE, RANK()
+├── App Backend/                # Aplikasi Frontend/Backend (HTML, CSS, JS)
+│   ├── index.html
+│   ├── style.css
+│   └── app.js
+├── schema_oltp.sql             # Skema OLTP PostgreSQL + Object-Relational + 3 Indeks Optimasi (DB 1)
+├── acid_transactions.sql       # Skenario Checkout ACID, Auto-Rollback Stok, & EXPLAIN ANALYZE (DB 1)
+├── olap_star_schema.sql        # Skema Bintang OLAP + SCD Type 2 + 10 data dummy (DB 2)
+├── fragmentasi_horizontal.sql  # Partisi horizontal 3 area kantin (DB 2)
+├── olap_queries.sql            # Kueri analitik ROLLUP, CUBE, RANK() (DB 2)
 └── nosql_setup.md              # Spesifikasi Redis & MongoDB (lokal)
 ```
 
