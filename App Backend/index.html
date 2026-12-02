@@ -132,7 +132,7 @@
             <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
             <h1>Makan Enak Di Kampus, Tanpa Antre Panjang.</h1>
             <p>
-              Pilih stand yang telah terdaftar di area Fasilkom, FEB, atau Kantin Pusat. Bayar langsung lewat
+              Pilih stand yang telah terdaftar di area Kantin FIK, FEB, atau Kantin Pusat. Bayar langsung lewat
               <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
             </p>
             <div class="hero-quick-stats">
@@ -201,8 +201,8 @@
 
             <div class="map-filter-pills">
               <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin Fasilkom">Kantin Fasilkom</button>
-              <button type="button" class="area-filter-btn" data-area="Central Canteen">Central Canteen</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin FIK">Kantin FIK</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
               <button type="button" class="area-filter-btn" data-area="Kantin FEB">Kantin FEB</button>
             </div>
           </div>
@@ -480,9 +480,11 @@
     <div class="auth-split-layout">
       <div class="auth-left-panel">
         <div class="auth-brand-top">
-          <img src="YUPEND.png" alt="YUPIEN CLICK!" class="auth-logo-img"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
-          <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
+          <button type="button" id="btn-auth-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
+            <img src="YUPEND.png" alt="YUPIEN CLICK!" class="auth-logo-img"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+            <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
+          </button>
         </div>
 
         <div class="auth-hero-copy">
@@ -554,7 +556,7 @@
                 <label for="reg-area">Area Kantin UPN <span class="req">*</span></label>
                 <select id="reg-area" class="input-control" required>
                   <option value="">-- Pilih Area Kantin --</option>
-                  <option value="Kantin Fasilkom">Kantin Fasilkom</option>
+                  <option value="Kantin Fasilkom">Kantin FIK</option>
                   <option value="Kantin Pusat">Kantin Pusat</option>
                   <option value="Kantin FEB">Kantin FEB</option>
                 </select>
@@ -645,9 +647,11 @@
       <aside class="merchant-sidebar">
         <div class="sidebar-top">
           <div class="sidebar-brand">
-            <img src="YUPEND.png" alt="YUPIEN CLICK!" class="sidebar-logo-img"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
-            <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+            <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
+              <img src="YUPEND.png" alt="YUPIEN CLICK!" class="sidebar-logo-img"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+              <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+            </button>
           </div>
 
           <span class="sidebar-section-label">RUANG PENJUAL</span>
@@ -1052,7 +1056,7 @@
                 <div class="form-group">
                   <label for="prof-area">Area Kantin UPN <span class="req">*</span></label>
                   <select id="prof-area" class="input-control">
-                    <option value="Kantin Fasilkom">Kantin Fasilkom</option>
+                    <option value="Kantin Fasilkom">Kantin FIK</option>
                     <option value="Kantin Pusat">Kantin Pusat</option>
                     <option value="Kantin FEB">Kantin FEB</option>
                   </select>

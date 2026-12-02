@@ -94,6 +94,13 @@
   let pendingCheckoutPayload = null;
   let merchantOrderFilter = "ALL";
   let tempStockEdits = {};
+  let currentMainViewId = "view-landing";
+  let currentBuyerSubtab = "home";
+  let currentMerchantSubtab = "dashboard";
+  let currentMerchantAuthMode = "register";
+  let lastNonMerchantState = { view: "view-buyer", buyerTab: "home", standId: null };
+  let isApplyingHistoryState = false;
+  let historyStepSeq = 0;
 
   function setActiveMerchantSession(merchantId) {
     appState.currentMerchantId = merchantId;
@@ -384,12 +391,163 @@
     });
   }
 
-  function switchMainView(viewId) {
+  function buildNavSnapshot() {
+    return {
+      yupien: true,
+      view: currentMainViewId,
+      buyerTab: currentBuyerSubtab,
+      standId: currentBuyerSubtab === "stand-detail" ? activeStandId : null,
+      merchantAuthMode: currentMerchantAuthMode,
+      merchantTab: currentMerchantSubtab
+    };
+  }
+
+  function buildNavHash(snap) {
+    if (snap.view === "view-landing") return "#landing";
+    if (snap.view === "view-merchant-auth") {
+      return snap.merchantAuthMode === "login" ? "#portal-masuk" : "#portal-daftar";
+    }
+    if (snap.view === "view-merchant") {
+      return `#pedagang-${snap.merchantTab || "dashboard"}`;
+    }
+    if (snap.buyerTab === "stand-detail" && snap.standId) {
+      return `#stand-${snap.standId}`;
+    }
+    if (snap.buyerTab === "orders") return "#pesanan-saya";
+    if (snap.buyerTab === "stands") return "#daftar-stand";
+    return "#beranda";
+  }
+
+  function isSameNavSnapshot(a, b) {
+    if (!a || !b || !a.yupien || !b.yupien) return false;
+    return (
+      a.view === b.view &&
+      a.buyerTab === b.buyerTab &&
+      (a.standId || null) === (b.standId || null) &&
+      a.merchantAuthMode === b.merchantAuthMode &&
+      a.merchantTab === b.merchantTab
+    );
+  }
+
+  function commitNavHistory(replace = false) {
+    if (isApplyingHistoryState || !window.history || typeof window.history.pushState !== "function") {
+      return;
+    }
+    const snap = buildNavSnapshot();
+    if (snap.view === "view-landing" || snap.view === "view-buyer") {
+      lastNonMerchantState = {
+        view: snap.view,
+        buyerTab: snap.buyerTab,
+        standId: snap.standId
+      };
+    }
+
+    const current = window.history.state;
+    if (!replace && isSameNavSnapshot(current, snap)) {
+      return;
+    }
+
+    const payload = {
+      ...snap,
+      idx: replace && current && typeof current.idx === "number" ? current.idx : ++historyStepSeq
+    };
+    const nextHash = buildNavHash(snap);
+
+    try {
+      if (replace) {
+        window.history.replaceState(payload, "", nextHash);
+      } else {
+        window.history.pushState(payload, "", nextHash);
+      }
+    } catch (_err) {
+      // Abaikan jika browser membatasi history API pada context file:// tertentu
+    }
+  }
+
+  function applyNavigationSnapshot(snap) {
+    if (!snap) return;
+    isApplyingHistoryState = true;
+    try {
+      document.getElementById("modal-qris-pay")?.classList.remove("open");
+      document.getElementById("modal-merchant-receipt")?.classList.remove("open");
+
+      const view = snap.view || "view-landing";
+      if (view === "view-landing") {
+        switchMainView("view-landing", { skipHistory: true });
+      } else if (view === "view-buyer") {
+        renderBuyerStands();
+        updateBuyerOrderBadge();
+        switchMainView("view-buyer", { skipHistory: true });
+        if (snap.buyerTab === "stand-detail" && snap.standId) {
+          openStandDetail(snap.standId, { skipHistory: true });
+        } else {
+          switchBuyerSubtab(snap.buyerTab || "home", { skipHistory: true });
+        }
+      } else if (view === "view-merchant-auth") {
+        openMerchantAuthView(snap.merchantAuthMode || "register", { skipHistory: true });
+      } else if (view === "view-merchant") {
+        if (getActiveMerchant()) {
+          enterMerchantPortal(snap.merchantTab || "dashboard", { skipHistory: true });
+        } else {
+          openMerchantAuthView("login", { skipHistory: true });
+        }
+      }
+    } finally {
+      isApplyingHistoryState = false;
+    }
+  }
+
+  function navigateBackFromMerchant() {
+    if (
+      lastNonMerchantState &&
+      lastNonMerchantState.view === "view-landing"
+    ) {
+      switchMainView("view-landing");
+      return;
+    }
+    renderBuyerStands();
+    updateBuyerOrderBadge();
+    if (lastNonMerchantState?.buyerTab === "stand-detail" && lastNonMerchantState?.standId) {
+      switchMainView("view-buyer", { skipHistory: true });
+      openStandDetail(lastNonMerchantState.standId);
+      return;
+    }
+    switchBuyerSubtab(lastNonMerchantState?.buyerTab || "home", { skipHistory: true });
+    switchMainView("view-buyer");
+  }
+
+  function initHistoryNavigation() {
+    commitNavHistory(true);
+    window.addEventListener("popstate", (evt) => {
+      if (evt.state && evt.state.yupien) {
+        if (typeof evt.state.idx === "number") {
+          historyStepSeq = Math.max(historyStepSeq, evt.state.idx);
+        }
+        applyNavigationSnapshot(evt.state);
+      } else {
+        applyNavigationSnapshot({
+          yupien: true,
+          view: "view-landing",
+          buyerTab: "home",
+          standId: null,
+          merchantAuthMode: "register",
+          merchantTab: "dashboard"
+        });
+        commitNavHistory(true);
+      }
+    });
+  }
+
+  function switchMainView(viewId, options = {}) {
+    currentMainViewId = viewId;
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
     if (viewId === "view-buyer") {
       syncCampusMapOnlineState();
+    }
+    if (!options.skipHistory) {
+      commitNavHistory(false);
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -899,21 +1057,28 @@
       lat: -7.334476339356028,
       lng: 112.78810671719823,
       zoom: 18,
-      label: "Kantin Fasilkom UPN Veteran Jawa Timur",
+      label: "Kantin FIK UPN Veteran Jawa Timur",
+      useExactCoords: true
+    },
+    "Kantin FIK": {
+      lat: -7.334476339356028,
+      lng: 112.78810671719823,
+      zoom: 18,
+      label: "Kantin FIK UPN Veteran Jawa Timur",
       useExactCoords: true
     },
     "Kantin Pusat": {
       lat: -7.33461132117403,
       lng: 112.78874370525678,
       zoom: 18,
-      label: 'Central Canteen UPN "Veteran" Jawa Timur',
+      label: 'Kantin Pusat UPN "Veteran" Jawa Timur',
       useExactCoords: true
     },
     "Central Canteen": {
       lat: -7.33461132117403,
       lng: 112.78874370525678,
       zoom: 18,
-      label: 'Central Canteen UPN "Veteran" Jawa Timur',
+      label: 'Kantin Pusat UPN "Veteran" Jawa Timur',
       useExactCoords: true
     },
     "Kantin FEB": {
@@ -1061,6 +1226,16 @@
     updateCampusMapEmbed(selectedAreaFilter, { animate: false });
   }
 
+  function isFikArea(areaName) {
+    const norm = String(areaName || "").trim().toLowerCase();
+    return norm === "kantin fasilkom" || norm === "kantin fik" || norm === "fasilkom";
+  }
+
+  function formatCampusAreaLabel(areaName) {
+    if (isFikArea(areaName)) return "Kantin FIK";
+    return areaName || "";
+  }
+
   function isCentralCanteenArea(areaName) {
     const norm = String(areaName || "").trim().toLowerCase();
     return norm === "kantin pusat" || norm === "central canteen";
@@ -1070,6 +1245,9 @@
     if (!filterArea || filterArea === "ALL") return true;
     if (isCentralCanteenArea(filterArea)) {
       return isCentralCanteenArea(merchantArea);
+    }
+    if (isFikArea(filterArea)) {
+      return isFikArea(merchantArea);
     }
     return merchantArea === filterArea;
   }
@@ -1090,64 +1268,133 @@
     renderBuyerStands({ animateFilter: true });
   }
 
-  function initNavLogoBubbleEffect() {
-    const logoBtn = document.getElementById("btn-buyer-to-landing");
-    if (!logoBtn) return;
+  function attachLogoBubbleEffect(triggerEl, hostEl, options = {}) {
+    if (!triggerEl || !hostEl || triggerEl.dataset.bubbleBound === "1") return;
+    triggerEl.dataset.bubbleBound = "1";
 
-    const bubbleColors = ["#f59e0b", "#ff7a1a", "#fbbf24", "#ff9f43", "#00bf63"];
-    let lastBurstAt = 0;
+    const { includeClick = false, spreadScale = 1 } = options;
+    const bubbleColors = ["#f59e0b", "#ff7a1a", "#fbbf24", "#ff9f43", "#00bf63", "#ffd199"];
+    const COOLDOWN_MS = 300;
+    const MAX_ACTIVE_BUBBLES = 14;
+    let lastHoverAt = 0;
+    let lastClickAt = 0;
+    let lastTouchAt = 0;
 
-    function spawnNavBubbles(count = 5) {
-      const width = logoBtn.offsetWidth || 100;
-      const height = logoBtn.offsetHeight || 40;
+    const prefersReducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    function spawnBubbles(count) {
+      if (prefersReducedMotion) return;
+      if (hostEl.querySelectorAll(".nav-logo-bubble").length >= MAX_ACTIVE_BUBBLES) return;
+
+      // Read geometry once before mutating DOM to avoid layout thrashing
+      const width = triggerEl.offsetWidth || 120;
+      const height = triggerEl.offsetHeight || 48;
+      let originX = 0;
+      let originY = 0;
+
+      if (hostEl !== triggerEl) {
+        if (triggerEl.offsetParent === hostEl) {
+          originX = triggerEl.offsetLeft;
+          originY = triggerEl.offsetTop;
+        } else {
+          const triggerRect = triggerEl.getBoundingClientRect();
+          const hostRect = hostEl.getBoundingClientRect();
+          originX = triggerRect.left - hostRect.left;
+          originY = triggerRect.top - hostRect.top;
+        }
+      }
+
+      const frag = document.createDocumentFragment();
       for (let i = 0; i < count; i++) {
         const bubble = document.createElement("span");
         bubble.className = "nav-logo-bubble";
 
-        const size = 5 + Math.random() * 6;
-        const startX = width * (0.18 + Math.random() * 0.64);
-        const startY = height * (0.22 + Math.random() * 0.56);
+        const size = (5 + Math.random() * 6) * (spreadScale > 1 ? 1.15 : 1);
+        const startX = originX + width * (0.14 + Math.random() * 0.72);
+        const startY = originY + height * (0.18 + Math.random() * 0.64);
         const angle = -Math.PI * 0.1 + Math.random() * Math.PI * 1.2;
-        const dist = 18 + Math.random() * 24;
+        const dist = (18 + Math.random() * 26) * spreadScale;
         const bx = Math.cos(angle) * (Math.random() < 0.5 ? -dist : dist);
-        const by = -Math.abs(Math.sin(angle) * dist) - 8;
-        const dur = 620 + Math.random() * 320;
+        const by = -Math.abs(Math.sin(angle) * dist) - 8 * spreadScale;
+        const dur = 620 + Math.random() * 300;
 
-        bubble.style.width = `${size}px`;
-        bubble.style.height = `${size}px`;
-        bubble.style.left = `${startX}px`;
-        bubble.style.top = `${startY}px`;
+        bubble.style.width = `${size.toFixed(1)}px`;
+        bubble.style.height = `${size.toFixed(1)}px`;
+        bubble.style.left = `${startX.toFixed(1)}px`;
+        bubble.style.top = `${startY.toFixed(1)}px`;
         bubble.style.background = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
-        bubble.style.boxShadow = "0 2px 6px rgba(245, 158, 11, 0.3)";
         bubble.style.setProperty("--bx", `${bx.toFixed(1)}px`);
         bubble.style.setProperty("--by", `${by.toFixed(1)}px`);
         bubble.style.setProperty("--dur", `${Math.round(dur)}ms`);
 
-        logoBtn.appendChild(bubble);
-        setTimeout(() => bubble.remove(), dur + 60);
+        let removed = false;
+        const removeBubble = () => {
+          if (removed) return;
+          removed = true;
+          bubble.remove();
+        };
+
+        bubble.addEventListener("animationend", removeBubble, { once: true });
+        bubble.addEventListener("animationcancel", removeBubble, { once: true });
+        setTimeout(removeBubble, Math.round(dur) + 120);
+
+        frag.appendChild(bubble);
       }
+
+      hostEl.appendChild(frag);
     }
 
-    logoBtn.addEventListener("mouseenter", () => {
-      lastBurstAt = performance.now();
-      spawnNavBubbles(6);
-    });
-
-    logoBtn.addEventListener("mousemove", () => {
+    function triggerHoverBurst(isTouch = false) {
       const now = performance.now();
-      if (now - lastBurstAt > 140) {
-        lastBurstAt = now;
-        spawnNavBubbles(2);
-      }
-    });
+      if (isTouch) lastTouchAt = now;
+      if (now - lastHoverAt < COOLDOWN_MS) return;
+      lastHoverAt = now;
+      const count = 5 + Math.floor(Math.random() * 3); // 5-7 bubbles
+      spawnBubbles(count);
+    }
 
-    logoBtn.addEventListener("touchstart", () => {
-      spawnNavBubbles(5);
-    }, { passive: true });
+    triggerEl.addEventListener("pointerenter", () => triggerHoverBurst(false));
+    triggerEl.addEventListener("mouseenter", () => triggerHoverBurst(false));
+    triggerEl.addEventListener("touchstart", () => triggerHoverBurst(true), { passive: true });
+
+    if (includeClick) {
+      triggerEl.addEventListener("click", () => {
+        const now = performance.now();
+        if (now - lastTouchAt < 450) return;
+        if (now - lastClickAt < COOLDOWN_MS) return;
+        lastClickAt = now;
+        const count = 5 + Math.floor(Math.random() * 3); // 5-7 bubbles
+        spawnBubbles(count);
+      });
+    }
   }
 
-  function switchBuyerSubtab(tabName) {
+  function initNavLogoBubbleEffect() {
+    const navLogoBtn = document.getElementById("btn-buyer-to-landing");
+    attachLogoBubbleEffect(navLogoBtn, navLogoBtn, { spreadScale: 1 });
+
+    const landingCard = document.querySelector("#view-landing .landing-center-card");
+    const landingLogo = document.querySelector("#view-landing .logo-showcase");
+    attachLogoBubbleEffect(landingLogo, landingCard, {
+      includeClick: true,
+      spreadScale: 1.25
+    });
+
+    const authLogoBtn = document.getElementById("btn-auth-logo-back");
+    const authLogoHost = authLogoBtn ? authLogoBtn.closest(".auth-brand-top") : null;
+    attachLogoBubbleEffect(authLogoBtn, authLogoHost || authLogoBtn, { spreadScale: 1.15 });
+
+    const merchantLogoBtn = document.getElementById("btn-merchant-logo-back");
+    const merchantLogoHost = merchantLogoBtn ? merchantLogoBtn.closest(".sidebar-brand") : null;
+    attachLogoBubbleEffect(merchantLogoBtn, merchantLogoHost || merchantLogoBtn, {
+      spreadScale: 1.1
+    });
+  }
+
+  function switchBuyerSubtab(tabName, options = {}) {
+    currentBuyerSubtab = tabName || "home";
     document.querySelectorAll(".b-nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.btab === tabName);
     });
@@ -1166,6 +1413,10 @@
     } else if (tabName === "orders") {
       document.getElementById("buyer-tab-orders")?.classList.add("active");
       renderBuyerOrders();
+    }
+
+    if (!options.skipHistory && currentMainViewId === "view-buyer") {
+      commitNavHistory(false);
     }
   }
 
@@ -1217,11 +1468,15 @@
       const matchCentralAlias =
         isCentralCanteenArea(m.area) &&
         ("central canteen".includes(search) || "kantin pusat".includes(search));
+      const matchFikAlias =
+        isFikArea(m.area) &&
+        ("kantin fik".includes(search) || "kantin fasilkom".includes(search));
       const matchSearch =
         !search ||
         m.shopName.toLowerCase().includes(search) ||
         m.area.toLowerCase().includes(search) ||
         matchCentralAlias ||
+        matchFikAlias ||
         standMenus.some((p) => p.name.toLowerCase().includes(search));
       return matchArea && matchType && matchSearch;
     });
@@ -1251,7 +1506,7 @@
                 </span>
               </div>
               <div class="stand-meta-line">
-                ${escapeHtml(m.area)} &bull; ${escapeHtml(m.lapak)} &bull; ${escapeHtml(m.shopType)}
+                ${escapeHtml(formatCampusAreaLabel(m.area))} &bull; ${escapeHtml(m.lapak)} &bull; ${escapeHtml(m.shopType)}
               </div>
               <p class="stand-desc-line">${escapeHtml(m.desc || "Menyediakan menu segar untuk mahasiswa UPN.")}</p>
               <button
@@ -1273,7 +1528,7 @@
     triggerGridEnterAnimation();
   }
 
-  function openStandDetail(merchantId) {
+  function openStandDetail(merchantId, options = {}) {
     const merchant = appState.merchants.find((m) => m.id === merchantId);
     if (!merchant) {
       showToast("Data stand tidak ditemukan.", "error");
@@ -1301,7 +1556,7 @@
           </div>
           <p style="font-size:0.86rem; color:#5C6B62; margin-bottom:6px;">
             Pemilik: <strong>${escapeHtml(merchant.ownerName)}</strong> &bull;
-            ${escapeHtml(merchant.area)} (${escapeHtml(merchant.lapak)}) &bull;
+            ${escapeHtml(formatCampusAreaLabel(merchant.area))} (${escapeHtml(merchant.lapak)}) &bull;
             WA Stand: ${escapeHtml(merchant.phone)}
           </p>
           <p style="font-size:0.85rem;">${escapeHtml(merchant.desc || "")}</p>
@@ -1320,7 +1575,7 @@
 
     renderStandMenus();
     renderBuyerCart();
-    switchBuyerSubtab("stand-detail");
+    switchBuyerSubtab("stand-detail", { skipHistory: options.skipHistory });
   }
 
   function renderStandMenus() {
@@ -1891,25 +2146,27 @@
   // =========================================================
   // 8. AUTH PEDAGANG (DAFTAR STAND + QRIS 20-200 KB & LOGIN)
   // =========================================================
-  function openMerchantAuthView(defaultMode = "register") {
+  function openMerchantAuthView(defaultMode = "register", options = {}) {
     const regTab = document.getElementById("tab-btn-register");
     const logTab = document.getElementById("tab-btn-login");
     const regForm = document.getElementById("form-merchant-register");
     const logForm = document.getElementById("form-merchant-login");
 
     if (defaultMode === "login" && appState.merchants.length > 0) {
+      currentMerchantAuthMode = "login";
       logTab?.classList.add("active");
       regTab?.classList.remove("active");
       logForm?.classList.add("active");
       regForm?.classList.remove("active");
     } else {
+      currentMerchantAuthMode = "register";
       regTab?.classList.add("active");
       logTab?.classList.remove("active");
       regForm?.classList.add("active");
       logForm?.classList.remove("active");
     }
 
-    switchMainView("view-merchant-auth");
+    switchMainView("view-merchant-auth", { skipHistory: options.skipHistory });
   }
 
   async function handleMerchantRegister(evt) {
@@ -2083,20 +2340,20 @@
   // =========================================================
   // 9. PORTAL PEDAGANG (PESANAN TERISOLASI PER TOKO & MENU WAJIB GAMBAR 20-200 KB)
   // =========================================================
-  function enterMerchantPortal(initialSubtab = "dashboard") {
+  function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
     const merchant = getActiveMerchant();
     if (!merchant) {
-      openMerchantAuthView("register");
+      openMerchantAuthView("register", options);
       return;
     }
 
     syncMerchantTopbar(merchant);
-    switchMerchantSubtab(initialSubtab);
-    switchMainView("view-merchant");
+    switchMerchantSubtab(initialSubtab, { skipHistory: true });
+    switchMainView("view-merchant", { skipHistory: options.skipHistory });
   }
 
   function syncMerchantTopbar(merchant) {
-    document.getElementById("topbar-area-label").textContent = merchant.area;
+    document.getElementById("topbar-area-label").textContent = formatCampusAreaLabel(merchant.area);
     document.getElementById("topbar-shop-name").textContent = merchant.shopName;
     document.getElementById("topbar-owner-sub").textContent = `${merchant.ownerName} • ${merchant.lapak}`;
     document.getElementById("topbar-owner-avatar").src = merchant.ownerPhoto;
@@ -2117,7 +2374,8 @@
     if (badge) badge.textContent = String(pendingCount);
   }
 
-  function switchMerchantSubtab(tabName) {
+  function switchMerchantSubtab(tabName, options = {}) {
+    currentMerchantSubtab = tabName || "dashboard";
     document.querySelectorAll(".m-nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.mtab === tabName);
     });
@@ -2132,6 +2390,10 @@
     }
     if (tabName === "history") renderMerchantHistoryAndOlap();
     if (tabName === "profile") populateMerchantProfileForm();
+
+    if (!options.skipHistory && currentMainViewId === "view-merchant") {
+      commitNavHistory(false);
+    }
   }
 
   function renderMerchantDashboard() {
@@ -3262,21 +3524,30 @@
 
     document.getElementById("btn-auth-back-buyer")?.addEventListener("click", () => {
       renderBuyerStands();
+      updateBuyerOrderBadge();
+      switchBuyerSubtab("home", { skipHistory: true });
       switchMainView("view-buyer");
     });
 
+    document.getElementById("btn-auth-logo-back")?.addEventListener("click", navigateBackFromMerchant);
+    document.getElementById("btn-merchant-logo-back")?.addEventListener("click", navigateBackFromMerchant);
+
     document.getElementById("tab-btn-register")?.addEventListener("click", () => {
+      currentMerchantAuthMode = "register";
       document.getElementById("tab-btn-register").classList.add("active");
       document.getElementById("tab-btn-login").classList.remove("active");
       document.getElementById("form-merchant-register").classList.add("active");
       document.getElementById("form-merchant-login").classList.remove("active");
+      commitNavHistory(true);
     });
 
     document.getElementById("tab-btn-login")?.addEventListener("click", () => {
+      currentMerchantAuthMode = "login";
       document.getElementById("tab-btn-login").classList.add("active");
       document.getElementById("tab-btn-register").classList.remove("active");
       document.getElementById("form-merchant-login").classList.add("active");
       document.getElementById("form-merchant-register").classList.remove("active");
+      commitNavHistory(true);
     });
 
     document.querySelectorAll(".btn-toggle-pass").forEach((btn) => {
@@ -3325,6 +3596,7 @@
     document.getElementById("btn-merchant-preview-buyer")?.addEventListener("click", () => {
       renderBuyerStands();
       updateBuyerOrderBadge();
+      switchBuyerSubtab("home", { skipHistory: true });
       switchMainView("view-buyer");
     });
 
@@ -3396,6 +3668,7 @@
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
     bindAllEvents();
+    initHistoryNavigation();
     await syncAllFromSupabase();
     subscribeSupabaseRealtime();
   });
