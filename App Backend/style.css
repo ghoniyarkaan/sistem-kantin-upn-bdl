@@ -3296,9 +3296,9 @@ textarea {
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    column-gap: 8px;
+    column-gap: 12px;
     row-gap: 8px;
-    padding: 10px 12px;
+    padding: 10px 14px;
   }
 
   .buyer-navbar .brand-mini-btn {
@@ -3339,7 +3339,7 @@ textarea {
 
   .buyer-navbar .buyer-nav-links {
     flex: 1 1 0%;
-    margin-left: 0;
+    margin-left: auto;
     min-width: 0;
     display: flex;
     align-items: center;
@@ -3349,7 +3349,7 @@ textarea {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-right: 0;
+    padding: 0;
   }
 
   .buyer-navbar .buyer-nav-links::-webkit-scrollbar {
@@ -3364,6 +3364,10 @@ textarea {
     flex-shrink: 0;
   }
 
+  .buyer-navbar .b-nav-item:first-child {
+    margin-left: auto;
+  }
+
   .buyer-navbar .pill-count {
     font-size: 0.65rem;
     padding: 1px 5px;
@@ -3373,10 +3377,12 @@ textarea {
     flex: 0 0 100%;
     display: flex;
     justify-content: flex-end;
+    align-self: flex-end;
     padding-top: 2px;
   }
 
   .buyer-navbar .btn-merchant-nav {
+    margin: 0;
     padding: 6px 12px;
     font-size: 0.76rem;
     border-radius: 999px;
