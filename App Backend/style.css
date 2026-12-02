@@ -3260,11 +3260,13 @@ textarea {
     min-width: 0;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 5px;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    padding-right: 4px;
   }
 
   .buyer-navbar .buyer-nav-links::-webkit-scrollbar {
@@ -3272,8 +3274,8 @@ textarea {
   }
 
   .buyer-navbar .b-nav-item {
-    font-size: 0.7rem;
-    padding: 6px 8px;
+    font-size: 0.72rem;
+    padding: 6px 10px;
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -3385,6 +3387,26 @@ textarea {
   .upn-map-card {
     padding: 16px;
     border-radius: 18px;
+  }
+
+  .map-external-actions {
+    justify-content: center;
+    background: #FFF8F1;
+    border: 1px solid #F3DEC9;
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 0;
+    gap: 8px;
+  }
+
+  .map-filter-pills {
+    background: #F1F7F4;
+    border: 1px solid #DCECE4;
+    border-radius: 14px;
+    padding: 10px;
+    margin-top: 10px;
+    gap: 6px;
+    justify-content: flex-start;
   }
 }
 
