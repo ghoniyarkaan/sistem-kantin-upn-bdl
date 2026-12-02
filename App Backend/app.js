@@ -390,26 +390,27 @@
   }
 
   // =========================================================
-  // 6. PLAYGROUND MAKANAN INTERAKTIF DI DASHBOARD LOGO
+  // 6. PLAYGROUND MAKANAN 3D INTERAKTIF DI DASHBOARD LOGO
   // =========================================================
   function initFoodPlayground() {
     const canvas = document.getElementById("food-playground-canvas");
+    const landingView = document.getElementById("view-landing");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
 
     const foodPalette = [
-      { emoji: "🍛", bg: "#FFE4B5", border: "#C85224" },
-      { emoji: "🍗", bg: "#FFD6CC", border: "#D94E34" },
-      { emoji: "🍜", bg: "#FFF3B0", border: "#D99B26" },
-      { emoji: "🧋", bg: "#E2F0CB", border: "#7AB868" },
-      { emoji: "🍔", bg: "#FFDAC1", border: "#C85224" },
-      { emoji: "🍩", bg: "#FAD2E1", border: "#C94A7C" },
-      { emoji: "🍟", bg: "#FFF1A8", border: "#E09F1F" },
-      { emoji: "🍙", bg: "#D8F3DC", border: "#2D6A4F" },
-      { emoji: "🍕", bg: "#FFE5D9", border: "#D95D39" },
-      { emoji: "🥤", bg: "#D0F4DE", border: "#38A3A5" },
-      { emoji: "🌮", bg: "#FDE4CF", border: "#C85224" },
-      { emoji: "🍰", bg: "#F8EDEB", border: "#B56576" }
+      { emoji: "🍛", highlight: "#FFF8EC", bg: "#FFD699", shade: "#E6A14A", border: "#C85224" },
+      { emoji: "🍗", highlight: "#FFF4F0", bg: "#FFC2B3", shade: "#E57F68", border: "#D94E34" },
+      { emoji: "🍜", highlight: "#FFFDF0", bg: "#FFEA85", shade: "#E4B83A", border: "#D99B26" },
+      { emoji: "🧋", highlight: "#F5FAEC", bg: "#CEE8A8", shade: "#92C66E", border: "#5E9648" },
+      { emoji: "🍔", highlight: "#FFF5ED", bg: "#FFC9A3", shade: "#E5905C", border: "#C85224" },
+      { emoji: "🍩", highlight: "#FFF2F7", bg: "#F7BBD2", shade: "#DC7FA5", border: "#C94A7C" },
+      { emoji: "🍟", highlight: "#FFFDF0", bg: "#FFE98A", shade: "#E4B63B", border: "#C98916" },
+      { emoji: "🍙", highlight: "#F0FBF3", bg: "#BDE8CA", shade: "#6EBA89", border: "#2D6A4F" },
+      { emoji: "🍕", highlight: "#FFF6F1", bg: "#FFD0BC", shade: "#E68D6A", border: "#D95D39" },
+      { emoji: "🥤", highlight: "#EFFCF5", bg: "#B5EDD0", shade: "#5CC0A5", border: "#2F8B8D" },
+      { emoji: "🌮", highlight: "#FFF7EF", bg: "#FAD3AF", shade: "#DF9A60", border: "#C85224" },
+      { emoji: "🍰", highlight: "#FDF5F7", bg: "#F2D0D9", shade: "#CF8A9C", border: "#B56576" }
     ];
 
     let toys = [];
@@ -418,9 +419,26 @@
     let draggedToy = null;
     let lastPointer = { x: 0, y: 0 };
 
+    // State untuk fitur Goyang Otomatis (Desktop Mouse Shake & Mobile DeviceMotion)
+    let lastAutoShakeAt = 0;
+    let lastShakeMouse = { x: 0, y: 0, t: 0 };
+    let lastShakeDir = 0;
+    let reversalCount = 0;
+    let shakeDistance = 0;
+
+    let motionPermissionRequested = false;
+    let motionListenerAttached = false;
+    let lastAccel = null;
+
+    function isLandingActive() {
+      return !landingView || landingView.classList.contains("active");
+    }
+
     function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      const stageW = landingView ? landingView.clientWidth : window.innerWidth;
+      const stageH = landingView ? landingView.clientHeight : window.innerHeight;
+      canvas.width = Math.max(stageW || 0, window.innerWidth);
+      canvas.height = Math.max(stageH || 0, window.innerHeight);
     }
 
     function createToy(x, y) {
@@ -435,7 +453,9 @@
         angle: Math.random() * Math.PI * 2,
         vAngle: (Math.random() - 0.5) * 0.04,
         emoji: pick.emoji,
+        highlight: pick.highlight,
         bg: pick.bg,
+        shade: pick.shade,
         border: pick.border,
         scale: 1
       };
@@ -469,10 +489,30 @@
       }
     }
 
+    function triggerShake(intensity = 1) {
+      const power = Math.min(Math.max(intensity, 0.75), 1.75);
+      toys.forEach((t) => {
+        if (t === draggedToy) return;
+        t.vx = (Math.random() - 0.5) * 16 * power;
+        t.vy = (-6 - Math.random() * 10) * power;
+        t.vAngle = (Math.random() - 0.5) * 0.14 * power;
+      });
+
+      const shakeBtn = document.getElementById("btn-toy-shake");
+      if (shakeBtn) {
+        shakeBtn.classList.add("is-shaking");
+        clearTimeout(shakeBtn._shakeTimer);
+        shakeBtn._shakeTimer = setTimeout(() => {
+          shakeBtn.classList.remove("is-shaking");
+        }, 260);
+      }
+    }
+
     function getPointerPos(evt) {
       const rect = canvas.getBoundingClientRect();
-      const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
-      const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+      const touch = evt.touches && evt.touches[0];
+      const clientX = touch ? touch.clientX : evt.clientX;
+      const clientY = touch ? touch.clientY : evt.clientY;
       return {
         x: clientX - rect.left,
         y: clientY - rect.top
@@ -480,12 +520,13 @@
     }
 
     function handlePointerDown(evt) {
+      if (!isLandingActive()) return;
       const pos = getPointerPos(evt);
       lastPointer = pos;
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
         const dist = Math.hypot(pos.x - t.x, pos.y - t.y);
-        if (dist <= t.radius + 6) {
+        if (dist <= t.radius + 8) {
           draggedToy = t;
           t.scale = 1.24;
           score += 1;
@@ -498,6 +539,9 @@
 
     function handlePointerMove(evt) {
       if (!draggedToy) return;
+      if (evt.touches && evt.cancelable) {
+        evt.preventDefault();
+      }
       const pos = getPointerPos(evt);
       draggedToy.vx = (pos.x - lastPointer.x) * 0.45;
       draggedToy.vy = (pos.y - lastPointer.y) * 0.45;
@@ -513,13 +557,119 @@
       }
     }
 
+    // --- Desktop: Deteksi Mouse Shake (gerakan kiri-kanan cepat) ---
+    function handleMouseShake(evt) {
+      if (!isLandingActive() || draggedToy) return;
+      const now = performance.now();
+      if (!lastShakeMouse.t) {
+        lastShakeMouse = { x: evt.clientX, y: evt.clientY, t: now };
+        return;
+      }
+
+      const dt = now - lastShakeMouse.t;
+      if (dt > 240) {
+        reversalCount = 0;
+        shakeDistance = 0;
+        lastShakeDir = 0;
+      }
+
+      const dx = evt.clientX - lastShakeMouse.x;
+      if (Math.abs(dx) >= 12) {
+        const dir = Math.sign(dx);
+        if (lastShakeDir !== 0 && dir !== lastShakeDir) {
+          reversalCount += 1;
+        }
+        lastShakeDir = dir;
+        shakeDistance += Math.abs(dx);
+        lastShakeMouse = { x: evt.clientX, y: evt.clientY, t: now };
+
+        if (reversalCount >= 3 && shakeDistance >= 170 && now - lastAutoShakeAt > 650) {
+          lastAutoShakeAt = now;
+          reversalCount = 0;
+          shakeDistance = 0;
+          lastShakeDir = 0;
+          triggerShake(1.08);
+        }
+      }
+    }
+
+    // --- Mobile: DeviceMotionEvent + izin Safari iOS ---
+    function handleDeviceMotion(evt) {
+      if (!isLandingActive()) return;
+      const acc = evt.accelerationIncludingGravity || evt.acceleration;
+      if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
+
+      let delta = 0;
+      if (lastAccel) {
+        delta = Math.hypot(
+          acc.x - lastAccel.x,
+          acc.y - lastAccel.y,
+          acc.z - lastAccel.z
+        );
+      }
+      lastAccel = { x: acc.x, y: acc.y, z: acc.z };
+
+      const linearMag = evt.acceleration
+        ? Math.hypot(evt.acceleration.x || 0, evt.acceleration.y || 0, evt.acceleration.z || 0)
+        : 0;
+
+      const now = performance.now();
+      if ((delta > 15 || linearMag > 13) && now - lastAutoShakeAt > 550) {
+        lastAutoShakeAt = now;
+        const strength = Math.max(delta / 18, linearMag / 14, 0.95);
+        triggerShake(strength);
+      }
+    }
+
+    function attachDeviceMotionListener() {
+      if (motionListenerAttached) return;
+      motionListenerAttached = true;
+      window.addEventListener("devicemotion", handleDeviceMotion);
+    }
+
+    async function ensureDeviceMotionPermission(forcePrompt = false) {
+      if (typeof window.DeviceMotionEvent === "undefined") return;
+      if (typeof window.DeviceMotionEvent.requestPermission === "function") {
+        if (motionListenerAttached) return;
+        if (motionPermissionRequested && !forcePrompt) return;
+        motionPermissionRequested = true;
+        try {
+          const result = await window.DeviceMotionEvent.requestPermission();
+          if (result === "granted") {
+            attachDeviceMotionListener();
+          }
+        } catch (_err) {
+          // Izin ditolak atau belum dipicu oleh gesture yang didukung Safari iOS
+        }
+      } else {
+        attachDeviceMotionListener();
+      }
+    }
+
     canvas.addEventListener("mousedown", handlePointerDown);
     window.addEventListener("mousemove", handlePointerMove);
+    window.addEventListener("mousemove", handleMouseShake);
     window.addEventListener("mouseup", handlePointerUp);
 
-    canvas.addEventListener("touchstart", handlePointerDown, { passive: true });
-    window.addEventListener("touchmove", handlePointerMove, { passive: true });
+    canvas.addEventListener("touchstart", (evt) => {
+      ensureDeviceMotionPermission(false);
+      handlePointerDown(evt);
+    }, { passive: true });
+    window.addEventListener("touchmove", handlePointerMove, { passive: false });
     window.addEventListener("touchend", handlePointerUp);
+
+    // Tangkap sentuhan pertama di area landing untuk memicu izin sensor gerak iOS Safari
+    landingView?.addEventListener("touchstart", () => {
+      ensureDeviceMotionPermission(false);
+    }, { passive: true, once: true });
+
+    // Jika bukan Safari iOS (tidak perlu requestPermission), pasang listener langsung
+    if (
+      typeof window.DeviceMotionEvent !== "undefined" &&
+      typeof window.DeviceMotionEvent.requestPermission !== "function"
+    ) {
+      attachDeviceMotionListener();
+    }
 
     document.getElementById("btn-toy-spawn")?.addEventListener("click", () => {
       if (toys.length >= 45) {
@@ -532,15 +682,88 @@
     });
 
     document.getElementById("btn-toy-shake")?.addEventListener("click", () => {
-      toys.forEach((t) => {
-        t.vx = (Math.random() - 0.5) * 16;
-        t.vy = -6 - Math.random() * 10;
-      });
+      ensureDeviceMotionPermission(true);
+      triggerShake(1);
     });
 
     document.getElementById("btn-toy-reset")?.addEventListener("click", () => {
       resetToys(20);
     });
+
+    function draw3DFoodSphere(t) {
+      const r = t.radius;
+
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.scale(t.scale, t.scale);
+
+      // 1. Bayangan jatuh 3D (efek box-shadow timbul)
+      ctx.save();
+      ctx.shadowColor = "rgba(19, 60, 41, 0.24)";
+      ctx.shadowBlur = r * 0.65;
+      ctx.shadowOffsetX = r * 0.16;
+      ctx.shadowOffsetY = r * 0.28;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = t.bg;
+      ctx.fill();
+      ctx.restore();
+
+      // 2. Permukaan bola 3D dengan radial-gradient (cahaya dari kiri-atas)
+      const sphereGrad = ctx.createRadialGradient(
+        -r * 0.35, -r * 0.36, r * 0.08,
+        r * 0.12, r * 0.14, r * 1.08
+      );
+      sphereGrad.addColorStop(0, t.highlight);
+      sphereGrad.addColorStop(0.32, t.bg);
+      sphereGrad.addColorStop(0.78, t.shade);
+      sphereGrad.addColorStop(1, t.border);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = sphereGrad;
+      ctx.fill();
+
+      // Garis tepi halus untuk ketajaman kontur bola
+      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.stroke();
+
+      // 3. Pantulan cahaya bawah (rim light) agar volume bola semakin terasa
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 2, Math.PI * 0.12, Math.PI * 0.48);
+      ctx.lineWidth = Math.max(1.5, r * 0.08);
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Emoji / ikon makanan tetap 2D tajam di tengah bola
+      ctx.save();
+      ctx.rotate(t.angle);
+      ctx.font = `${Math.round(r * 1.1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.emoji, 0, 2);
+      ctx.restore();
+
+      // 5. Kilap glossy (specular highlight) 3D di kuadran kiri-atas
+      ctx.save();
+      ctx.translate(-r * 0.34, -r * 0.38);
+      ctx.rotate(-Math.PI / 5);
+      const glossGrad = ctx.createRadialGradient(0, 0, r * 0.02, 0, 0, r * 0.42);
+      glossGrad.addColorStop(0, "rgba(255, 255, 255, 0.82)");
+      glossGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.22)");
+      glossGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = glossGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.38, r * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
 
     function animate() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -574,24 +797,7 @@
           }
         }
 
-        ctx.save();
-        ctx.translate(t.x, t.y);
-        ctx.rotate(t.angle);
-        ctx.scale(t.scale, t.scale);
-
-        ctx.beginPath();
-        ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
-        ctx.fillStyle = t.bg;
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = t.border;
-        ctx.stroke();
-
-        ctx.font = `${Math.round(t.radius * 1.15)}px serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(t.emoji, 0, 2);
-        ctx.restore();
+        draw3DFoodSphere(t);
       }
 
       for (let i = pops.length - 1; i >= 0; i--) {
@@ -615,6 +821,9 @@
     }
 
     window.addEventListener("resize", resizeCanvas);
+    if (typeof ResizeObserver !== "undefined" && landingView) {
+      new ResizeObserver(resizeCanvas).observe(landingView);
+    }
     resizeCanvas();
     resetToys(20);
     animate();

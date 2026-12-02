@@ -312,14 +312,15 @@ textarea {
 }
 
 /* =========================================================
-   1. DASHBOARD AWAL (LOGO + MAINAN MAKANAN INTERAKTIF)
+   1. DASHBOARD AWAL (PORTAL KIRI + GEDUNG KANAN)
 ========================================================= */
 .landing-stage.active {
   position: relative;
-  width: 100vw;
+  width: 100%;
+  min-height: 100vh;
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #fffdf7 0%, #f9ebd2 100%);
+  background: radial-gradient(circle at 68% 52%, #fffdf8 0%, #fcedd5 58%, #f8e2c0 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -332,6 +333,7 @@ textarea {
   height: 100%;
   cursor: grab;
   z-index: 1;
+  touch-action: pan-y;
 }
 
 #food-playground-canvas:active {
@@ -343,7 +345,7 @@ textarea {
   top: 18px;
   left: 20px;
   right: 20px;
-  z-index: 3;
+  z-index: 4;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -386,43 +388,168 @@ textarea {
   transition: all 0.15s ease;
 }
 
-.btn-toy:hover {
+.btn-toy:hover,
+.btn-toy.is-shaking {
   background: var(--forest-dark);
   color: #ffffff;
 }
 
+.btn-toy.is-shaking {
+  transform: scale(1.06);
+  box-shadow: 0 4px 12px rgba(19, 60, 41, 0.22);
+}
+
+/* Latar penuh: gedung & taman menapak di dasar layar */
+.landing-bg-building {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.landing-building-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  mix-blend-mode: multiply;
+  filter: contrast(1.03) saturate(1.05);
+  /* Gradasi lembut hanya di langit bagian atas */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  pointer-events: none;
+}
+
+.landing-portal-layout {
+  position: static;
+  z-index: 2;
+  width: 100%;
+  max-width: 1280px;
+  padding: 74px 40px 28px;
+  display: grid;
+  grid-template-columns: minmax(330px, 440px) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: clamp(24px, 4.5vw, 60px);
+  pointer-events: none;
+}
+
+.landing-portal-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 440px;
+  justify-self: start;
+  pointer-events: none;
+}
+
+/* Kartu Liquid Glass teks sambutan: kanan atas, di bawah bar tombol */
+.landing-right-building {
+  position: absolute;
+  top: 92px;
+  right: clamp(20px, 3.4vw, 48px);
+  z-index: 3;
+  max-width: min(560px, 48vw);
+  pointer-events: none;
+  user-select: none;
+}
+
+.landing-welcome-glass {
+  padding: 20px 30px 22px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.35),
+    0 14px 38px rgba(19, 60, 41, 0.14);
+}
+
+.landing-welcome-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 2px;
+  font-size: clamp(1.1rem, 2vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--forest-dark);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.landing-welcome-title .wt-line {
+  display: block;
+}
+
+.landing-welcome-title .welcome-brand {
+  color: var(--brand-orange);
+  font-size: 1.55em;
+  letter-spacing: -0.03em;
+}
+
 .landing-center-card {
   position: relative;
-  z-index: 2;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(10px);
-  border: 2px solid rgba(255, 255, 255, 0.95);
+  z-index: 3;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border: 2px solid rgba(255, 255, 255, 0.96);
   border-radius: 28px;
-  padding: 28px 34px;
+  padding: 26px 32px;
   text-align: center;
+  width: 100%;
   max-width: 440px;
-  width: 90%;
   box-shadow: 0 18px 45px rgba(19, 60, 41, 0.12);
   pointer-events: auto;
 }
 
-.logo-showcase {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.portal-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--sage-text);
+  background: var(--sage-soft);
+  padding: 5px 12px;
+  border-radius: 999px;
   margin-bottom: 10px;
 }
 
+.logo-showcase {
+  border-radius: 24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 10px;
+  width: 245px;
+  max-width: 100%;
+  height: 112px;
+  overflow: hidden;
+}
+
 .main-brand-logo {
-  width: 240px;
-  max-height: 150px;
-  object-fit: contain;
-  border-radius: 18px;
+  border-radius: 24px;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 49%;
+  mix-blend-mode: multiply;
+  transform: scale(1.06);
   transition: transform 0.25s ease;
 }
 
 .main-brand-logo:hover {
-  transform: scale(1.04) rotate(-1.5deg);
+  transform: scale(1.1) rotate(-1.5deg);
 }
 
 .logo-fallback {
@@ -443,7 +570,7 @@ textarea {
 }
 
 .landing-hint {
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   color: var(--text-muted);
   margin-bottom: 18px;
   font-weight: 500;
@@ -2000,10 +2127,119 @@ textarea {
   max-width: 210px;
 }
 
+/* Desktop: kartu portal memanjang ke bawah (tall card) */
+@media (min-width: 981px) {
+  /* Layout menempel di atas agar bagian atas kartu portal sejajar kartu kaca (top: 92px) */
+  .landing-portal-layout {
+    align-self: flex-start;
+    align-items: flex-start;
+    padding-top: 92px;
+  }
+
+  .landing-center-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    min-height: min(max(600px, 78vh), calc(100vh - 120px));
+    padding: 52px 36px;
+  }
+
+  .landing-center-card .portal-badge,
+  .landing-center-card .logo-showcase,
+  .landing-center-card .landing-hint,
+  .landing-center-card .landing-cta-group {
+    margin: 0;
+  }
+
+  .landing-center-card .logo-showcase {
+    width: 100%;
+    max-width: 340px;
+    height: 170px;
+    margin: 0 auto;
+    border-radius: 24px;
+    overflow: hidden;
+  }
+
+  .landing-center-card .main-brand-logo {
+    width: 100%;
+    height: 100%;
+    border-radius: 24px;
+  }
+
+  .landing-center-card .landing-hint {
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+
+  .landing-center-card .landing-cta-group {
+    width: 100%;
+    gap: 12px;
+  }
+}
+
 /* =========================================================
    RESPONSIVE MEDIA QUERIES
 ========================================================= */
 @media (max-width: 980px) {
+  .landing-stage.active {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+
+  .landing-portal-layout {
+    grid-template-columns: 1fr;
+    padding: 88px 20px 36px;
+    gap: 20px;
+  }
+
+  .landing-portal-column {
+    justify-self: center;
+    align-items: center;
+  }
+
+  .landing-portal-layout {
+    position: relative;
+  }
+
+  .landing-bg-building {
+    position: fixed;
+  }
+
+  .landing-building-img {
+    object-fit: cover;
+    object-position: 62% bottom;
+    transform: none;
+  }
+
+  .landing-right-building {
+    position: static;
+    order: -1;
+    max-width: 440px;
+    width: 100%;
+    justify-self: center;
+  }
+
+  .landing-welcome-glass {
+    padding: 16px 20px 18px;
+    border-radius: 24px;
+  }
+
+  .landing-welcome-title {
+    align-items: center;
+    text-align: center;
+    font-size: clamp(1.05rem, 4.6vw, 1.4rem);
+  }
+
+  .landing-center-card {
+    max-width: 440px;
+    min-height: auto;
+    padding: 24px 20px;
+  }
+
   .hero-upn-grid,
   .stand-workspace-grid,
   .auth-split-layout,
@@ -2029,6 +2265,52 @@ textarea {
 }
 
 @media (max-width: 580px) {
+  .toy-toolbar {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    gap: 8px;
+  }
+
+  .toy-counter,
+  .toy-actions {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  .btn-toy {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+
+  .landing-portal-layout {
+    padding: 112px 14px 28px;
+    gap: 16px;
+  }
+
+  .landing-welcome-title {
+    font-size: 1.05rem;
+  }
+
+  .landing-center-card {
+    min-height: auto;
+    padding: 24px 20px;
+    border-radius: 22px;
+  }
+
+  .logo-showcase {
+    width: 205px;
+    height: 92px;
+    border-radius: 20px;
+    overflow: hidden;
+  }
+
+  .main-brand-logo {
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+  }
+
   .form-row-2,
   .kpi-cards-grid {
     grid-template-columns: 1fr;

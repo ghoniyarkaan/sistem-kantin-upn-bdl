@@ -14,13 +14,13 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <!-- =========================================================
-       1. DASHBOARD AWAL: LOGO + PLAYGROUND MAKANAN INTERAKTIF
+       1. DASHBOARD AWAL: PORTAL KIRI + GEDUNG KANAN
   ========================================================== -->
   <section id="view-landing" class="view active landing-stage">
     <canvas id="food-playground-canvas"></canvas>
 
     <div class="toy-toolbar">
-      <div class="toy-counter" title="Klik atau lempar makanan yang melayang!">
+      <div class="toy-counter" title="Klik atau lempar bola makanan 3D yang melayang!">
         <span class="toy-dot"></span>
         <span>Skor Mainan: <strong id="toy-score">0</strong></span>
       </div>
@@ -31,29 +31,58 @@
       </div>
     </div>
 
-    <div class="landing-center-card">
-      <div class="logo-showcase">
-        <img
-          src="YUPEND.png"
-          alt="Logo YUPIEN CLICK!"
-          class="main-brand-logo"
-          onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';"
-        />
-        <div id="logo-fallback" class="logo-fallback" style="display: none;">
-          <span class="lf-top">YUPIEN!</span>
-          <span class="lf-bottom">CLICK</span>
+    <!-- LATAR BESAR: Gedung & Taman (di belakang bola 3D dan kartu portal) -->
+    <div class="landing-bg-building" aria-hidden="true">
+      <img
+        src="gedung-kantin.jpeg"
+        alt=""
+        class="landing-building-img"
+        onerror="this.onerror=null; this.src='gedung-kantin.jpg';"
+      />
+    </div>
+
+    <div class="landing-portal-layout">
+      <!-- KIRI: Kartu Portal Masuk YUPIEN! CLICK -->
+      <div class="landing-portal-column">
+        <div class="landing-center-card">
+          <div class="portal-badge">PORTAL KANTIN DIGITAL UPN</div>
+
+          <div class="logo-showcase">
+            <img
+              src="YUPEND.png"
+              alt="Logo YUPIEN CLICK!"
+              class="main-brand-logo"
+              onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';"
+            />
+            <div id="logo-fallback" class="logo-fallback" style="display: none;">
+              <span class="lf-top">YUPIEN!</span>
+              <span class="lf-bottom">CLICK</span>
+            </div>
+          </div>
+
+          <p class="landing-hint">
+            Tarik, lempar, atau klik bola makanan 3D di sekitarmu! Goyang HP atau gerakkan kursor kiri-kanan dengan cepat untuk mengguncangnya.
+          </p>
+
+          <div class="landing-cta-group">
+            <button type="button" id="btn-enter-buyer" class="btn-primary btn-lg">
+              Pesan Makanan Kantin
+            </button>
+            <button type="button" id="btn-enter-merchant" class="btn-secondary btn-lg">
+              Portal Pedagang (Daftar / Masuk)
+            </button>
+          </div>
         </div>
       </div>
 
-      <p class="landing-hint">Tarik, lempar, atau klik makanan warna-warni di sekitarmu!</p>
-
-      <div class="landing-cta-group">
-        <button type="button" id="btn-enter-buyer" class="btn-primary btn-lg">
-          Pesan Makanan Kantin
-        </button>
-        <button type="button" id="btn-enter-merchant" class="btn-secondary btn-lg">
-          Portal Pedagang (Daftar / Masuk)
-        </button>
+      <!-- KANAN ATAS: Teks Sambutan dalam kartu Liquid Glass -->
+      <div class="landing-right-building">
+        <div class="landing-welcome-glass">
+          <h1 class="landing-welcome-title">
+            <span class="wt-line">Selamat Datang Di Sistem Kantin</span>
+            <span class="wt-line welcome-brand">YupienClick</span>
+          </h1>
+        </div>
       </div>
     </div>
   </section>
