@@ -386,6 +386,9 @@
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
+    if (viewId === "view-buyer") {
+      syncCampusMapOnlineState();
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -792,7 +795,7 @@
         const metrics = ctx.measureText(t.emoji);
         const yOffset =
           metrics.actualBoundingBoxAscent !== undefined &&
-          metrics.actualBoundingBoxDescent !== undefined
+            metrics.actualBoundingBoxDescent !== undefined
             ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
             : r * 0.04;
         ctx.fillText(t.emoji, 0, yOffset);
@@ -881,8 +884,267 @@
   }
 
   // =========================================================
-  // 7. LOGIKA HALAMAN PEMBELI (NPM 11 ANGKA & PRIVASI PESANAN)
+  // 7. LOGIKA HALAMAN PEMBELI (GOOGLE MAPS EMBED, BUBBLE LOGO & PRIVASI PESANAN)
   // =========================================================
+  const CAMPUS_AREA_COORDS = {
+    ALL: {
+      lat: -7.3337,
+      lng: 112.7883,
+      zoom: 17,
+      label: 'UPN "Veteran" Jawa Timur, Jl. Raya Rungkut Madya'
+    },
+    "Kantin Fasilkom": {
+      lat: -7.334476339356028,
+      lng: 112.78810671719823,
+      zoom: 18,
+      label: "Kantin Fasilkom UPN Veteran Jawa Timur",
+      useExactCoords: true
+    },
+    "Kantin Pusat": {
+      lat: -7.33461132117403,
+      lng: 112.78874370525678,
+      zoom: 18,
+      label: 'Central Canteen UPN "Veteran" Jawa Timur',
+      useExactCoords: true
+    },
+    "Central Canteen": {
+      lat: -7.33461132117403,
+      lng: 112.78874370525678,
+      zoom: 18,
+      label: 'Central Canteen UPN "Veteran" Jawa Timur',
+      useExactCoords: true
+    },
+    "Kantin FEB": {
+      lat: -7.3343,
+      lng: 112.7878,
+      zoom: 18,
+      label: "Kantin FEB UPN Veteran Jawa Timur"
+    }
+  };
+
+  function buildGoogleMapsEmbedUrl(area) {
+    const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
+    if (info.useExactCoords) {
+      return `https://maps.google.com/maps?q=${info.lat},${info.lng}&t=&z=${info.zoom}&ie=UTF8&iwloc=&output=embed`;
+    }
+    const query = encodeURIComponent(`${info.lat},${info.lng} (${info.label})`);
+    return `https://maps.google.com/maps?q=${query}&t=&z=${info.zoom}&ie=UTF8&iwloc=&output=embed`;
+  }
+
+  function buildGoogleMapsOpenUrl(area) {
+    const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
+    const query = info.useExactCoords
+      ? `${info.lat},${info.lng}`
+      : encodeURIComponent(`${info.lat},${info.lng} (${info.label})`);
+    return `https://www.google.com/maps/search/?api=1&query=${query}`;
+  }
+
+  function buildStreetViewUrl(area) {
+    const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${info.lat},${info.lng}`;
+  }
+
+  let mapFadeOutTimer = null;
+  let mapFadeInTimer = null;
+  let metaUpdateTimer = null;
+  let standFilterAnimTimer = null;
+
+  function showCampusMapFallback(show) {
+    const fallbackEl = document.getElementById("campus-map-fallback");
+    if (fallbackEl) {
+      fallbackEl.style.display = show ? "flex" : "none";
+    }
+  }
+
+  function finishCampusMapFadeIn() {
+    clearTimeout(mapFadeInTimer);
+    const iframe = document.getElementById("campus-gmaps-iframe");
+    if (iframe) {
+      iframe.classList.remove("is-switching");
+    }
+  }
+
+  function updateCampusMapEmbed(area, options = { animate: false }) {
+    const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
+    const coordChip = document.getElementById("campus-coord-chip");
+    const openMapsBtn = document.getElementById("btn-open-gmaps");
+    const streetViewBtn = document.getElementById("btn-street-view");
+    const externalActions = document.querySelector(".map-external-actions");
+
+    const applyMetaUpdates = () => {
+      if (coordChip) {
+        coordChip.textContent = `${info.lat.toFixed(4)}, ${info.lng.toFixed(4)}`;
+      }
+      if (openMapsBtn) {
+        openMapsBtn.setAttribute("href", buildGoogleMapsOpenUrl(area));
+      }
+      if (streetViewBtn) {
+        streetViewBtn.setAttribute("href", buildStreetViewUrl(area));
+      }
+    };
+
+    clearTimeout(metaUpdateTimer);
+    if (options.animate && (coordChip || externalActions)) {
+      coordChip?.classList.add("is-updating");
+      externalActions?.classList.add("is-updating");
+      metaUpdateTimer = setTimeout(() => {
+        applyMetaUpdates();
+        requestAnimationFrame(() => {
+          coordChip?.classList.remove("is-updating");
+          externalActions?.classList.remove("is-updating");
+        });
+      }, 95);
+    } else {
+      coordChip?.classList.remove("is-updating");
+      externalActions?.classList.remove("is-updating");
+      applyMetaUpdates();
+    }
+
+    const iframe = document.getElementById("campus-gmaps-iframe");
+    if (!iframe) return;
+
+    if (navigator.onLine === false) {
+      clearTimeout(mapFadeOutTimer);
+      finishCampusMapFadeIn();
+      showCampusMapFallback(true);
+      return;
+    }
+
+    const nextSrc = buildGoogleMapsEmbedUrl(area);
+    showCampusMapFallback(false);
+
+    if (iframe.getAttribute("src") === nextSrc) {
+      finishCampusMapFadeIn();
+      return;
+    }
+
+    clearTimeout(mapFadeOutTimer);
+    clearTimeout(mapFadeInTimer);
+
+    if (!options.animate) {
+      iframe.classList.remove("is-switching");
+      iframe.setAttribute("src", nextSrc);
+      return;
+    }
+
+    iframe.classList.add("is-switching");
+    mapFadeOutTimer = setTimeout(() => {
+      iframe.setAttribute("src", nextSrc);
+      mapFadeInTimer = setTimeout(finishCampusMapFadeIn, 520);
+    }, 135);
+  }
+
+  function syncCampusMapOnlineState() {
+    if (navigator.onLine === false) {
+      showCampusMapFallback(true);
+    } else {
+      showCampusMapFallback(false);
+    }
+  }
+
+  function initCampusMapEmbed() {
+    const iframe = document.getElementById("campus-gmaps-iframe");
+    if (iframe) {
+      iframe.addEventListener("error", () => {
+        finishCampusMapFadeIn();
+        showCampusMapFallback(true);
+      });
+      iframe.addEventListener("load", () => {
+        if (navigator.onLine !== false) showCampusMapFallback(false);
+        requestAnimationFrame(finishCampusMapFadeIn);
+      });
+    }
+    window.addEventListener("online", () => updateCampusMapEmbed(selectedAreaFilter, { animate: false }));
+    window.addEventListener("offline", () => showCampusMapFallback(true));
+    updateCampusMapEmbed(selectedAreaFilter, { animate: false });
+  }
+
+  function isCentralCanteenArea(areaName) {
+    const norm = String(areaName || "").trim().toLowerCase();
+    return norm === "kantin pusat" || norm === "central canteen";
+  }
+
+  function isMatchingCampusArea(merchantArea, filterArea) {
+    if (!filterArea || filterArea === "ALL") return true;
+    if (isCentralCanteenArea(filterArea)) {
+      return isCentralCanteenArea(merchantArea);
+    }
+    return merchantArea === filterArea;
+  }
+
+  function setBuyerAreaFilter(area) {
+    selectedAreaFilter = area || "ALL";
+
+    document.querySelectorAll(".area-filter-btn").forEach((b) => {
+      const btnArea = b.dataset.area;
+      const isActive =
+        selectedAreaFilter === "ALL"
+          ? btnArea === "ALL"
+          : btnArea !== "ALL" && isMatchingCampusArea(btnArea, selectedAreaFilter);
+      b.classList.toggle("active", isActive);
+    });
+
+    updateCampusMapEmbed(selectedAreaFilter, { animate: true });
+    renderBuyerStands({ animateFilter: true });
+  }
+
+  function initNavLogoBubbleEffect() {
+    const logoBtn = document.getElementById("btn-buyer-to-landing");
+    if (!logoBtn) return;
+
+    const bubbleColors = ["#f59e0b", "#ff7a1a", "#fbbf24", "#ff9f43", "#00bf63"];
+    let lastBurstAt = 0;
+
+    function spawnNavBubbles(count = 5) {
+      const width = logoBtn.offsetWidth || 100;
+      const height = logoBtn.offsetHeight || 40;
+
+      for (let i = 0; i < count; i++) {
+        const bubble = document.createElement("span");
+        bubble.className = "nav-logo-bubble";
+
+        const size = 5 + Math.random() * 6;
+        const startX = width * (0.18 + Math.random() * 0.64);
+        const startY = height * (0.22 + Math.random() * 0.56);
+        const angle = -Math.PI * 0.1 + Math.random() * Math.PI * 1.2;
+        const dist = 18 + Math.random() * 24;
+        const bx = Math.cos(angle) * (Math.random() < 0.5 ? -dist : dist);
+        const by = -Math.abs(Math.sin(angle) * dist) - 8;
+        const dur = 620 + Math.random() * 320;
+
+        bubble.style.width = `${size}px`;
+        bubble.style.height = `${size}px`;
+        bubble.style.left = `${startX}px`;
+        bubble.style.top = `${startY}px`;
+        bubble.style.background = bubbleColors[Math.floor(Math.random() * bubbleColors.length)];
+        bubble.style.boxShadow = "0 2px 6px rgba(245, 158, 11, 0.3)";
+        bubble.style.setProperty("--bx", `${bx.toFixed(1)}px`);
+        bubble.style.setProperty("--by", `${by.toFixed(1)}px`);
+        bubble.style.setProperty("--dur", `${Math.round(dur)}ms`);
+
+        logoBtn.appendChild(bubble);
+        setTimeout(() => bubble.remove(), dur + 60);
+      }
+    }
+
+    logoBtn.addEventListener("mouseenter", () => {
+      lastBurstAt = performance.now();
+      spawnNavBubbles(6);
+    });
+
+    logoBtn.addEventListener("mousemove", () => {
+      const now = performance.now();
+      if (now - lastBurstAt > 140) {
+        lastBurstAt = now;
+        spawnNavBubbles(2);
+      }
+    });
+
+    logoBtn.addEventListener("touchstart", () => {
+      spawnNavBubbles(5);
+    }, { passive: true });
+  }
+
   function switchBuyerSubtab(tabName) {
     document.querySelectorAll(".b-nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.btab === tabName);
@@ -891,7 +1153,10 @@
 
     if (tabName === "home" || tabName === "stands") {
       document.getElementById("buyer-tab-home")?.classList.add("active");
-      if (tabName === "stands") {
+      syncCampusMapOnlineState();
+      if (tabName === "home") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (tabName === "stands") {
         document.getElementById("stands-section")?.scrollIntoView({ behavior: "smooth" });
       }
     } else if (tabName === "stand-detail") {
@@ -902,10 +1167,22 @@
     }
   }
 
-  function renderBuyerStands() {
+  function renderBuyerStands(options = {}) {
     const grid = document.getElementById("buyer-stand-grid");
     const openCountEl = document.getElementById("stat-open-stands");
     if (!grid) return;
+
+    const triggerGridEnterAnimation = () => {
+      clearTimeout(standFilterAnimTimer);
+      grid.classList.remove("is-filtering");
+      if (options.animateFilter) {
+        void grid.offsetWidth;
+        grid.classList.add("is-filtering");
+        standFilterAnimTimer = setTimeout(() => {
+          grid.classList.remove("is-filtering");
+        }, 520);
+      }
+    };
 
     const search = (document.getElementById("buyer-search-input")?.value || "").trim().toLowerCase();
     const typeFilter = document.getElementById("buyer-type-filter")?.value || "ALL";
@@ -932,13 +1209,17 @@
     }
 
     const filtered = appState.merchants.filter((m) => {
-      const matchArea = selectedAreaFilter === "ALL" || m.area === selectedAreaFilter;
+      const matchArea = isMatchingCampusArea(m.area, selectedAreaFilter);
       const matchType = typeFilter === "ALL" || m.shopType === typeFilter;
       const standMenus = appState.products.filter((p) => p.merchantId === m.id);
+      const matchCentralAlias =
+        isCentralCanteenArea(m.area) &&
+        ("central canteen".includes(search) || "kantin pusat".includes(search));
       const matchSearch =
         !search ||
         m.shopName.toLowerCase().includes(search) ||
         m.area.toLowerCase().includes(search) ||
+        matchCentralAlias ||
         standMenus.some((p) => p.name.toLowerCase().includes(search));
       return matchArea && matchType && matchSearch;
     });
@@ -950,14 +1231,15 @@
           <p>Tidak ada stand yang sesuai dengan filter area atau kata kunci pencarian Anda.</p>
         </div>
       `;
+      triggerGridEnterAnimation();
       return;
     }
 
     grid.innerHTML = filtered
-      .map((m) => {
+      .map((m, idx) => {
         const menuCount = appState.products.filter((p) => p.merchantId === m.id).length;
         return `
-          <article class="stand-card">
+          <article class="stand-card" style="--card-idx: ${Math.min(idx, 8)};">
             <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover" />
             <div class="stand-card-body">
               <div class="stand-card-top">
@@ -986,6 +1268,7 @@
     grid.querySelectorAll(".btn-open-stand").forEach((btn) => {
       btn.addEventListener("click", () => openStandDetail(btn.dataset.standId));
     });
+    triggerGridEnterAnimation();
   }
 
   function openStandDetail(merchantId) {
@@ -1510,12 +1793,12 @@
         const itemSummary = order.items.map((it) => `${it.qty}x ${it.name}`).join(", ");
         const waMessage = encodeURIComponent(
           `Halo ${shopName}, konfirmasi pesanan *${order.id}*\n` +
-            `Nama: ${order.buyerName}\n` +
-            `NPM: ${order.npm}\n` +
-            `Menu: ${itemSummary}\n` +
-            `Total QRIS: ${formatRupiah(order.total)}\n` +
-            `Jam Ambil: ${order.pickupTime}\n` +
-            `Bukti transfer sudah diunggah di YUPIEN CLICK!.`
+          `Nama: ${order.buyerName}\n` +
+          `NPM: ${order.npm}\n` +
+          `Menu: ${itemSummary}\n` +
+          `Total QRIS: ${formatRupiah(order.total)}\n` +
+          `Jam Ambil: ${order.pickupTime}\n` +
+          `Bukti transfer sudah diunggah di YUPIEN CLICK!.`
         );
 
         window.open(`https://wa.me/${intlPhone}?text=${waMessage}`, "_blank", "noopener");
@@ -1898,9 +2181,8 @@
                 >
                   Chat WA Pembeli &nearr;
                 </a>
-                ${
-                  o.status === "Menunggu Konfirmasi"
-                    ? `
+                ${o.status === "Menunggu Konfirmasi"
+            ? `
                       <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${o.id}">
                         Terima Pesanan
                       </button>
@@ -1908,17 +2190,16 @@
                         Tolak (Rollback)
                       </button>
                     `
-                    : ""
-                }
-                ${
-                  o.status === "Sedang Disiapkan"
-                    ? `
+            : ""
+          }
+                ${o.status === "Sedang Disiapkan"
+            ? `
                       <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${o.id}">
                         Tandai Selesai Diambil
                       </button>
                     `
-                    : ""
-                }
+            : ""
+          }
               </div>
             </div>
           </div>
@@ -1960,11 +2241,10 @@
       </div>
       <div class="modal-footer-actions">
         <button type="button" class="btn-soft" id="btn-receipt-close-inner">Tutup</button>
-        ${
-          order.status === "Menunggu Konfirmasi"
-            ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Terima Pesanan</button>`
-            : ""
-        }
+        ${order.status === "Menunggu Konfirmasi"
+        ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Terima Pesanan</button>`
+        : ""
+      }
       </div>
     `;
 
@@ -2625,16 +2905,9 @@
       switchBuyerSubtab("home");
     });
 
-    document.querySelectorAll(".map-pin, .area-filter-btn").forEach((el) => {
+    document.querySelectorAll(".area-filter-btn").forEach((el) => {
       el.addEventListener("click", () => {
-        selectedAreaFilter = el.dataset.area;
-        document.querySelectorAll(".map-pin").forEach((p) => {
-          p.classList.toggle("active", p.dataset.area === selectedAreaFilter);
-        });
-        document.querySelectorAll(".area-filter-btn").forEach((b) => {
-          b.classList.toggle("active", b.dataset.area === selectedAreaFilter);
-        });
-        renderBuyerStands();
+        setBuyerAreaFilter(el.dataset.area);
       });
     });
 
@@ -2838,6 +3111,8 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     initFoodPlayground();
+    initCampusMapEmbed();
+    initNavLogoBubbleEffect();
     bindAllEvents();
     await syncAllFromSupabase();
     subscribeSupabaseRealtime();

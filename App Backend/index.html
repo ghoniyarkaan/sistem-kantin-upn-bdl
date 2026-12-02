@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>YUPIEN CLICK! — Pemesanan Kantin UPN "Veteran" Jawa Timur</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <!-- Toast Notifikasi Global -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
@@ -33,12 +36,8 @@
 
     <!-- LATAR BESAR: Gedung & Taman (di belakang bola 3D dan kartu portal) -->
     <div class="landing-bg-building" aria-hidden="true">
-      <img
-        src="gedung-kantin.jpeg"
-        alt=""
-        class="landing-building-img"
-        onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpg';}else{this.style.display='none';}"
-      />
+      <img src="gedung-kantin.jpeg" alt="" class="landing-building-img"
+        onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpg';}else{this.style.display='none';}" />
     </div>
 
     <div class="landing-portal-layout">
@@ -48,12 +47,8 @@
           <div class="portal-badge">PORTAL KANTIN DIGITAL UPN</div>
 
           <div class="logo-showcase">
-            <img
-              src="YUPEND.png"
-              alt="Logo YUPIEN CLICK!"
-              class="main-brand-logo"
-              onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';"
-            />
+            <img src="YUPEND.png" alt="Logo YUPIEN CLICK!" class="main-brand-logo"
+              onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';" />
             <div id="logo-fallback" class="logo-fallback" style="display: none;">
               <span class="lf-top">YUPIEN!</span>
               <span class="lf-bottom">CLICK</span>
@@ -61,7 +56,8 @@
           </div>
 
           <p class="landing-hint">
-            Tarik, lempar, atau klik bola makanan 3D di sekitarmu! Goyang HP atau gerakkan kursor kiri-kanan dengan cepat untuk mengguncangnya.
+            Tarik, lempar, atau klik bola makanan 3D di sekitarmu! Goyang HP atau gerakkan kursor kiri-kanan dengan
+            cepat untuk mengguncangnya.
           </p>
 
           <div class="landing-cta-group">
@@ -94,12 +90,8 @@
     <header class="buyer-navbar">
       <div class="nav-inner">
         <button type="button" id="btn-buyer-to-landing" class="brand-mini-btn" title="Kembali ke Dashboard Logo">
-          <img
-            src="YUPEND.png"
-            alt="YUPIEN CLICK!"
-            class="nav-logo-img"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"
-          />
+          <img src="YUPEND.png" alt="YUPIEN CLICK!" class="nav-logo-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
           <span class="nav-logo-text" style="display: none;">yupien <strong>click!</strong></span>
         </button>
 
@@ -125,7 +117,7 @@
         <div class="hero-upn-grid">
           <div class="hero-intro-card">
             <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
-            <h1>Makan enak di kampus, tanpa antre panjang.</h1>
+            <h1>Makan Enak Di Kampus, Tanpa Antre Panjang.</h1>
             <p>
               Pilih stand yang telah terdaftar di area Fasilkom, FEB, atau Kantin Pusat. Bayar langsung lewat
               <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
@@ -155,36 +147,49 @@
             <div class="map-card-header">
               <div>
                 <h3>Peta Area Kantin UPN Batas Kota</h3>
-                <p>Klik pin area untuk memfilter stand berdasarkan lokasi</p>
+                <p>Pilih area kantin di bawah untuk fokus peta dan memfilter stand</p>
               </div>
-              <span class="coord-chip">-7.3337, 112.7883</span>
+              <span class="coord-chip" id="campus-coord-chip">-7.3337, 112.7883</span>
             </div>
 
-            <div class="interactive-campus-map" id="campus-map-canvas">
-              <div class="map-road-main">Jl. Raya Rungkut Madya (Batas Kota Surabaya)</div>
-              <div class="map-building b-gerbang">Gerbang Utama UPN</div>
-              <div class="map-building b-rektorat">Gedung Rektorat</div>
+            <div class="interactive-campus-map" id="campus-map-canvas"
+              aria-label="Peta Google Maps Area Kantin UPN Veteran Jawa Timur">
+              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe"
+                title="Peta Google Maps Area Kantin UPN Veteran Jawa Timur"
+                src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
+                loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+              <div id="campus-map-fallback" class="campus-map-fallback" style="display: none;">
+                <strong>Peta Kampus UPN "Veteran" Jawa Timur</strong>
+                <span>Koneksi internet sedang offline sehingga Google Maps belum dapat dimuat. Pilih tombol area di
+                  bawah untuk memfilter stand (-7.3337, 112.7883).</span>
+              </div>
+            </div>
 
-              <button type="button" class="map-pin pin-fasilkom" data-area="Kantin Fasilkom">
-                <strong>Kantin Fasilkom</strong>
-                <small>Blok A &bull; Timur</small>
-              </button>
-
-              <button type="button" class="map-pin pin-pusat" data-area="Kantin Pusat">
-                <strong>Kantin Pusat</strong>
-                <small>Area Tengah &bull; Lantai 1</small>
-              </button>
-
-              <button type="button" class="map-pin pin-feb" data-area="Kantin FEB">
-                <strong>Kantin FEB</strong>
-                <small>Gedung B &bull; Selatan</small>
-              </button>
+            <div class="map-external-actions">
+              <a
+                id="btn-open-gmaps"
+                class="map-action-btn map-action-open"
+                href="https://www.google.com/maps/search/?api=1&query=-7.3337,112.7883"
+                target="_blank"
+                rel="noopener"
+              >
+                Open in Maps &#8599;
+              </a>
+              <a
+                id="btn-street-view"
+                class="map-action-btn map-action-street"
+                href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-7.3337,112.7883"
+                target="_blank"
+                rel="noopener"
+              >
+                Street View &#8599;
+              </a>
             </div>
 
             <div class="map-filter-pills">
               <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
               <button type="button" class="area-filter-btn" data-area="Kantin Fasilkom">Kantin Fasilkom</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
+              <button type="button" class="area-filter-btn" data-area="Central Canteen">Central Canteen</button>
               <button type="button" class="area-filter-btn" data-area="Kantin FEB">Kantin FEB</button>
             </div>
           </div>
@@ -192,18 +197,14 @@
 
         <!-- Bar Pencarian & Daftar Stand -->
         <div id="stands-section" class="section-block">
-          <div class="section-head-row">
-            <div>
+          <div class="section-head-row stands-head-row">
+            <div class="stands-head-glass">
               <h2>Daftar Stand Kantin</h2>
               <p>Menu akan tampil setelah pedagang mendaftarkan stand dan produk mereka</p>
             </div>
-            <div class="search-filter-bar">
-              <input
-                type="text"
-                id="buyer-search-input"
-                class="input-control"
-                placeholder="Cari nama stand atau makanan..."
-              />
+            <div class="search-filter-bar stands-filter-bar">
+              <input type="text" id="buyer-search-input" class="input-control"
+                placeholder="Cari nama stand atau makanan..." />
               <select id="buyer-type-filter" class="input-control">
                 <option value="ALL">Semua Jenis Toko</option>
                 <option value="Makanan">Makanan</option>
@@ -258,12 +259,8 @@
           <div class="stand-menu-column">
             <div class="menu-filter-top">
               <h3>Menu Tersedia di Stand Ini</h3>
-              <input
-                type="text"
-                id="stand-menu-search"
-                class="input-control input-sm"
-                placeholder="Cari menu di stand ini..."
-              />
+              <input type="text" id="stand-menu-search" class="input-control input-sm"
+                placeholder="Cari menu di stand ini..." />
             </div>
             <div id="stand-menu-grid" class="menu-cards-grid"></div>
           </div>
@@ -288,28 +285,15 @@
 
               <div class="form-group">
                 <label for="buyer-name">Nama Lengkap <span class="req">*</span></label>
-                <input
-                  type="text"
-                  id="buyer-name"
-                  class="input-control"
-                  placeholder="Ketik nama lengkap Anda"
-                  maxlength="60"
-                  required
-                />
+                <input type="text" id="buyer-name" class="input-control" placeholder="Ketik nama lengkap Anda"
+                  maxlength="60" required />
                 <small class="field-error" id="err-buyer-name"></small>
               </div>
 
               <div class="form-group">
                 <label for="buyer-npm">NPM (Wajib Pas 11 Angka) <span class="req">*</span></label>
-                <input
-                  type="text"
-                  id="buyer-npm"
-                  class="input-control"
-                  placeholder="Contoh: 25081010203"
-                  inputmode="numeric"
-                  maxlength="11"
-                  required
-                />
+                <input type="text" id="buyer-npm" class="input-control" placeholder="Contoh: 25081010203"
+                  inputmode="numeric" maxlength="11" required />
                 <small class="field-hint" id="npm-digit-counter">Harus tepat 11 digit angka (0/11 digit).</small>
                 <small class="field-error" id="err-buyer-npm"></small>
               </div>
@@ -317,41 +301,22 @@
               <div class="form-row-2">
                 <div class="form-group">
                   <label for="buyer-wa">No. WhatsApp Anda <span class="req">*</span></label>
-                  <input
-                    type="tel"
-                    id="buyer-wa"
-                    class="input-control"
-                    placeholder="08xxxxxxxxxx"
-                    inputmode="numeric"
-                    maxlength="14"
-                    required
-                  />
+                  <input type="tel" id="buyer-wa" class="input-control" placeholder="08xxxxxxxxxx" inputmode="numeric"
+                    maxlength="14" required />
                   <small class="field-error" id="err-buyer-wa"></small>
                 </div>
 
                 <div class="form-group">
                   <label for="buyer-pickup">Jam Ambil (09.00–15.00) <span class="req">*</span></label>
-                  <input
-                    type="time"
-                    id="buyer-pickup"
-                    class="input-control"
-                    min="09:00"
-                    max="15:00"
-                    required
-                  />
+                  <input type="time" id="buyer-pickup" class="input-control" min="09:00" max="15:00" required />
                   <small class="field-error" id="err-buyer-pickup"></small>
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="buyer-note">Catatan Tambahan (Opsional)</label>
-                <textarea
-                  id="buyer-note"
-                  class="input-control"
-                  rows="2"
-                  maxlength="150"
-                  placeholder="Tulis catatan pesanan jika ada..."
-                ></textarea>
+                <textarea id="buyer-note" class="input-control" rows="2" maxlength="150"
+                  placeholder="Tulis catatan pesanan jika ada..."></textarea>
               </div>
 
               <button type="submit" id="btn-proceed-qris" class="btn-primary btn-block">
@@ -364,20 +329,15 @@
 
       <!-- TAB C: PESANAN SAYA (PRIVAT BERDASARKAN 11 DIGIT NPM + WA KLIK LANGSUNG) -->
       <div id="buyer-tab-orders" class="buyer-subview">
-        <div class="section-head-row">
-          <div>
-            <h2>Pesanan Saya & Konfirmasi WhatsApp</h2>
-            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk melihat pesanan pribadi (pesanan pengguna lain disembunyikan).</p>
+        <div class="section-head-row orders-head-row">
+          <div class="orders-head-info">
+            <h2 class="orders-title-glass">Pesanan Saya & Konfirmasi WhatsApp</h2>
+            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk melihat pesanan pribadi (pesanan pengguna lain
+              disembunyikan).</p>
           </div>
-          <div class="search-filter-bar">
-            <input
-              type="text"
-              id="filter-order-npm"
-              class="input-control"
-              placeholder="Ketik 11 digit NPM Anda..."
-              inputmode="numeric"
-              maxlength="11"
-            />
+          <div class="search-filter-bar orders-npm-bar">
+            <input type="text" id="filter-order-npm" class="input-control" placeholder="Ketik 11 digit NPM Anda..."
+              inputmode="numeric" maxlength="11" />
           </div>
         </div>
 
@@ -411,14 +371,10 @@
 
         <form id="form-upload-proof" novalidate>
           <div class="form-group">
-            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span class="req">*</span></label>
-            <input
-              type="file"
-              id="input-proof-file"
-              class="input-file-control"
-              accept="image/png, image/jpeg, image/webp"
-              required
-            />
+            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span
+                class="req">*</span></label>
+            <input type="file" id="input-proof-file" class="input-file-control"
+              accept="image/png, image/jpeg, image/webp" required />
             <small class="field-error" id="err-proof-file"></small>
           </div>
 
@@ -444,12 +400,8 @@
     <div class="auth-split-layout">
       <div class="auth-left-panel">
         <div class="auth-brand-top">
-          <img
-            src="YUPEND.png"
-            alt="YUPIEN CLICK!"
-            class="auth-logo-img"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
-          />
+          <img src="YUPEND.png" alt="YUPIEN CLICK!" class="auth-logo-img"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
           <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
         </div>
 
@@ -493,27 +445,15 @@
             <div class="form-row-2">
               <div class="form-group">
                 <label for="reg-owner">Nama Pemilik <span class="req">*</span></label>
-                <input
-                  type="text"
-                  id="reg-owner"
-                  class="input-control"
-                  placeholder="Nama lengkap pemilik"
-                  maxlength="60"
-                  required
-                />
+                <input type="text" id="reg-owner" class="input-control" placeholder="Nama lengkap pemilik"
+                  maxlength="60" required />
                 <small class="field-error" id="err-reg-owner"></small>
               </div>
 
               <div class="form-group">
                 <label for="reg-shop">Nama Toko / Stand <span class="req">*</span></label>
-                <input
-                  type="text"
-                  id="reg-shop"
-                  class="input-control"
-                  placeholder="Contoh: Warung Bu Sari"
-                  maxlength="60"
-                  required
-                />
+                <input type="text" id="reg-shop" class="input-control" placeholder="Contoh: Warung Bu Sari"
+                  maxlength="60" required />
                 <small class="field-error" id="err-reg-shop"></small>
               </div>
             </div>
@@ -545,41 +485,24 @@
             <div class="form-row-2">
               <div class="form-group">
                 <label for="reg-lapak">Nomor Lapak <span class="req">*</span></label>
-                <input
-                  type="text"
-                  id="reg-lapak"
-                  class="input-control"
-                  placeholder="Contoh: Lapak A-04"
-                  maxlength="25"
-                  required
-                />
+                <input type="text" id="reg-lapak" class="input-control" placeholder="Contoh: Lapak A-04" maxlength="25"
+                  required />
                 <small class="field-error" id="err-reg-lapak"></small>
               </div>
 
               <div class="form-group">
                 <label for="reg-phone">No. HP / WhatsApp <span class="req">*</span></label>
-                <input
-                  type="tel"
-                  id="reg-phone"
-                  class="input-control"
-                  placeholder="08xxxxxxxxxx"
-                  inputmode="numeric"
-                  maxlength="14"
-                  required
-                />
+                <input type="tel" id="reg-phone" class="input-control" placeholder="08xxxxxxxxxx" inputmode="numeric"
+                  maxlength="14" required />
                 <small class="field-error" id="err-reg-phone"></small>
               </div>
             </div>
 
             <div class="form-group">
-              <label for="reg-qris-file">Unggah Gambar QRIS Stand (Wajib 20 KB – 200 KB) <span class="req">*</span></label>
-              <input
-                type="file"
-                id="reg-qris-file"
-                class="input-file-control"
-                accept="image/png, image/jpeg, image/webp"
-                required
-              />
+              <label for="reg-qris-file">Unggah Gambar QRIS Stand (Wajib 20 KB – 200 KB) <span
+                  class="req">*</span></label>
+              <input type="file" id="reg-qris-file" class="input-file-control"
+                accept="image/png, image/jpeg, image/webp" required />
               <small class="field-hint">Format JPG/PNG/WEBP dengan ukuran file antara 20 KB hingga 200 KB.</small>
               <small class="field-error" id="err-reg-qris"></small>
             </div>
@@ -587,27 +510,15 @@
             <div class="form-row-2">
               <div class="form-group">
                 <label for="reg-email">Email Pedagang <span class="req">*</span></label>
-                <input
-                  type="email"
-                  id="reg-email"
-                  class="input-control"
-                  placeholder="nama@kantinkampus.id"
-                  required
-                />
+                <input type="email" id="reg-email" class="input-control" placeholder="nama@kantinkampus.id" required />
                 <small class="field-error" id="err-reg-email"></small>
               </div>
 
               <div class="form-group">
                 <label for="reg-pass">Kata Sandi (Min. 6 Karakter) <span class="req">*</span></label>
                 <div class="password-input-wrap">
-                  <input
-                    type="password"
-                    id="reg-pass"
-                    class="input-control"
-                    placeholder="Minimal 6 karakter"
-                    minlength="6"
-                    required
-                  />
+                  <input type="password" id="reg-pass" class="input-control" placeholder="Minimal 6 karakter"
+                    minlength="6" required />
                   <button type="button" class="btn-toggle-pass" data-target="reg-pass">Lihat</button>
                 </div>
                 <small class="field-error" id="err-reg-pass"></small>
@@ -624,26 +535,16 @@
 
             <div class="form-group">
               <label for="login-email">Email Pedagang <span class="req">*</span></label>
-              <input
-                type="email"
-                id="login-email"
-                class="input-control"
-                placeholder="Masukkan email terdaftar"
-                required
-              />
+              <input type="email" id="login-email" class="input-control" placeholder="Masukkan email terdaftar"
+                required />
               <small class="field-error" id="err-login-email"></small>
             </div>
 
             <div class="form-group">
               <label for="login-pass">Kata Sandi <span class="req">*</span></label>
               <div class="password-input-wrap">
-                <input
-                  type="password"
-                  id="login-pass"
-                  class="input-control"
-                  placeholder="Masukkan kata sandi"
-                  required
-                />
+                <input type="password" id="login-pass" class="input-control" placeholder="Masukkan kata sandi"
+                  required />
                 <button type="button" class="btn-toggle-pass" data-target="login-pass">Lihat</button>
               </div>
               <small class="field-error" id="err-login-pass"></small>
@@ -664,12 +565,8 @@
       <aside class="merchant-sidebar">
         <div class="sidebar-top">
           <div class="sidebar-brand">
-            <img
-              src="YUPEND.png"
-              alt="YUPIEN CLICK!"
-              class="sidebar-logo-img"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
-            />
+            <img src="YUPEND.png" alt="YUPIEN CLICK!" class="sidebar-logo-img"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
             <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
           </div>
 
@@ -861,14 +758,8 @@
 
                 <div class="form-group">
                   <label for="menu-name">Nama Produk / Menu <span class="req">*</span></label>
-                  <input
-                    type="text"
-                    id="menu-name"
-                    class="input-control"
-                    placeholder="Contoh: Nasi Goreng Spesial / Es Teh Lemon"
-                    maxlength="60"
-                    required
-                  />
+                  <input type="text" id="menu-name" class="input-control"
+                    placeholder="Contoh: Nasi Goreng Spesial / Es Teh Lemon" maxlength="60" required />
                   <small class="field-error" id="err-menu-name"></small>
                 </div>
 
@@ -886,15 +777,8 @@
 
                   <div class="form-group">
                     <label for="menu-price">Harga (Rp) <span class="req">*</span></label>
-                    <input
-                      type="number"
-                      id="menu-price"
-                      class="input-control"
-                      placeholder="Contoh: 15000"
-                      min="500"
-                      step="500"
-                      required
-                    />
+                    <input type="number" id="menu-price" class="input-control" placeholder="Contoh: 15000" min="500"
+                      step="500" required />
                     <small class="field-error" id="err-menu-price"></small>
                   </div>
                 </div>
@@ -902,50 +786,29 @@
                 <div class="form-row-2">
                   <div class="form-group">
                     <label for="menu-stock">Stok Tersedia <span class="req">*</span></label>
-                    <input
-                      type="number"
-                      id="menu-stock"
-                      class="input-control"
-                      placeholder="Contoh: 20"
-                      min="0"
-                      required
-                    />
+                    <input type="number" id="menu-stock" class="input-control" placeholder="Contoh: 20" min="0"
+                      required />
                     <small class="field-error" id="err-menu-stock"></small>
                   </div>
 
                   <div class="form-group">
                     <label for="menu-max-order">Maks. Pemesanan / Transaksi <span class="req">*</span></label>
-                    <input
-                      type="number"
-                      id="menu-max-order"
-                      class="input-control"
-                      placeholder="Contoh: 5"
-                      min="1"
-                      required
-                    />
+                    <input type="number" id="menu-max-order" class="input-control" placeholder="Contoh: 5" min="1"
+                      required />
                     <small class="field-error" id="err-menu-max"></small>
                   </div>
                 </div>
 
                 <div class="form-group">
                   <label for="menu-note">Catatan / Deskripsi Produk</label>
-                  <textarea
-                    id="menu-note"
-                    class="input-control"
-                    rows="2"
-                    maxlength="160"
-                    placeholder="Contoh: Telur mata sapi, ayam suwir, kerupuk, dan lalapan."
-                  ></textarea>
+                  <textarea id="menu-note" class="input-control" rows="2" maxlength="160"
+                    placeholder="Contoh: Telur mata sapi, ayam suwir, kerupuk, dan lalapan."></textarea>
                 </div>
 
                 <div class="form-group">
                   <label for="menu-photo-file">Foto Produk (Wajib 20 KB – 200 KB) <span class="req">*</span></label>
-                  <input
-                    type="file"
-                    id="menu-photo-file"
-                    class="input-file-control"
-                    accept="image/png, image/jpeg, image/webp"
-                  />
+                  <input type="file" id="menu-photo-file" class="input-file-control"
+                    accept="image/png, image/jpeg, image/webp" />
                   <small class="field-hint">Format JPG/PNG/WEBP, ukuran file wajib antara 20 KB sampai 200 KB.</small>
                   <small class="field-error" id="err-menu-photo"></small>
                   <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
@@ -1073,7 +936,8 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / PROFIL TOKO</span>
               <h2>Profil Toko, Foto Stand & QRIS</h2>
-              <p>Semua unggahan gambar (Foto Pedagang, Foto Toko, QRIS Stand) wajib berukuran <strong>20 KB – 200 KB</strong>.</p>
+              <p>Semua unggahan gambar (Foto Pedagang, Foto Toko, QRIS Stand) wajib berukuran <strong>20 KB – 200
+                  KB</strong>.</p>
             </div>
           </div>
 
@@ -1143,7 +1007,8 @@
 
               <div class="form-group">
                 <label for="prof-desc">Deskripsi Singkat Stand</label>
-                <input type="text" id="prof-desc" class="input-control" placeholder="Masakan rumahan hangat setiap hari." />
+                <input type="text" id="prof-desc" class="input-control"
+                  placeholder="Masakan rumahan hangat setiap hari." />
               </div>
 
               <button type="submit" class="btn-primary">Simpan Perubahan Profil</button>
@@ -1206,4 +1071,5 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
+
 </html>
