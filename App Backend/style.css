@@ -374,6 +374,12 @@ textarea {
   height: 9px;
   border-radius: 50%;
   background: var(--brand-orange);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.toy-dot.is-scored {
+  background: #00bf63;
+  box-shadow: 0 0 8px rgba(0, 191, 99, 0.45);
 }
 
 .btn-toy {

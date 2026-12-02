@@ -505,6 +505,8 @@
     function updateScoreDisplay() {
       const scoreEl = document.getElementById("toy-score");
       if (scoreEl) scoreEl.textContent = String(score);
+      const dotEl = document.querySelector(".toy-dot");
+      if (dotEl) dotEl.classList.toggle("is-scored", score >= 1);
     }
 
     function spawnPopEffect(x, y, color) {
