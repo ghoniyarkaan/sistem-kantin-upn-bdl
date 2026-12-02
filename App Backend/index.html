@@ -96,10 +96,18 @@
         </button>
 
         <nav class="buyer-nav-links" aria-label="Navigasi Pembeli">
-          <button type="button" class="b-nav-item active" data-btab="home">Beranda & Peta UPN</button>
-          <button type="button" class="b-nav-item" data-btab="stands">Daftar Stand</button>
+          <button type="button" class="b-nav-item active" data-btab="home">
+            <span class="nav-label-desktop">Beranda & Peta UPN</span>
+            <span class="nav-label-mobile">Beranda</span>
+          </button>
+          <button type="button" class="b-nav-item" data-btab="stands">
+            <span class="nav-label-desktop">Daftar Stand</span>
+            <span class="nav-label-mobile">Daftar Stand</span>
+          </button>
           <button type="button" class="b-nav-item" data-btab="orders">
-            Pesanan Saya <span id="buyer-order-count" class="pill-count">0</span>
+            <span class="nav-label-desktop">Pesanan Saya</span>
+            <span class="nav-label-mobile">Pemesanan</span>
+            <span id="buyer-order-count" class="pill-count">0</span>
           </button>
         </nav>
 

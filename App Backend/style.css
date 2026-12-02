@@ -684,6 +684,14 @@ textarea {
   gap: 8px;
 }
 
+.nav-label-desktop {
+  display: inline;
+}
+
+.nav-label-mobile {
+  display: none;
+}
+
 .b-nav-item {
   background: transparent;
   border: 1px solid transparent;
@@ -3251,22 +3259,31 @@ textarea {
   }
 
   .buyer-navbar .nav-logo-img {
-    height: 32px;
+    height: 30px;
     border-radius: 8px;
   }
 
+  .buyer-navbar .nav-label-desktop {
+    display: none;
+  }
+
+  .buyer-navbar .nav-label-mobile {
+    display: inline;
+  }
+
   .buyer-navbar .buyer-nav-links {
-    flex: 1 1 0;
+    flex: 0 1 auto;
+    margin-left: auto;
     min-width: 0;
     display: flex;
     align-items: center;
     justify-content: flex-start;
     flex-wrap: nowrap;
-    gap: 5px;
+    gap: 4px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-right: 4px;
+    padding-right: 0;
   }
 
   .buyer-navbar .buyer-nav-links::-webkit-scrollbar {
@@ -3275,7 +3292,7 @@ textarea {
 
   .buyer-navbar .b-nav-item {
     font-size: 0.72rem;
-    padding: 6px 10px;
+    padding: 6px 9px;
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
