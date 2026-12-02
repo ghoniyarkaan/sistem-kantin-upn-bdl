@@ -1001,26 +1001,14 @@ textarea {
     box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.map-action-open {
-  background: #ffffff;
-  color: #545454;
-  border: 1px solid #d5e2ce;
-}
-
-.map-action-open:hover {
-  background: #FFEDD5;
-  color: #C85827;
-  border-color: rgba(200, 88, 39, 0.4);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(200, 88, 39, 0.12);
-}
-
+.map-action-open,
 .map-action-street {
   background: #FFEDD5;
   color: #C85827;
   border: 1px solid rgba(200, 88, 39, 0.35);
 }
 
+.map-action-open:hover,
 .map-action-street:hover {
   background: #C85827;
   color: #ffffff;
