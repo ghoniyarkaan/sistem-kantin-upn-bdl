@@ -258,7 +258,7 @@
         <div class="stand-workspace-grid">
           <div class="stand-menu-column">
             <div class="menu-filter-top">
-              <h3>Menu Tersedia di Stand Ini</h3>
+              <h3>Menu Tersedia Pada Stand Ini</h3>
               <input type="text" id="stand-menu-search" class="input-control input-sm"
                 placeholder="Cari menu di stand ini..." />
             </div>
@@ -268,11 +268,18 @@
           <aside class="checkout-sidebar-card">
             <div class="checkout-head">
               <h3>Keranjang & Data Pemesan</h3>
-              <button type="button" id="btn-clear-cart" class="btn-link-danger">Kosongkan</button>
+              <button type="button" id="btn-toggle-cart-edit" class="btn-cart-edit" style="display: none;">Edit</button>
             </div>
 
             <div id="buyer-cart-list" class="cart-items-box">
               <p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu.</p>
+            </div>
+
+            <div id="cart-edit-toolbar" class="cart-edit-toolbar" style="display: none;">
+              <span id="cart-edit-selected-count" class="cart-edit-count">0 item dipilih</span>
+              <button type="button" id="btn-delete-selected-cart" class="btn-cart-delete-selected" disabled>
+                Hapus Terpilih
+              </button>
             </div>
 
             <div class="cart-total-strip">
@@ -306,10 +313,62 @@
                   <small class="field-error" id="err-buyer-wa"></small>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group pickup-field-wrap" id="pickup-field-wrap">
                   <label for="buyer-pickup">Jam Ambil (09.00–15.00) <span class="req">*</span></label>
                   <input type="time" id="buyer-pickup" class="input-control" min="09:00" max="15:00" required />
                   <small class="field-error" id="err-buyer-pickup"></small>
+
+                  <!-- Widget Jam Digital Interaktif (Khusus Desktop >= 769px) -->
+                  <div id="desktop-digital-clock" class="desktop-clock-popover" aria-hidden="true">
+                    <div class="clock-pop-head">
+                      <span>Pilih Jam Ambil</span>
+                      <span class="clock-pop-range">09:00 – 15:00</span>
+                    </div>
+
+                    <div class="clock-digital-stage">
+                      <div class="clock-digit-col">
+                        <button type="button" class="clock-step-btn" id="clock-hour-up" aria-label="Tambah jam">&#9650;</button>
+                        <div class="clock-digit-box">
+                          <span id="clock-hour-val" class="clock-digit-num">11</span>
+                        </div>
+                        <button type="button" class="clock-step-btn" id="clock-hour-down" aria-label="Kurangi jam">&#9660;</button>
+                        <span class="clock-unit-label">Jam</span>
+                      </div>
+
+                      <div class="clock-colon" aria-hidden="true">:</div>
+
+                      <div class="clock-digit-col">
+                        <button type="button" class="clock-step-btn" id="clock-min-up" aria-label="Tambah menit">&#9650;</button>
+                        <div class="clock-digit-box">
+                          <span id="clock-min-val" class="clock-digit-num">30</span>
+                        </div>
+                        <button type="button" class="clock-step-btn" id="clock-min-down" aria-label="Kurangi menit">&#9660;</button>
+                        <span class="clock-unit-label">Menit</span>
+                      </div>
+                    </div>
+
+                    <div class="clock-sliders-group">
+                      <label class="clock-slider-row">
+                        <span>Jam</span>
+                        <input type="range" id="clock-hour-slider" min="9" max="15" step="1" value="11" />
+                      </label>
+                      <label class="clock-slider-row">
+                        <span>Menit</span>
+                        <input type="range" id="clock-min-slider" min="0" max="59" step="5" value="30" />
+                      </label>
+                    </div>
+
+                    <div class="clock-presets-row">
+                      <button type="button" class="clock-preset-btn" data-time="09:30">09:30</button>
+                      <button type="button" class="clock-preset-btn" data-time="12:00">12:00</button>
+                      <button type="button" class="clock-preset-btn" data-time="13:00">13:00</button>
+                      <button type="button" class="clock-preset-btn" data-time="15:00">15:00</button>
+                    </div>
+
+                    <div class="clock-pop-footer">
+                      <button type="button" id="btn-clock-apply" class="btn-primary btn-sm btn-block">Pakai Jam Ini</button>
+                    </div>
+                  </div>
                 </div>
               </div>
 

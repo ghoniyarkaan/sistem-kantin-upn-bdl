@@ -89,6 +89,8 @@
   let selectedAreaFilter = "ALL";
   let activeStandId = null;
   let buyerCart = [];
+  let isCartEditMode = false;
+  let selectedCartDeleteIds = new Set();
   let pendingCheckoutPayload = null;
   let merchantOrderFilter = "ALL";
   let tempStockEdits = {};
@@ -1280,6 +1282,8 @@
 
     if (buyerCart.length > 0 && activeStandId && activeStandId !== merchantId) {
       buyerCart = [];
+      isCartEditMode = false;
+      selectedCartDeleteIds.clear();
       showToast("Keranjang dikosongkan karena Anda berpindah ke stand berbeda.", "warning");
     }
 
@@ -1436,24 +1440,74 @@
   function renderBuyerCart() {
     const listEl = document.getElementById("buyer-cart-list");
     const totalEl = document.getElementById("buyer-cart-total");
+    const editBtn = document.getElementById("btn-toggle-cart-edit");
+    const editToolbar = document.getElementById("cart-edit-toolbar");
+    const selectedCountEl = document.getElementById("cart-edit-selected-count");
+    const deleteSelectedBtn = document.getElementById("btn-delete-selected-cart");
     if (!listEl || !totalEl) return;
 
+    const validIds = new Set(buyerCart.map((i) => i.productId));
+    selectedCartDeleteIds.forEach((id) => {
+      if (!validIds.has(id)) selectedCartDeleteIds.delete(id);
+    });
+
     if (buyerCart.length === 0) {
+      isCartEditMode = false;
+      selectedCartDeleteIds.clear();
       listEl.innerHTML = `<p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu.</p>`;
       totalEl.textContent = "Rp0";
+      if (editBtn) {
+        editBtn.style.display = "none";
+        editBtn.classList.remove("is-editing");
+        editBtn.textContent = "Edit";
+      }
+      if (editToolbar) editToolbar.style.display = "none";
       return;
     }
+
+    if (editBtn) {
+      editBtn.style.display = "inline-flex";
+      editBtn.classList.toggle("is-editing", isCartEditMode);
+      editBtn.textContent = isCartEditMode ? "Selesai" : "Edit";
+    }
+
+    const updateEditToolbar = () => {
+      if (!editToolbar) return;
+      editToolbar.style.display = isCartEditMode ? "flex" : "none";
+      if (selectedCountEl) {
+        selectedCountEl.textContent = `${selectedCartDeleteIds.size} item dipilih`;
+      }
+      if (deleteSelectedBtn) {
+        deleteSelectedBtn.disabled = selectedCartDeleteIds.size === 0;
+      }
+    };
+    updateEditToolbar();
 
     let total = 0;
     listEl.innerHTML = buyerCart
       .map((item) => {
         const sub = item.price * item.qty;
         total += sub;
+        const isChecked = isCartEditMode && selectedCartDeleteIds.has(item.productId);
         return `
-          <div class="cart-row">
-            <div class="cart-row-info">
-              <strong>${escapeHtml(item.name)}</strong>
-              <small>${formatRupiah(item.price)} &times; ${item.qty} = ${formatRupiah(sub)}</small>
+          <div class="cart-row${isChecked ? " is-checked" : ""}">
+            <div class="cart-row-left">
+              ${
+                isCartEditMode
+                  ? `<label class="cart-check-label" aria-label="Pilih ${escapeHtml(item.name)} untuk dihapus">
+                      <input
+                        type="checkbox"
+                        class="cart-item-checkbox"
+                        data-check-cid="${item.productId}"
+                        ${isChecked ? "checked" : ""}
+                      />
+                    </label>`
+                  : ""
+              }
+              <div class="cart-row-info">
+                <strong>${escapeHtml(item.name)}</strong>
+                <small>${formatRupiah(item.price)} &times; ${item.qty} = ${formatRupiah(sub)}</small>
+              </div>
             </div>
             <div class="qty-stepper">
               <button type="button" data-cid="${item.productId}" data-delta="-1">-</button>
@@ -1472,6 +1526,21 @@
         updateCartQty(btn.dataset.cid, Number(btn.dataset.delta));
       });
     });
+
+    if (isCartEditMode) {
+      listEl.querySelectorAll(".cart-item-checkbox").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const cid = cb.dataset.checkCid;
+          if (cb.checked) {
+            selectedCartDeleteIds.add(cid);
+          } else {
+            selectedCartDeleteIds.delete(cid);
+          }
+          cb.closest(".cart-row")?.classList.toggle("is-checked", cb.checked);
+          updateEditToolbar();
+        });
+      });
+    }
   }
 
   function updateNpmCounterHint(val) {
@@ -1654,6 +1723,8 @@
       if (insertErr) throw insertErr;
 
       buyerCart = [];
+      isCartEditMode = false;
+      selectedCartDeleteIds.clear();
       pendingCheckoutPayload = null;
       document.getElementById("modal-qris-pay").classList.remove("open");
       document.getElementById("form-buyer-checkout")?.reset();
@@ -2858,6 +2929,188 @@
     });
   }
 
+  function initDesktopDigitalClock() {
+    const pickupInput = document.getElementById("buyer-pickup");
+    const wrap = document.getElementById("pickup-field-wrap");
+    const popover = document.getElementById("desktop-digital-clock");
+    const hourValEl = document.getElementById("clock-hour-val");
+    const minValEl = document.getElementById("clock-min-val");
+    const hourSlider = document.getElementById("clock-hour-slider");
+    const minSlider = document.getElementById("clock-min-slider");
+    const hourUpBtn = document.getElementById("clock-hour-up");
+    const hourDownBtn = document.getElementById("clock-hour-down");
+    const minUpBtn = document.getElementById("clock-min-up");
+    const minDownBtn = document.getElementById("clock-min-down");
+    const applyBtn = document.getElementById("btn-clock-apply");
+    if (!pickupInput || !wrap || !popover) return;
+
+    const desktopMQ = window.matchMedia("(min-width: 769px)");
+    let currentHour = 11;
+    let currentMinute = 30;
+
+    function clampTime(h, m) {
+      let nextH = Math.max(9, Math.min(15, Math.round(h)));
+      let nextM = Math.max(0, Math.min(59, Math.round(m)));
+      if (nextH === 15) {
+        nextM = 0;
+      }
+      return { h: nextH, m: nextM };
+    }
+
+    function animateDigit(el, nextText) {
+      if (!el) return;
+      if (el.textContent !== nextText) {
+        el.textContent = nextText;
+        el.classList.remove("is-ticking");
+        void el.offsetWidth;
+        el.classList.add("is-ticking");
+      }
+    }
+
+    function syncClockDisplay(writeInput = true) {
+      const clamped = clampTime(currentHour, currentMinute);
+      currentHour = clamped.h;
+      currentMinute = clamped.m;
+
+      const hh = String(currentHour).padStart(2, "0");
+      const mm = String(currentMinute).padStart(2, "0");
+      const formatted = `${hh}:${mm}`;
+
+      animateDigit(hourValEl, hh);
+      animateDigit(minValEl, mm);
+
+      if (hourSlider) hourSlider.value = String(currentHour);
+      if (minSlider) {
+        minSlider.value = String(currentMinute);
+        minSlider.disabled = currentHour === 15;
+      }
+      if (hourUpBtn) hourUpBtn.disabled = currentHour >= 15;
+      if (hourDownBtn) hourDownBtn.disabled = currentHour <= 9;
+      if (minUpBtn) minUpBtn.disabled = currentHour === 15;
+      if (minDownBtn) minDownBtn.disabled = currentHour === 15;
+
+      popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
+        btn.classList.toggle("is-active", btn.dataset.time === formatted);
+      });
+
+      if (writeInput) {
+        pickupInput.value = formatted;
+        setFieldError("buyer-pickup", "err-buyer-pickup", "");
+      }
+    }
+
+    function parseInputIntoClock() {
+      const match = /^(\d{2}):(\d{2})$/.exec((pickupInput.value || "").trim());
+      if (!match) return false;
+      const clamped = clampTime(Number(match[1]), Number(match[2]));
+      currentHour = clamped.h;
+      currentMinute = clamped.m;
+      return true;
+    }
+
+    function openPopover() {
+      if (!desktopMQ.matches) return;
+      const hadValidInput = parseInputIntoClock();
+      syncClockDisplay(!hadValidInput || pickupInput.value !== `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`);
+      popover.classList.add("is-open");
+      popover.setAttribute("aria-hidden", "false");
+    }
+
+    function closePopover() {
+      popover.classList.remove("is-open");
+      popover.setAttribute("aria-hidden", "true");
+    }
+
+    pickupInput.addEventListener("focus", openPopover);
+    pickupInput.addEventListener("click", openPopover);
+    pickupInput.addEventListener("input", () => {
+      if (!desktopMQ.matches) return;
+      if (parseInputIntoClock()) {
+        syncClockDisplay(false);
+      }
+    });
+
+    hourUpBtn?.addEventListener("click", () => {
+      currentHour = Math.min(15, currentHour + 1);
+      syncClockDisplay(true);
+    });
+
+    hourDownBtn?.addEventListener("click", () => {
+      currentHour = Math.max(9, currentHour - 1);
+      syncClockDisplay(true);
+    });
+
+    minUpBtn?.addEventListener("click", () => {
+      if (currentHour >= 15) return;
+      let nextM = currentMinute + 5;
+      if (nextM >= 60) {
+        if (currentHour < 15) {
+          currentHour += 1;
+          nextM = currentHour === 15 ? 0 : nextM - 60;
+        } else {
+          nextM = 0;
+        }
+      }
+      currentMinute = nextM;
+      syncClockDisplay(true);
+    });
+
+    minDownBtn?.addEventListener("click", () => {
+      if (currentHour === 15) return;
+      let nextM = currentMinute - 5;
+      if (nextM < 0) {
+        if (currentHour > 9) {
+          currentHour -= 1;
+          nextM = 55;
+        } else {
+          nextM = 0;
+        }
+      }
+      currentMinute = nextM;
+      syncClockDisplay(true);
+    });
+
+    hourSlider?.addEventListener("input", () => {
+      currentHour = Number(hourSlider.value);
+      syncClockDisplay(true);
+    });
+
+    minSlider?.addEventListener("input", () => {
+      currentMinute = Number(minSlider.value);
+      syncClockDisplay(true);
+    });
+
+    popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const [h, m] = btn.dataset.time.split(":").map(Number);
+        currentHour = h;
+        currentMinute = m;
+        syncClockDisplay(true);
+      });
+    });
+
+    applyBtn?.addEventListener("click", () => {
+      syncClockDisplay(true);
+      closePopover();
+    });
+
+    document.addEventListener("click", (evt) => {
+      if (popover.classList.contains("is-open") && !wrap.contains(evt.target)) {
+        closePopover();
+      }
+    });
+
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && popover.classList.contains("is-open")) {
+        closePopover();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!desktopMQ.matches) closePopover();
+    });
+  }
+
   // =========================================================
   // 10. INISIALISASI EVENT LISTENER UTAMA
   // =========================================================
@@ -2945,10 +3198,28 @@
       e.target.value = e.target.value.replace(/\D/g, "").slice(0, 14);
     });
 
-    document.getElementById("btn-clear-cart")?.addEventListener("click", () => {
-      buyerCart = [];
+    document.getElementById("btn-toggle-cart-edit")?.addEventListener("click", () => {
+      if (buyerCart.length === 0) return;
+      isCartEditMode = !isCartEditMode;
+      if (!isCartEditMode) {
+        selectedCartDeleteIds.clear();
+      }
       renderBuyerCart();
     });
+
+    document.getElementById("btn-delete-selected-cart")?.addEventListener("click", () => {
+      if (selectedCartDeleteIds.size === 0) return;
+      const removedCount = selectedCartDeleteIds.size;
+      buyerCart = buyerCart.filter((item) => !selectedCartDeleteIds.has(item.productId));
+      selectedCartDeleteIds.clear();
+      if (buyerCart.length === 0) {
+        isCartEditMode = false;
+      }
+      renderBuyerCart();
+      showToast(`${removedCount} item dihapus dari keranjang.`);
+    });
+
+    initDesktopDigitalClock();
 
     document.getElementById("form-buyer-checkout")?.addEventListener("submit", (e) => {
       e.preventDefault();

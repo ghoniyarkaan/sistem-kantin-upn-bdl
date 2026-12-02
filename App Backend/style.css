@@ -1556,7 +1556,37 @@ textarea {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 12px;
+}
+
+.btn-cart-edit {
+  background: var(--bg-muted);
+  border: 1px solid var(--border-light);
+  color: var(--forest-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.btn-cart-edit:hover {
+  background: #FFEDD5;
+  color: #C85827;
+  border-color: rgba(200, 88, 39, 0.35);
+}
+
+.btn-cart-edit.is-editing {
+  background: var(--forest-dark);
+  color: #ffffff;
+  border-color: var(--forest-dark);
+}
+
+.btn-cart-edit.is-editing:hover {
+  background: var(--forest-hover);
+  color: #ffffff;
 }
 
 .cart-items-box {
@@ -1580,7 +1610,40 @@ textarea {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 6px 0;
+  padding: 6px 4px;
+  border-radius: 8px;
+  transition: background-color 0.16s ease;
+}
+
+.cart-row.is-checked {
+  background: #fff1f2;
+}
+
+.cart-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cart-check-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cart-item-checkbox {
+  width: 17px;
+  height: 17px;
+  accent-color: #C85827;
+  cursor: pointer;
+}
+
+.cart-row-info {
+  min-width: 0;
 }
 
 .cart-row-info strong {
@@ -1591,6 +1654,45 @@ textarea {
 .cart-row-info small {
   font-size: 0.76rem;
   color: var(--text-muted);
+}
+
+.cart-edit-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #fff5ed;
+  border: 1px solid #fbd6bd;
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.cart-edit-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #9a3d17;
+}
+
+.btn-cart-delete-selected {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.btn-cart-delete-selected:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.btn-cart-delete-selected:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .qty-stepper {
@@ -1631,6 +1733,225 @@ textarea {
   font-size: 0.94rem;
   margin-bottom: 10px;
   color: var(--forest-dark);
+}
+
+.pickup-field-wrap {
+  position: relative;
+}
+
+/* Sembunyikan widget jam digital di mobile (< 769px) agar perilaku mobile tidak berubah */
+.desktop-clock-popover {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  .desktop-clock-popover {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 292px;
+    z-index: 60;
+    display: block;
+    background: rgba(255, 255, 255, 0.96);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1.5px solid #e2ddd0;
+    border-radius: 18px;
+    padding: 14px 16px;
+    box-shadow: 0 18px 40px rgba(19, 60, 41, 0.18);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px) scale(0.97);
+    pointer-events: none;
+    transition:
+      opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 200ms linear;
+  }
+
+  .desktop-clock-popover.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .clock-pop-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--forest-dark);
+  }
+
+  .clock-pop-range {
+    background: #FFEDD5;
+    color: #C85827;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clock-digital-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: #f8f6ef;
+    border: 1px solid var(--border-light);
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .clock-digit-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .clock-step-btn {
+    width: 44px;
+    height: 22px;
+    border: 1px solid var(--border-light);
+    background: #ffffff;
+    color: var(--forest-dark);
+    border-radius: 7px;
+    font-size: 0.65rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  }
+
+  .clock-step-btn:hover:not(:disabled) {
+    background: #C85827;
+    color: #ffffff;
+    border-color: #C85827;
+  }
+
+  .clock-step-btn:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  .clock-step-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .clock-digit-box {
+    width: 64px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #133c29;
+    color: #ffffff;
+    border-radius: 11px;
+    overflow: hidden;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.22);
+  }
+
+  .clock-digit-num {
+    display: inline-block;
+    font-size: 1.65rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+  }
+
+  .clock-digit-num.is-ticking {
+    animation: clockDigitTick 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes clockDigitTick {
+    from {
+      opacity: 0.25;
+      transform: translateY(7px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .clock-unit-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .clock-colon {
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #C85827;
+    margin-bottom: 14px;
+    animation: clockColonPulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes clockColonPulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .clock-sliders-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .clock-slider-row {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #545454;
+  }
+
+  .clock-slider-row input[type="range"] {
+    width: 100%;
+    accent-color: #C85827;
+    cursor: pointer;
+  }
+
+  .clock-presets-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .clock-preset-btn {
+    border: 1px solid var(--border-light);
+    background: var(--bg-muted);
+    color: var(--forest-dark);
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .clock-preset-btn:hover,
+  .clock-preset-btn.is-active {
+    background: #FFEDD5;
+    color: #C85827;
+    border-color: rgba(200, 88, 39, 0.45);
+  }
 }
 
 /* Buyer Orders Grid */
