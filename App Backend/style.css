@@ -504,6 +504,10 @@ textarea {
   letter-spacing: -0.03em;
 }
 
+.landing-welcome-title .welcome-click {
+  color: #00bf63;
+}
+
 .landing-center-card {
   position: relative;
   z-index: 3;
@@ -576,9 +580,10 @@ textarea {
 }
 
 .landing-hint {
-  font-size: 0.83rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
   color: var(--text-muted);
-  margin-bottom: 18px;
+  margin-bottom: 26px;
   font-weight: 500;
 }
 
@@ -2133,37 +2138,41 @@ textarea {
   max-width: 210px;
 }
 
-/* Desktop: kartu portal memanjang ke bawah (tall card) */
+/* Desktop: kartu portal memanjang ke bawah dengan lebar lebih ramping & jarak vertikal renggang */
 @media (min-width: 981px) {
   /* Layout menempel di atas agar bagian atas kartu portal sejajar kartu kaca (top: 92px) */
   .landing-portal-layout {
     align-self: flex-start;
     align-items: flex-start;
     padding-top: 92px;
+    grid-template-columns: minmax(310px, 360px) minmax(0, 1fr);
+  }
+
+  .landing-portal-column {
+    max-width: 360px;
   }
 
   .landing-center-card {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 30px;
+    justify-content: flex-start;
+    gap: 28px;
+    max-width: 360px;
     min-height: min(max(600px, 78vh), calc(100vh - 120px));
-    padding: 52px 36px;
+    padding: 34px 26px 32px;
   }
 
   .landing-center-card .portal-badge,
-  .landing-center-card .logo-showcase,
-  .landing-center-card .landing-hint,
-  .landing-center-card .landing-cta-group {
+  .landing-center-card .logo-showcase {
     margin: 0;
   }
 
   .landing-center-card .logo-showcase {
     width: 100%;
-    max-width: 340px;
-    height: 170px;
-    margin: 0 auto;
+    max-width: 280px;
+    height: 136px;
+    margin: 4px auto;
     border-radius: 24px;
     overflow: hidden;
   }
@@ -2175,13 +2184,17 @@ textarea {
   }
 
   .landing-center-card .landing-hint {
-    font-size: 0.9rem;
-    line-height: 1.6;
+    font-size: 0.87rem;
+    line-height: 1.62;
+    margin: 0;
+    padding: 0 4px;
   }
 
   .landing-center-card .landing-cta-group {
     width: 100%;
-    gap: 12px;
+    margin-top: auto;
+    padding-top: 44px;
+    gap: 10px;
   }
 }
 
