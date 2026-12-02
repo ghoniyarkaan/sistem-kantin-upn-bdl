@@ -407,7 +407,7 @@
 
   <!-- MODAL PEMBAYARAN QRIS STAND & UNGGAH BUKTI TRANSFER -->
   <div id="modal-qris-pay" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card modal-md">
+    <div class="modal-card modal-qris-lg">
       <div class="modal-header">
         <div>
           <span class="eyebrow-badge">PEMBAYARAN QRIS STAND</span>
@@ -417,37 +417,45 @@
       </div>
 
       <div class="modal-body">
-        <div class="qris-box-panel">
-          <div class="qris-image-frame">
-            <img id="qris-modal-img" src="" alt="QRIS Stand" />
+        <div class="qris-modal-grid">
+          <div class="qris-scan-column">
+            <div class="qris-image-frame">
+              <img id="qris-modal-img" src="" alt="QRIS Stand" />
+            </div>
+            <p class="qris-scan-hint">
+              Arahkan kamera HP atau aplikasi mobile banking / e-wallet Anda ke kode QRIS di atas.
+            </p>
           </div>
-          <div class="qris-pay-meta">
-            <span>Total Nominal Transfer</span>
-            <strong id="qris-modal-amount">Rp0</strong>
-            <small id="qris-modal-buyer-info">Pemesan: -</small>
+
+          <div class="qris-details-column">
+            <div class="qris-pay-meta-card">
+              <span class="qris-pay-label">Total Nominal Transfer</span>
+              <strong id="qris-modal-amount">Rp0</strong>
+              <small id="qris-modal-buyer-info">Pemesan: -</small>
+            </div>
+
+            <form id="form-upload-proof" class="qris-upload-form" novalidate>
+              <div class="form-group">
+                <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span
+                    class="req">*</span></label>
+                <input type="file" id="input-proof-file" class="input-file-control"
+                  accept="image/png, image/jpeg, image/webp" required />
+                <small class="field-error" id="err-proof-file"></small>
+              </div>
+
+              <div id="proof-preview-wrap" class="proof-preview-box" style="display: none;">
+                <img id="proof-preview-img" src="" alt="Pratinjau Bukti Transfer" />
+              </div>
+
+              <div class="modal-footer-actions">
+                <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
+                <button type="submit" id="btn-submit-order-final" class="btn-primary">
+                  Kirim Bukti TF & Lanjut WA
+                </button>
+              </div>
+            </form>
           </div>
         </div>
-
-        <form id="form-upload-proof" novalidate>
-          <div class="form-group">
-            <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span
-                class="req">*</span></label>
-            <input type="file" id="input-proof-file" class="input-file-control"
-              accept="image/png, image/jpeg, image/webp" required />
-            <small class="field-error" id="err-proof-file"></small>
-          </div>
-
-          <div id="proof-preview-wrap" class="proof-preview-box" style="display: none;">
-            <img id="proof-preview-img" src="" alt="Pratinjau Bukti Transfer" />
-          </div>
-
-          <div class="modal-footer-actions">
-            <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
-            <button type="submit" id="btn-submit-order-final" class="btn-primary">
-              Kirim Bukti TF & Lanjut WA
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   </div>

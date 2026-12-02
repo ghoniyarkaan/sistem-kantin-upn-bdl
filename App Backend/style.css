@@ -2001,6 +2001,10 @@ textarea {
   max-width: 500px;
 }
 
+.modal-qris-lg {
+  max-width: 760px;
+}
+
 .modal-sm {
   max-width: 430px;
 }
@@ -2011,6 +2015,10 @@ textarea {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+}
+
+.modal-qris-lg .modal-header {
+  padding: 20px 26px;
 }
 
 .btn-icon-close {
@@ -2027,6 +2035,93 @@ textarea {
   padding: 20px 22px;
 }
 
+.modal-qris-lg .modal-body {
+  padding: 24px 26px 26px;
+}
+
+.qris-modal-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.qris-scan-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-alabaster);
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 18px;
+}
+
+.qris-image-frame {
+  width: 270px;
+  height: 270px;
+  background: #ffffff;
+  border: 1px solid #d5e2ce;
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 8px 22px rgba(19, 60, 41, 0.08);
+  flex-shrink: 0;
+}
+
+.qris-image-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+}
+
+.qris-scan-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 260px;
+  line-height: 1.45;
+}
+
+.qris-details-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.qris-pay-meta-card {
+  background: #DCEAE1;
+  border: 1px solid #cbdcd1;
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.qris-pay-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #545454;
+}
+
+.qris-pay-meta-card strong {
+  display: block;
+  font-size: 1.55rem;
+  color: var(--forest-dark);
+  margin: 4px 0;
+}
+
+.qris-pay-meta-card small {
+  display: block;
+  font-size: 0.8rem;
+  color: #36453c;
+  line-height: 1.45;
+}
+
+.qris-upload-form .input-file-control {
+  width: 100%;
+}
+
 .qris-box-panel {
   background: var(--bg-alabaster);
   border: 1.5px solid var(--border-light);
@@ -2036,22 +2131,6 @@ textarea {
   gap: 16px;
   align-items: center;
   margin-bottom: 16px;
-}
-
-.qris-image-frame {
-  width: 130px;
-  height: 130px;
-  background: #ffffff;
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  padding: 8px;
-  flex-shrink: 0;
-}
-
-.qris-image-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
 .qris-pay-meta strong {
@@ -2079,6 +2158,7 @@ textarea {
 .modal-footer-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 12px;
 }
@@ -3068,5 +3148,43 @@ textarea {
 
   .orders-npm-bar {
     max-width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .modal-qris-lg {
+    max-width: 500px;
+  }
+
+  .qris-modal-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .qris-image-frame {
+    width: 230px;
+    height: 230px;
+    padding: 12px;
+  }
+}
+
+@media (max-width: 580px) {
+  .modal-qris-lg .modal-header,
+  .modal-qris-lg .modal-body {
+    padding: 16px 18px;
+  }
+
+  .qris-image-frame {
+    width: 220px;
+    height: 220px;
+    padding: 12px;
+  }
+
+  .modal-footer-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-footer-actions button {
+    width: 100%;
   }
 }
