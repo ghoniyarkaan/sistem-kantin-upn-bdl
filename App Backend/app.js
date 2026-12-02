@@ -418,6 +418,8 @@
     let score = 0;
     let draggedToy = null;
     let lastPointer = { x: 0, y: 0 };
+    let viewWidth = window.innerWidth;
+    let viewHeight = window.innerHeight;
 
     // State untuk fitur Goyang Otomatis (Desktop Mouse Shake & Mobile DeviceMotion)
     let lastAutoShakeAt = 0;
@@ -437,28 +439,58 @@
     function resizeCanvas() {
       const stageW = landingView ? landingView.clientWidth : window.innerWidth;
       const stageH = landingView ? landingView.clientHeight : window.innerHeight;
-      canvas.width = Math.max(stageW || 0, window.innerWidth);
-      canvas.height = Math.max(stageH || 0, window.innerHeight);
+      viewWidth = Math.max(stageW || 0, window.innerWidth);
+      viewHeight = Math.max(stageH || 0, window.innerHeight);
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(viewWidth * dpr);
+      canvas.height = Math.round(viewHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Loader gambar opsional: otomatis fallback ke ikon emoji jika gagal dimuat (onerror)
+    function attachOptionalToyImage(toy, src) {
+      if (!src) return;
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth > 0) {
+          toy.img = img;
+          toy.imgLoaded = true;
+        }
+      };
+      img.onerror = () => {
+        toy.img = null;
+        toy.imgLoaded = false;
+        toy.imgFailed = true;
+      };
+      img.src = src;
     }
 
     function createToy(x, y) {
       const pick = foodPalette[Math.floor(Math.random() * foodPalette.length)];
       const radius = 26 + Math.random() * 12;
-      return {
-        x: x ?? Math.random() * (canvas.width - 100) + 50,
-        y: y ?? Math.random() * (canvas.height - 100) + 50,
+      const toy = {
+        x: x ?? Math.random() * Math.max(viewWidth - 100, 120) + 50,
+        y: y ?? Math.random() * Math.max(viewHeight - 100, 120) + 50,
         vx: (Math.random() - 0.5) * 3.4,
         vy: (Math.random() - 0.5) * 3.4,
         radius,
         angle: Math.random() * Math.PI * 2,
         vAngle: (Math.random() - 0.5) * 0.04,
         emoji: pick.emoji,
+        img: null,
+        imgLoaded: false,
+        imgFailed: false,
         highlight: pick.highlight,
         bg: pick.bg,
         shade: pick.shade,
         border: pick.border,
         scale: 1
       };
+      if (pick.imageSrc) {
+        attachOptionalToyImage(toy, pick.imageSrc);
+      }
+      return toy;
     }
 
     function resetToys(count = 20) {
@@ -677,7 +709,7 @@
         return;
       }
       for (let i = 0; i < 4; i++) {
-        toys.push(createToy(canvas.width * 0.5 + (Math.random() - 0.5) * 260, 90));
+        toys.push(createToy(viewWidth * 0.5 + (Math.random() - 0.5) * 260, 90));
       }
     });
 
@@ -739,13 +771,30 @@
       ctx.stroke();
       ctx.restore();
 
-      // 4. Emoji / ikon makanan tetap 2D tajam di tengah bola
+      // 4. Isi tengah bola: gambar (jika valid) atau fallback otomatis ke ikon emoji 2D tajam
       ctx.save();
       ctx.rotate(t.angle);
-      ctx.font = `${Math.round(r * 1.1)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(t.emoji, 0, 2);
+      if (t.imgLoaded && t.img && !t.imgFailed) {
+        const iconSize = r * 1.16;
+        ctx.drawImage(t.img, -iconSize / 2, -iconSize / 2, iconSize, iconSize);
+      } else {
+        ctx.fillStyle = "#18261e";
+        ctx.globalAlpha = 1;
+        ctx.shadowColor = "rgba(19, 60, 41, 0.16)";
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 1.5;
+        ctx.font = `${Math.round(r * 1.14)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const metrics = ctx.measureText(t.emoji);
+        const yOffset =
+          metrics.actualBoundingBoxAscent !== undefined &&
+          metrics.actualBoundingBoxDescent !== undefined
+            ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
+            : r * 0.04;
+        ctx.fillText(t.emoji, 0, yOffset);
+      }
       ctx.restore();
 
       // 5. Kilap glossy (specular highlight) 3D di kuadran kiri-atas
@@ -766,7 +815,7 @@
     }
 
     function animate() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.clearRect(0, 0, viewWidth, viewHeight);
 
       for (let i = 0; i < toys.length; i++) {
         const t = toys[i];
@@ -783,16 +832,16 @@
           if (t.x - t.radius < 0) {
             t.x = t.radius;
             t.vx = Math.abs(t.vx);
-          } else if (t.x + t.radius > canvas.width) {
-            t.x = canvas.width - t.radius;
+          } else if (t.x + t.radius > viewWidth) {
+            t.x = viewWidth - t.radius;
             t.vx = -Math.abs(t.vx);
           }
 
           if (t.y - t.radius < 0) {
             t.y = t.radius;
             t.vy = Math.abs(t.vy);
-          } else if (t.y + t.radius > canvas.height) {
-            t.y = canvas.height - t.radius;
+          } else if (t.y + t.radius > viewHeight) {
+            t.y = viewHeight - t.radius;
             t.vy = -Math.abs(t.vy);
           }
         }

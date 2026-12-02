@@ -17,7 +17,7 @@
        1. DASHBOARD AWAL: PORTAL KIRI + GEDUNG KANAN
   ========================================================== -->
   <section id="view-landing" class="view active landing-stage">
-    <canvas id="food-playground-canvas"></canvas>
+    <canvas id="food-playground-canvas" aria-label="Playground bola makanan 3D interaktif"></canvas>
 
     <div class="toy-toolbar">
       <div class="toy-counter" title="Klik atau lempar bola makanan 3D yang melayang!">
@@ -37,7 +37,7 @@
         src="gedung-kantin.jpeg"
         alt=""
         class="landing-building-img"
-        onerror="this.onerror=null; this.src='gedung-kantin.jpg';"
+        onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpg';}else{this.style.display='none';}"
       />
     </div>
 
