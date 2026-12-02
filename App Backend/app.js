@@ -1805,20 +1805,21 @@
               ${o.items.map((it) => `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah(it.price * it.qty)})</li>`).join("")}
             </ul>
 
-            <!-- Input Nomor WA Tujuan Bisa Diketik Sendiri + Klik Langsung -->
+            <!-- Nomor WA Tujuan Pedagang (Terkunci / Readonly) + Klik Kirim Langsung -->
             <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
-              <label style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
-                No. WhatsApp Tujuan Konfirmasi (Bisa ketik nomor sendiri):
+              <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
+                No. WhatsApp Tujuan Konfirmasi:
               </label>
               <div style="display:flex; gap:8px;">
                 <input
                   type="tel"
                   id="wa-target-${escapeHtml(o.id)}"
-                  class="input-control"
+                  class="input-control wa-target-readonly"
                   style="padding:7px 10px; font-size:0.84rem;"
                   value="${escapeHtml(defaultWa)}"
-                  placeholder="Ketik 08xxxxxxxxxx..."
-                  maxlength="15"
+                  readonly
+                  aria-readonly="true"
+                  title="Nomor WhatsApp resmi pedagang (tidak dapat diubah)"
                 />
                 <button
                   type="button"
@@ -1842,35 +1843,45 @@
       })
       .join("");
 
-    // Event klik langsung menuju WhatsApp sesuai nomor yang diketik user
+    // Event klik langsung menuju WhatsApp resmi pedagang sesuai data pesanan/stand
     container.querySelectorAll(".btn-direct-wa").forEach((btn) => {
       btn.addEventListener("click", () => {
         const oid = btn.dataset.oid;
         const order = appState.buyerOrders.find((x) => x.id === oid);
         if (!order) return;
 
-        const inputEl = document.getElementById(`wa-target-${oid}`);
-        const typedWa = (inputEl?.value || "").trim();
-        const intlPhone = formatWhatsAppTarget(typedWa);
+        const merchant = appState.merchants.find((m) => m.id === order.merchantId);
+        const shopName = merchant ? merchant.shopName : "Stand Kantin";
+        const merchantWa = (merchant?.phone || order.merchantPhone || "").trim();
+        const intlPhone = formatWhatsAppTarget(merchantWa);
 
         if (!intlPhone) {
-          showToast("Nomor WhatsApp tujuan tidak valid! Ketik nomor diawali 08 atau 628.", "error");
-          inputEl?.focus();
+          showToast("Nomor WhatsApp pedagang tidak tersedia atau belum valid.", "error");
           return;
         }
 
-        const merchant = appState.merchants.find((m) => m.id === order.merchantId);
-        const shopName = merchant ? merchant.shopName : "Stand Kantin";
-        const itemSummary = order.items.map((it) => `${it.qty}x ${it.name}`).join(", ");
-        const waMessage = encodeURIComponent(
-          `Halo ${shopName}, konfirmasi pesanan *${order.id}*\n` +
-          `Nama: ${order.buyerName}\n` +
-          `NPM: ${order.npm}\n` +
-          `Menu: ${itemSummary}\n` +
-          `Total QRIS: ${formatRupiah(order.total)}\n` +
-          `Jam Ambil: ${order.pickupTime}\n` +
-          `Bukti transfer sudah diunggah di YUPIEN CLICK!.`
-        );
+        const itemLines = order.items
+          .map((it) => `• ${it.qty}x ${it.name} (${formatRupiah(it.price * it.qty)})`)
+          .join("\n");
+        const messageLines = [
+          "*YUPIEN CLICK! — KONFIRMASI PESANAN*",
+          "",
+          `Halo *${shopName}*, mohon izin mengonfirmasi pesanan berikut:`,
+          "",
+          `*ID Pesanan:* #${order.id}`,
+          `*Nama Pemesan:* ${order.buyerName}`,
+          `*NPM:* ${order.npm}`,
+          `*Jadwal Ambil:* ${order.pickupTime} WIB`,
+          "",
+          "*Rincian Pesanan:*",
+          itemLines,
+          "",
+          `*Total Bayar (QRIS):* ${formatRupiah(order.total)}`,
+          "Bukti transfer sudah diunggah di portal YupienClick.",
+          "",
+          "Terima kasih, mohon konfirmasinya ya."
+        ];
+        const waMessage = encodeURIComponent(messageLines.join("\n"));
 
         window.open(`https://wa.me/${intlPhone}?text=${waMessage}`, "_blank", "noopener");
       });

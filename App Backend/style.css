@@ -104,6 +104,7 @@ textarea {
     opacity: 0;
     transform: translateY(-10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -661,10 +662,12 @@ textarea {
     opacity: 0;
     transform: translate(-50%, -50%) scale(0.35);
   }
+
   20% {
     opacity: 0.92;
     transform: translate(-50%, -50%) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translate(calc(-50% + var(--bx, 0px)), calc(-50% + var(--by, -28px))) scale(0.32);
@@ -1071,11 +1074,13 @@ textarea {
 }
 
 @keyframes buyerDarkBtnAmbient {
+
   0%,
   100% {
     transform: translateY(0);
     box-shadow: 0 3px 10px rgba(19, 60, 41, 0.12);
   }
+
   50% {
     transform: translateY(-1.5px);
     box-shadow: 0 6px 16px rgba(0, 191, 99, 0.16), 0 3px 10px rgba(200, 88, 39, 0.1);
@@ -1083,11 +1088,13 @@ textarea {
 }
 
 @keyframes buyerSoftBtnAmbient {
+
   0%,
   100% {
     transform: translateY(0);
     box-shadow: 0 2px 6px rgba(19, 60, 41, 0.04);
   }
+
   50% {
     transform: translateY(-1.5px);
     box-shadow: 0 5px 14px rgba(200, 88, 39, 0.11), 0 2px 8px rgba(0, 191, 99, 0.09);
@@ -1095,6 +1102,7 @@ textarea {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+
   .hero-cta-row .btn-primary,
   .area-filter-btn.active {
     animation: buyerDarkBtnAmbient 3.2s ease-in-out infinite;
@@ -1289,6 +1297,7 @@ textarea {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1296,6 +1305,7 @@ textarea {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+
   .stand-cards-grid.is-filtering .stand-card,
   .stand-cards-grid.is-filtering .empty-state-banner {
     animation: standCardEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1871,6 +1881,7 @@ textarea {
       opacity: 0.25;
       transform: translateY(7px) scale(0.92);
     }
+
     to {
       opacity: 1;
       transform: translateY(0) scale(1);
@@ -1894,10 +1905,12 @@ textarea {
   }
 
   @keyframes clockColonPulse {
+
     0%,
     100% {
       opacity: 1;
     }
+
     50% {
       opacity: 0.35;
     }
@@ -1967,6 +1980,15 @@ textarea {
   border-radius: var(--radius-md);
   padding: 18px;
   box-shadow: var(--shadow-card);
+}
+
+.input-control.wa-target-readonly,
+.input-control.wa-target-readonly:focus {
+  background: #edeae0;
+  color: #545454;
+  border-color: #dad4c5;
+  cursor: not-allowed;
+  user-select: none;
 }
 
 /* =========================================================
@@ -2944,6 +2966,7 @@ textarea {
 
 /* Desktop: kartu portal memanjang ke bawah dengan lebar lebih ramping & jarak vertikal renggang */
 @media (min-width: 981px) {
+
   /* Layout menempel di atas agar bagian atas kartu portal sejajar kartu kaca (top: 92px) */
   .landing-portal-layout {
     align-self: flex-start;
@@ -3218,6 +3241,7 @@ textarea {
 }
 
 @media (max-width: 580px) {
+
   .modal-qris-lg .modal-header,
   .modal-qris-lg .modal-body {
     padding: 16px 18px;
