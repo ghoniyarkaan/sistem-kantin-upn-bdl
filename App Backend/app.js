@@ -3709,7 +3709,115 @@
     });
   }
 
+  function initSplashScreen() {
+    const splash = document.getElementById("splash-screen");
+    if (!splash) return;
+
+    const yupienEl = document.getElementById("splash-typed-yupien");
+    const clickEl = document.getElementById("splash-typed-click");
+    const word = "YupienClick";
+    const SPLIT_AT = 6;
+    const TYPE_MS = 80;
+    const HOLD_MS = 250;
+    const LEAVE_MS = 600;
+    const FLY_MS = 650;
+    let index = 0;
+    let finished = false;
+    let flyingLogo = null;
+
+    function revealTargetLogo() {
+      document.body.classList.remove("splash-active");
+    }
+
+    function removeSplash() {
+      if (finished) return;
+      finished = true;
+      // Tampilkan logo asli lebih dulu, lalu buang logo terbang & overlay pada tick yang sama
+      revealTargetLogo();
+      if (flyingLogo) {
+        flyingLogo.remove();
+        flyingLogo = null;
+      }
+      splash.remove();
+    }
+
+    // Shared element transition: logo intro meluncur ke posisi logo di kartu landing
+    function flyLogoToTarget() {
+      const frame = splash.querySelector(".splash-logo-frame");
+      const target = document.querySelector("#view-landing .landing-center-card .logo-showcase");
+      if (!frame || !target) return false;
+
+      const from = frame.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      if (!to.width || !to.height || !from.width) return false;
+
+      const targetRadius = getComputedStyle(target).borderRadius || "24px";
+
+      // Pindahkan ke body agar tidak ikut transform/fade overlay
+      frame.style.position = "fixed";
+      frame.style.margin = "0";
+      frame.style.zIndex = "10000";
+      frame.style.left = `${from.left}px`;
+      frame.style.top = `${from.top}px`;
+      frame.style.width = `${from.width}px`;
+      frame.style.height = `${from.height}px`;
+      document.body.appendChild(frame);
+      flyingLogo = frame;
+
+      void frame.offsetWidth; // paksa reflow sebelum transisi
+      frame.classList.add("is-flying");
+      frame.style.left = `${to.left}px`;
+      frame.style.top = `${to.top}px`;
+      frame.style.width = `${to.width}px`;
+      frame.style.height = `${to.height}px`;
+      frame.style.borderRadius = targetRadius;
+
+      let landed = false;
+      const land = () => {
+        if (landed) return;
+        landed = true;
+        removeSplash();
+      };
+      frame.addEventListener("transitionend", (e) => {
+        if (e.target === frame && e.propertyName === "width") land();
+      });
+      setTimeout(land, FLY_MS + 150);
+      return true;
+    }
+
+    function leave() {
+      const flying = flyLogoToTarget();
+      splash.classList.add("is-leaving");
+      if (flying) {
+        // overlay dibersihkan oleh callback pendaratan logo
+        return;
+      }
+      splash.addEventListener("transitionend", (e) => {
+        if (e.target === splash && e.propertyName === "opacity") removeSplash();
+      });
+      setTimeout(removeSplash, LEAVE_MS + 150);
+    }
+
+    function typeNext() {
+      if (!yupienEl || !clickEl) {
+        leave();
+        return;
+      }
+      index += 1;
+      yupienEl.textContent = word.slice(0, Math.min(index, SPLIT_AT));
+      clickEl.textContent = index > SPLIT_AT ? word.slice(SPLIT_AT, index) : "";
+      if (index < word.length) {
+        setTimeout(typeNext, TYPE_MS);
+      } else {
+        setTimeout(leave, HOLD_MS);
+      }
+    }
+
+    setTimeout(typeNext, 250);
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
+    initSplashScreen();
     initFoodPlayground();
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
