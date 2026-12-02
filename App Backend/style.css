@@ -3497,6 +3497,11 @@ textarea {
     gap: 6px;
     justify-content: flex-start;
   }
+
+  .auth-illustration-box {
+    margin-top: 22px;
+    margin-bottom: 22px;
+  }
 }
 
 @media (max-width: 420px) {

@@ -524,6 +524,15 @@
           historyStepSeq = Math.max(historyStepSeq, evt.state.idx);
         }
         applyNavigationSnapshot(evt.state);
+        if (evt.state.modal) {
+          // Maju ke entri modal: modal tidak dibuka ulang, bersihkan flag-nya
+          const { modal, ...rest } = evt.state;
+          try {
+            window.history.replaceState(rest, "", buildNavHash(rest));
+          } catch (_err) {
+            // abaikan
+          }
+        }
       } else {
         applyNavigationSnapshot({
           yupien: true,
@@ -1903,6 +1912,47 @@
     document.getElementById("proof-preview-wrap").style.display = "none";
     setFieldError("input-proof-file", "err-proof-file", "");
     document.getElementById("modal-qris-pay").classList.add("open");
+    pushQrisModalHistory();
+  }
+
+  function pushQrisModalHistory() {
+    if (!window.history || typeof window.history.pushState !== "function") return;
+    if (window.history.state && window.history.state.modal === "qris") return;
+    const snap = buildNavSnapshot();
+    try {
+      window.history.pushState(
+        { ...snap, modal: "qris", idx: ++historyStepSeq },
+        "",
+        buildNavHash(snap)
+      );
+    } catch (_err) {
+      // abaikan
+    }
+  }
+
+  // Tutup modal QRIS lewat aksi pengguna (tombol X / Batal)
+  function closeQrisModalByUser() {
+    const modal = document.getElementById("modal-qris-pay");
+    if (window.history && window.history.state && window.history.state.modal === "qris") {
+      // popstate akan menutup modal
+      window.history.back();
+      return;
+    }
+    modal?.classList.remove("open");
+  }
+
+  // Tutup modal setelah sukses; hilangkan flag modal dari entri history saat ini
+  function closeQrisModalAfterSuccess() {
+    document.getElementById("modal-qris-pay")?.classList.remove("open");
+    const st = window.history && window.history.state;
+    if (st && st.modal === "qris") {
+      const { modal, ...rest } = st;
+      try {
+        window.history.replaceState(rest, "", buildNavHash(buildNavSnapshot()));
+      } catch (_err) {
+        // abaikan
+      }
+    }
   }
 
   async function finalizeOrderWithProof(evt) {
@@ -1981,7 +2031,7 @@
       isCartEditMode = false;
       selectedCartDeleteIds.clear();
       pendingCheckoutPayload = null;
-      document.getElementById("modal-qris-pay").classList.remove("open");
+      closeQrisModalAfterSuccess();
       document.getElementById("form-buyer-checkout")?.reset();
       updateNpmCounterHint("");
       renderBuyerCart();
@@ -3515,12 +3565,8 @@
 
     document.getElementById("form-upload-proof")?.addEventListener("submit", finalizeOrderWithProof);
 
-    document.getElementById("btn-close-qris-modal")?.addEventListener("click", () => {
-      document.getElementById("modal-qris-pay").classList.remove("open");
-    });
-    document.getElementById("btn-cancel-qris")?.addEventListener("click", () => {
-      document.getElementById("modal-qris-pay").classList.remove("open");
-    });
+    document.getElementById("btn-close-qris-modal")?.addEventListener("click", closeQrisModalByUser);
+    document.getElementById("btn-cancel-qris")?.addEventListener("click", closeQrisModalByUser);
 
     document.getElementById("btn-auth-back-buyer")?.addEventListener("click", () => {
       renderBuyerStands();
@@ -3538,7 +3584,7 @@
       document.getElementById("tab-btn-login").classList.remove("active");
       document.getElementById("form-merchant-register").classList.add("active");
       document.getElementById("form-merchant-login").classList.remove("active");
-      commitNavHistory(true);
+      commitNavHistory(false);
     });
 
     document.getElementById("tab-btn-login")?.addEventListener("click", () => {
@@ -3547,7 +3593,7 @@
       document.getElementById("tab-btn-register").classList.remove("active");
       document.getElementById("form-merchant-login").classList.add("active");
       document.getElementById("form-merchant-register").classList.remove("active");
-      commitNavHistory(true);
+      commitNavHistory(false);
     });
 
     document.querySelectorAll(".btn-toggle-pass").forEach((btn) => {
