@@ -3298,19 +3298,25 @@ textarea {
     justify-content: space-between;
     column-gap: 8px;
     row-gap: 8px;
-    padding: 10px 14px;
+    padding: 10px 12px;
   }
 
   .buyer-navbar .brand-mini-btn {
     flex: 0 0 auto;
+    padding: 0;
+    margin: 0;
+    line-height: 0;
   }
 
   .buyer-navbar .nav-logo-img {
-    width: 72px;
-    height: 32px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
     object-fit: cover;
     object-position: center 49%;
+    flex-shrink: 0;
+    display: block;
   }
 
   .auth-logo-img {
@@ -3332,8 +3338,8 @@ textarea {
   }
 
   .buyer-navbar .buyer-nav-links {
-    flex: 0 1 auto;
-    margin-left: auto;
+    flex: 1 1 0%;
+    margin-left: 0;
     min-width: 0;
     display: flex;
     align-items: center;
@@ -3352,14 +3358,14 @@ textarea {
 
   .buyer-navbar .b-nav-item {
     font-size: 0.72rem;
-    padding: 6px 9px;
+    padding: 6px 8px;
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
   .buyer-navbar .pill-count {
-    font-size: 0.66rem;
+    font-size: 0.65rem;
     padding: 1px 5px;
   }
 
