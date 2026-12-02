@@ -734,6 +734,18 @@ textarea {
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
+.btn-merchant-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.merchant-user-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
 .buyer-navbar .btn-outline-sm:hover {
   background: #FFFFFF;
   color: #C85827;
@@ -3220,6 +3232,165 @@ textarea {
 
   .orders-npm-bar {
     max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .buyer-navbar .nav-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: 8px;
+    row-gap: 8px;
+    padding: 10px 14px;
+  }
+
+  .buyer-navbar .brand-mini-btn {
+    flex: 0 0 auto;
+  }
+
+  .buyer-navbar .nav-logo-img {
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .buyer-navbar .buyer-nav-links {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .buyer-navbar .buyer-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .buyer-navbar .b-nav-item {
+    font-size: 0.7rem;
+    padding: 6px 8px;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .buyer-navbar .pill-count {
+    font-size: 0.66rem;
+    padding: 1px 5px;
+  }
+
+  .buyer-navbar .nav-right-actions {
+    flex: 0 0 100%;
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+
+  .buyer-navbar .btn-merchant-nav {
+    padding: 6px 12px;
+    font-size: 0.76rem;
+    border-radius: 999px;
+  }
+
+  .buyer-navbar .merchant-user-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  .buyer-container {
+    padding: 16px 14px 48px;
+  }
+
+  .hero-upn-grid {
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .hero-intro-card,
+  .upn-map-card {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .hero-intro-card {
+    padding: 20px 18px;
+    border-radius: 18px;
+  }
+
+  .hero-intro-card .eyebrow-badge {
+    font-size: 0.67rem;
+    padding: 4px 9px;
+  }
+
+  .hero-intro-card h1 {
+    font-size: 1.48rem;
+    line-height: 1.24;
+    margin-bottom: 8px;
+  }
+
+  .hero-intro-card p {
+    font-size: 0.85rem;
+    line-height: 1.52;
+    margin-bottom: 14px;
+  }
+
+  .hero-quick-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .hero-quick-stats .q-stat {
+    min-width: 0;
+    padding: 10px 12px;
+  }
+
+  .hero-quick-stats .q-stat strong {
+    font-size: 0.88rem;
+    line-height: 1.25;
+  }
+
+  .hero-quick-stats .q-stat span {
+    display: block;
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .hero-quick-stats .q-stat:nth-child(3) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .hero-cta-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hero-cta-row button {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  .upn-map-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero-cta-row {
+    grid-template-columns: 1fr;
   }
 }
 
