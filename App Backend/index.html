@@ -670,9 +670,18 @@
   ========================================================== -->
   <section id="view-merchant" class="view">
     <div class="merchant-layout">
-      <aside class="merchant-sidebar">
+      <div id="merchant-sidebar-backdrop" class="merchant-sidebar-backdrop" aria-hidden="true"></div>
+      <aside id="merchant-sidebar" class="merchant-sidebar">
         <div class="sidebar-top">
           <div class="sidebar-brand">
+            <button type="button" id="btn-merchant-sidebar-close" class="merchant-hamburger-btn sidebar-hamburger-btn"
+              aria-label="Tutup menu Ruang Penjual" aria-expanded="false" aria-controls="merchant-sidebar" title="Tutup Menu Ruang Penjual">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+              </svg>
+            </button>
             <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
               <img src="YUPEND.png" alt="YUPIEN CLICK!" class="sidebar-logo-img"
                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
@@ -718,7 +727,22 @@
 
       <div class="merchant-main">
         <header class="merchant-topbar">
-          <div>
+          <div class="topbar-left">
+            <div id="topbar-brand-controls" class="topbar-brand-controls">
+              <button type="button" id="btn-merchant-sidebar-open" class="merchant-hamburger-btn topbar-hamburger-btn"
+                aria-label="Buka menu Ruang Penjual" aria-expanded="false" aria-controls="merchant-sidebar" title="Buka Menu Ruang Penjual">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <line x1="4" y1="6" x2="20" y2="6"></line>
+                  <line x1="4" y1="12" x2="20" y2="12"></line>
+                  <line x1="4" y1="18" x2="20" y2="18"></line>
+                </svg>
+              </button>
+              <button type="button" id="btn-merchant-topbar-logo-back" class="brand-logo-btn topbar-logo-btn" title="Kembali ke halaman sebelumnya">
+                <img src="YUPEND.png" alt="YUPIEN CLICK!" class="topbar-logo-img"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+                <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+              </button>
+            </div>
             <span class="topbar-portal-label">Portal Tenant &bull; <span id="topbar-area-label">Kantin UPN</span></span>
           </div>
 

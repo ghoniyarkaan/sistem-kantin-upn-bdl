@@ -2448,35 +2448,111 @@ textarea {
    4. PORTAL PEDAGANG (TENANT WORKSPACE)
 ========================================================= */
 .merchant-layout {
-  display: grid;
-  grid-template-columns: 255px 1fr;
+  display: flex;
+  align-items: stretch;
   min-height: 100vh;
+  position: relative;
+  overflow-x: clip;
+}
+
+.merchant-sidebar-backdrop {
+  display: none;
 }
 
 .merchant-sidebar {
+  width: 262px;
+  flex: 0 0 262px;
+  margin-left: -262px;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-light);
-  padding: 20px 16px;
+  padding: 18px 16px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(-20px, 0, 0);
+  transition:
+    margin-left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease,
+    visibility 0.38s linear;
+}
+
+.merchant-layout.sidebar-open .merchant-sidebar {
+  margin-left: 0;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
 }
 
 .sidebar-brand {
   position: relative;
   overflow: visible;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 22px;
-  padding: 0 6px;
+  padding: 0 2px;
 }
 
 .sidebar-logo-img {
-  width: 156px;
-  height: 68px;
-  border-radius: 14px;
+  width: 136px;
+  height: 52px;
+  border-radius: 12px;
   overflow: hidden;
   object-fit: cover;
   object-position: center 49%;
   display: block;
+}
+
+.merchant-hamburger-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.merchant-hamburger-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.merchant-hamburger-btn:active {
+  transform: scale(0.94);
+}
+
+.topbar-hamburger-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #F8FAFC;
+}
+
+.topbar-hamburger-btn:hover,
+.topbar-hamburger-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.sidebar-hamburger-btn {
+  background: #F4F7F5;
+  border: 1px solid var(--border-light);
+  color: var(--forest-dark);
+}
+
+.sidebar-hamburger-btn:hover,
+.sidebar-hamburger-btn:focus-visible {
+  background: #E7F0EB;
+  border-color: rgba(19, 60, 41, 0.24);
 }
 
 .sidebar-section-label {
@@ -2558,6 +2634,8 @@ textarea {
 }
 
 .merchant-main {
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 0 28px 48px;
 }
 
@@ -2566,32 +2644,79 @@ textarea {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 -28px 22px;
+  padding: 14px 28px;
+  background: linear-gradient(135deg, #163F2B 0%, #1F5138 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 20px rgba(19, 60, 41, 0.14);
+  color: #F8FAFC;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border-light);
-  margin-bottom: 22px;
+  min-width: 0;
+}
+
+.topbar-brand-controls {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 220px;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  flex-shrink: 0;
+  transition:
+    max-width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-right 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.merchant-layout.sidebar-open .topbar-brand-controls {
+  max-width: 0;
+  opacity: 0;
+  transform: translate3d(-14px, 0, 0);
+  overflow: hidden;
+  pointer-events: none;
+  margin-right: -12px;
+}
+
+.topbar-logo-img {
+  width: 98px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  object-fit: cover;
+  object-position: center 49%;
+  display: block;
 }
 
 .topbar-portal-label {
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #F8FAFC;
+  letter-spacing: 0.01em;
 }
 
 .topbar-right-info {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .topbar-date {
   font-size: 0.82rem;
-  color: var(--text-muted);
+  font-weight: 500;
+  color: #E2E8F0;
 }
 
 .status-pill-btn {
-  border: none;
+  border: 1px solid transparent;
   padding: 7px 14px;
   border-radius: 999px;
   font-weight: 700;
@@ -2600,16 +2725,25 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .status-pill-btn.open {
-  background: var(--sage-soft);
-  color: var(--forest-dark);
+  background: rgba(220, 252, 231, 0.96);
+  color: #14532D;
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.status-pill-btn.open .status-dot {
+  color: #16A34A;
 }
 
 .status-pill-btn.closed {
-  background: var(--danger-bg);
-  color: var(--danger-text);
+  background: rgba(254, 226, 226, 0.96);
+  color: #991B1B;
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
 }
 
 .status-dot {
@@ -2623,6 +2757,14 @@ textarea {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 6px 14px 6px 8px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  color: #F8FAFC;
 }
 
 .merchant-profile-chip img {
@@ -2630,17 +2772,23 @@ textarea {
   height: 38px;
   border-radius: 10px;
   object-fit: cover;
-  border: 1px solid var(--border-light);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
 }
 
 .merchant-profile-chip strong {
   display: block;
   font-size: 0.85rem;
+  color: #FFFFFF;
+  line-height: 1.25;
 }
 
 .merchant-profile-chip small {
+  display: block;
   font-size: 0.74rem;
-  color: var(--text-muted);
+  color: #E2E8F0;
+  line-height: 1.2;
 }
 
 .merchant-subview {
@@ -3156,12 +3304,51 @@ textarea {
   .hero-upn-grid,
   .stand-workspace-grid,
   .auth-split-layout,
-  .merchant-layout,
   .dashboard-mid-grid,
   .menu-crud-grid,
   .olap-two-col,
   .profile-layout-grid {
     grid-template-columns: 1fr;
+  }
+
+  .merchant-layout {
+    display: block;
+  }
+
+  .merchant-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    background: rgba(15, 36, 25, 0.45);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0.3s linear;
+  }
+
+  .merchant-layout.sidebar-open .merchant-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .merchant-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(82vw, 286px);
+    margin-left: 0;
+    z-index: 120;
+    overflow-y: auto;
+    box-shadow: 12px 0 36px rgba(15, 36, 25, 0.28);
+    transform: translate3d(-105%, 0, 0);
+  }
+
+  .merchant-layout.sidebar-open .merchant-sidebar {
+    transform: translate3d(0, 0, 0);
   }
 
   .kpi-cards-grid {
@@ -3325,8 +3512,9 @@ textarea {
   }
 
   .sidebar-logo-img {
-    width: 128px;
-    height: 56px;
+    width: 122px;
+    height: 48px;
+    border-radius: 11px;
   }
 
   .buyer-navbar .nav-label-desktop {
@@ -3501,6 +3689,75 @@ textarea {
   .auth-illustration-box {
     margin-top: 22px;
     margin-bottom: 22px;
+  }
+
+  .merchant-main {
+    padding: 0 14px 42px;
+  }
+
+  .merchant-topbar {
+    margin: 0 -14px 18px;
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .topbar-left {
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-brand-controls {
+    gap: 8px;
+  }
+
+  .merchant-layout.sidebar-open .topbar-brand-controls {
+    margin-right: -8px;
+  }
+
+  .merchant-hamburger-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .merchant-hamburger-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .topbar-logo-img {
+    width: 40px;
+    height: 40px;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+  }
+
+  .topbar-portal-label {
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  .topbar-right-info {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .topbar-date {
+    font-size: 0.76rem;
+  }
+
+  .status-pill-btn {
+    padding: 6px 11px;
+    font-size: 0.75rem;
+  }
+
+  .merchant-profile-chip {
+    flex: 1 1 100%;
+    padding: 8px 12px;
+    border-radius: 14px;
   }
 }
 

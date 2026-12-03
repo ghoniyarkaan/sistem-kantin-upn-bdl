@@ -1400,6 +1400,12 @@
     attachLogoBubbleEffect(merchantLogoBtn, merchantLogoHost || merchantLogoBtn, {
       spreadScale: 1.1
     });
+
+    const topbarLogoBtn = document.getElementById("btn-merchant-topbar-logo-back");
+    const topbarLogoHost = topbarLogoBtn ? topbarLogoBtn.closest(".topbar-brand-controls") : null;
+    attachLogoBubbleEffect(topbarLogoBtn, topbarLogoHost || topbarLogoBtn, {
+      spreadScale: 1.05
+    });
   }
 
   function switchBuyerSubtab(tabName, options = {}) {
@@ -2390,6 +2396,16 @@
   // =========================================================
   // 9. PORTAL PEDAGANG (PESANAN TERISOLASI PER TOKO & MENU WAJIB GAMBAR 20-200 KB)
   // =========================================================
+  function setMerchantSidebarOpen(isOpen) {
+    const layout = document.querySelector("#view-merchant .merchant-layout");
+    if (!layout) return;
+    const open = Boolean(isOpen);
+    layout.classList.toggle("sidebar-open", open);
+    const expanded = open ? "true" : "false";
+    document.getElementById("btn-merchant-sidebar-open")?.setAttribute("aria-expanded", expanded);
+    document.getElementById("btn-merchant-sidebar-close")?.setAttribute("aria-expanded", expanded);
+  }
+
   function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
     const merchant = getActiveMerchant();
     if (!merchant) {
@@ -2397,6 +2413,7 @@
       return;
     }
 
+    setMerchantSidebarOpen(false);
     syncMerchantTopbar(merchant);
     switchMerchantSubtab(initialSubtab, { skipHistory: true });
     switchMainView("view-merchant", { skipHistory: options.skipHistory });
@@ -3642,6 +3659,17 @@
 
     document.getElementById("btn-auth-logo-back")?.addEventListener("click", navigateBackFromMerchant);
     document.getElementById("btn-merchant-logo-back")?.addEventListener("click", navigateBackFromMerchant);
+    document.getElementById("btn-merchant-topbar-logo-back")?.addEventListener("click", navigateBackFromMerchant);
+
+    document.getElementById("btn-merchant-sidebar-open")?.addEventListener("click", () => {
+      setMerchantSidebarOpen(true);
+    });
+    document.getElementById("btn-merchant-sidebar-close")?.addEventListener("click", () => {
+      setMerchantSidebarOpen(false);
+    });
+    document.getElementById("merchant-sidebar-backdrop")?.addEventListener("click", () => {
+      setMerchantSidebarOpen(false);
+    });
 
     document.getElementById("tab-btn-register")?.addEventListener("click", () => {
       currentMerchantAuthMode = "register";
@@ -3675,7 +3703,12 @@
     document.getElementById("form-merchant-login")?.addEventListener("submit", handleMerchantLogin);
 
     document.querySelectorAll(".m-nav-item").forEach((btn) => {
-      btn.addEventListener("click", () => switchMerchantSubtab(btn.dataset.mtab));
+      btn.addEventListener("click", () => {
+        switchMerchantSubtab(btn.dataset.mtab);
+        if (window.innerWidth <= 980) {
+          setMerchantSidebarOpen(false);
+        }
+      });
     });
 
     document.getElementById("btn-quick-add-menu")?.addEventListener("click", () => {
