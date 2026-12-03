@@ -7040,3 +7040,123 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   UBAH PASSWORD DI PORTAL PEDAGANG
+========================================================= */
+.profile-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.btn-profile-outline {
+  background: transparent;
+  color: #163F2B;
+  border: 1.5px solid rgba(22, 63, 43, 0.34);
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.btn-profile-outline:hover {
+  background: rgba(22, 63, 43, 0.06);
+  border-color: #163F2B;
+  transform: translateY(-1px);
+}
+
+.btn-profile-outline:active {
+  transform: translateY(0);
+}
+
+.change-password-shell {
+  max-width: 520px;
+  margin: 0 auto;
+  padding-top: 4px;
+}
+
+.change-pass-back-btn {
+  margin-bottom: 14px;
+  color: #163F2B;
+  font-weight: 700;
+}
+
+.change-password-card {
+  border: 1.5px solid rgba(212, 160, 55, 0.36);
+  border-radius: 20px;
+  padding: 26px 26px 22px;
+  box-shadow: 0 14px 32px rgba(22, 63, 43, 0.07);
+}
+
+.change-pass-header {
+  margin-bottom: 20px;
+}
+
+.change-pass-header h3 {
+  font-size: 1.38rem;
+  color: #163F2B;
+  margin-bottom: 4px;
+}
+
+.input-pass-eye {
+  padding-right: 44px;
+}
+
+.btn-toggle-pass-eye {
+  position: absolute;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.btn-toggle-pass-eye:hover {
+  background: rgba(22, 63, 43, 0.08);
+  color: #163F2B;
+}
+
+.btn-toggle-pass-eye svg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-toggle-pass-eye .icon-eye-closed {
+  display: none;
+}
+
+.btn-toggle-pass-eye.is-visible .icon-eye-open {
+  display: none;
+}
+
+.btn-toggle-pass-eye.is-visible .icon-eye-closed {
+  display: block;
+}
+
+.change-pass-footer-link {
+  text-align: center;
+  margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+  .profile-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .change-password-card {
+    padding: 20px 18px;
+  }
+}

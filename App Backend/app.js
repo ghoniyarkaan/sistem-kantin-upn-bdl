@@ -811,7 +811,7 @@
 
     if (clean.startsWith("pedagang-")) {
       const mTab = clean.slice("pedagang-".length) || "dashboard";
-      const validMerchantTabs = ["dashboard", "orders", "menu", "history", "profile"];
+      const validMerchantTabs = ["dashboard", "orders", "menu", "history", "profile", "change-password"];
       return {
         yupien: true,
         view: "view-merchant",
@@ -3634,10 +3634,139 @@
     if (badge) badge.textContent = String(pendingCount);
   }
 
+  function resetChangePasswordForm() {
+    document.getElementById("form-merchant-change-password")?.reset();
+    clearErrors([
+      ["cp-old-pass", "err-cp-old-pass"],
+      ["cp-new-pass", "err-cp-new-pass"],
+      ["cp-confirm-pass", "err-cp-confirm-pass"]
+    ]);
+    document.querySelectorAll("#form-merchant-change-password .btn-toggle-pass-eye").forEach((btn) => {
+      btn.classList.remove("is-visible");
+      const target = document.getElementById(btn.dataset.target);
+      if (target) target.type = "password";
+    });
+  }
+
+  async function handleMerchantChangePassword(evt) {
+    evt.preventDefault();
+    clearErrors([
+      ["cp-old-pass", "err-cp-old-pass"],
+      ["cp-new-pass", "err-cp-new-pass"],
+      ["cp-confirm-pass", "err-cp-confirm-pass"]
+    ]);
+
+    const merchant = getActiveMerchant();
+    if (!merchant) {
+      showToast("Sesi pedagang tidak aktif. Silakan login kembali.", "error");
+      openMerchantAuthView("login");
+      return;
+    }
+
+    const oldPass = document.getElementById("cp-old-pass")?.value || "";
+    const newPass = document.getElementById("cp-new-pass")?.value || "";
+    const confirmPass = document.getElementById("cp-confirm-pass")?.value || "";
+
+    let valid = true;
+    if (!oldPass) {
+      setFieldError("cp-old-pass", "err-cp-old-pass", "Password lama wajib diisi.");
+      valid = false;
+    }
+    if (!newPass) {
+      setFieldError("cp-new-pass", "err-cp-new-pass", "Password baru tidak boleh kosong.");
+      valid = false;
+    } else if (newPass.length < 6) {
+      setFieldError("cp-new-pass", "err-cp-new-pass", "Password baru minimal 6 karakter.");
+      valid = false;
+    }
+    if (!confirmPass) {
+      setFieldError("cp-confirm-pass", "err-cp-confirm-pass", "Masukkan ulang password baru Anda.");
+      valid = false;
+    } else if (newPass !== confirmPass) {
+      setFieldError("cp-confirm-pass", "err-cp-confirm-pass", "Password baru dan konfirmasi password tidak cocok.");
+      valid = false;
+    }
+
+    if (!valid) {
+      showToast("Periksa kembali kolom password Anda.", "error");
+      return;
+    }
+
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+
+    const submitBtn = document.getElementById("btn-submit-change-password");
+    if (submitBtn) submitBtn.disabled = true;
+    const startedAt = Date.now();
+    showAuthStatusOverlay("Memverifikasi Password...", "Memeriksa password lama di database");
+
+    try {
+      const { data: merchantRow, error: fetchErr } = await db
+        .from("merchants")
+        .select("id, email, password, shop_name")
+        .eq("id", merchant.id)
+        .maybeSingle();
+
+      if (fetchErr || !merchantRow) {
+        hideAuthStatusOverlay();
+        showToast("Gagal memverifikasi akun pedagang: " + (fetchErr?.message || "Akun tidak ditemukan."), "error");
+        return;
+      }
+
+      if (String(merchantRow.password || "") !== oldPass) {
+        hideAuthStatusOverlay();
+        setFieldError("cp-old-pass", "err-cp-old-pass", "Password lama salah. Silakan periksa kembali.");
+        showToast("Password lama tidak sesuai dengan akun Anda.", "error");
+        return;
+      }
+
+      const { error: updateErr } = await db
+        .from("merchants")
+        .update({ password: newPass })
+        .eq("id", merchant.id);
+
+      if (updateErr) {
+        hideAuthStatusOverlay();
+        showToast("Gagal memperbarui password di Supabase: " + updateErr.message, "error");
+        return;
+      }
+
+      const merchantEmail = merchantRow.email || merchant.email || "";
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 600) await waitMs(600 - elapsed);
+
+      morphAuthStatusToSuccess("Password Berhasil Diubah!", "Silakan login ulang.");
+      await waitMs(900);
+
+      resetChangePasswordForm();
+      clearMerchantAwaySecurity();
+      setMerchantProfileMenuOpen(false);
+      setMerchantSidebarOpen(false);
+      setActiveMerchantSession(null);
+      await syncAllFromSupabase();
+
+      const loginEmailInput = document.getElementById("login-email");
+      const loginPassInput = document.getElementById("login-pass");
+      if (loginEmailInput) loginEmailInput.value = merchantEmail;
+      if (loginPassInput) loginPassInput.value = "";
+
+      openMerchantAuthView("login", {
+        noticeText: "Password Berhasil Diubah! Silakan login ulang menggunakan password baru Anda."
+      });
+      hideAuthStatusOverlay();
+      showToast("Password Berhasil Diubah! Silakan login ulang.");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }
+
   function switchMerchantSubtab(tabName, options = {}) {
     currentMerchantSubtab = tabName || "dashboard";
+    const navHighlightTab = tabName === "change-password" ? "profile" : tabName;
     document.querySelectorAll(".m-nav-item").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.mtab === tabName);
+      btn.classList.toggle("active", btn.dataset.mtab === navHighlightTab);
     });
     document.querySelectorAll(".merchant-subview").forEach((el) => el.classList.remove("active"));
     document.getElementById(`m-tab-${tabName}`)?.classList.add("active");
@@ -3650,6 +3779,7 @@
     }
     if (tabName === "history") renderMerchantHistoryAndOlap();
     if (tabName === "profile") populateMerchantProfileForm();
+    if (tabName === "change-password") resetChangePasswordForm();
 
     if (!options.skipHistory && currentMainViewId === "view-merchant") {
       commitNavHistory(false);
@@ -5494,6 +5624,38 @@
         target.type = isPass ? "text" : "password";
         btn.textContent = isPass ? "Sembunyi" : "Lihat";
       });
+    });
+
+    document.querySelectorAll(".btn-toggle-pass-eye").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = document.getElementById(btn.dataset.target);
+        if (!target) return;
+        const isPass = target.type === "password";
+        target.type = isPass ? "text" : "password";
+        btn.classList.toggle("is-visible", isPass);
+      });
+    });
+
+    // Ubah Password di Portal Pedagang
+    document.getElementById("btn-goto-change-password")?.addEventListener("click", () => {
+      switchMerchantSubtab("change-password");
+    });
+
+    document.getElementById("btn-back-to-profile")?.addEventListener("click", () => {
+      switchMerchantSubtab("profile");
+    });
+
+    document.getElementById("form-merchant-change-password")?.addEventListener("submit", handleMerchantChangePassword);
+
+    document.getElementById("link-cp-forgot-password")?.addEventListener("click", () => {
+      resetChangePasswordForm();
+      clearMerchantAwaySecurity();
+      setMerchantProfileMenuOpen(false);
+      setMerchantSidebarOpen(false);
+      setActiveMerchantSession(null);
+      resetMerchantRecoveryState();
+      openMerchantAuthView("forgot-step1");
+      showToast("Sesi keluar. Silakan lakukan pemulihan password akun Anda.");
     });
 
     document.getElementById("form-merchant-register")?.addEventListener("submit", handleMerchantRegister);
