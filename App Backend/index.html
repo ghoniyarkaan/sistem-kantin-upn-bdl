@@ -754,37 +754,81 @@
                 <line x1="4" y1="18" x2="20" y2="18"></line>
               </svg>
             </button>
-            <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn sidebar-logo-btn" title="Kembali ke halaman sebelumnya">
-              <span class="glass-brand-wordmark">
-                <span class="gb-yupien">YUPIEN</span>
-                <span class="gb-click">CLICK!</span>
-              </span>
+            <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn sidebar-logo-btn" aria-label="Logo YupienClick">
+              <img src="YUPEND-2.png" alt="Logo YupienClick" class="merchant-portal-logo-img" />
             </button>
+            <span class="sidebar-brand-title">Yupien Click</span>
           </div>
 
           <span class="sidebar-section-label">RUANG PENJUAL</span>
 
           <nav class="sidebar-nav" aria-label="Menu Pedagang">
             <button type="button" class="m-nav-item active" data-mtab="dashboard">
-              <span class="m-ico">&#9638;</span> Dashboard
+              <span class="m-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.8"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1.8"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1.8"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1.8"></rect>
+                </svg>
+              </span>
+              <span>Dashboard</span>
             </button>
             <button type="button" class="m-nav-item" data-mtab="orders">
-              <span class="m-ico">&#128230;</span> Pesanan Masuk
+              <span class="m-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 7h12l1.2 13H4.8L6 7z"></path>
+                  <path d="M9 7V6a3 3 0 0 1 6 0v1"></path>
+                </svg>
+              </span>
+              <span>Pesanan Masuk</span>
               <span id="sidebar-pending-badge" class="sidebar-badge">0</span>
             </button>
             <button type="button" class="m-nav-item" data-mtab="menu">
-              <span class="m-ico">&#127858;</span> Kelola Menu & Stok
+              <span class="m-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="3" width="16" height="18" rx="2.2"></rect>
+                  <line x1="8" y1="8.5" x2="16" y2="8.5"></line>
+                  <line x1="8" y1="12.5" x2="16" y2="12.5"></line>
+                  <line x1="8" y1="16.5" x2="13" y2="16.5"></line>
+                </svg>
+              </span>
+              <span>Kelola Menu & Stok</span>
             </button>
             <button type="button" class="m-nav-item" data-mtab="history">
-              <span class="m-ico">&#128202;</span> Riwayat & Analitik
+              <span class="m-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="20" x2="20" y2="20"></line>
+                  <rect x="6" y="12" width="3" height="8" rx="1"></rect>
+                  <rect x="10.5" y="7" width="3" height="13" rx="1"></rect>
+                  <rect x="15" y="4" width="3" height="16" rx="1"></rect>
+                </svg>
+              </span>
+              <span>Riwayat & Analitik</span>
             </button>
             <button type="button" class="m-nav-item" data-mtab="profile">
-              <span class="m-ico">&#127978;</span> Profil Toko & QRIS
+              <span class="m-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 9l1.4-4.5A1.5 1.5 0 0 1 5.8 3.5h12.4a1.5 1.5 0 0 1 1.4 1L21 9"></path>
+                  <path d="M3 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 4 0 2.5 2.5 0 0 0 5 0"></path>
+                  <path d="M5 11.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7.5"></path>
+                  <path d="M9.5 20.5v-5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v5"></path>
+                </svg>
+              </span>
+              <span>Profil Toko & QRIS</span>
             </button>
           </nav>
         </div>
 
         <div class="sidebar-bottom">
+          <div class="sidebar-theme-switcher" role="group" aria-label="Tema Sidebar Ruang Penjual">
+            <span class="sidebar-theme-label">Tema</span>
+            <div class="sidebar-theme-pills">
+              <button type="button" class="sidebar-theme-btn active" data-sidebar-theme="auto" aria-pressed="true">Auto</button>
+              <button type="button" class="sidebar-theme-btn" data-sidebar-theme="light" aria-pressed="false">Terang</button>
+              <button type="button" class="sidebar-theme-btn" data-sidebar-theme="dark" aria-pressed="false">Gelap</button>
+            </div>
+          </div>
           <div class="sidebar-help-box">
             <strong>Cek Etalase Pembeli</strong>
             <p>Lihat tampilan stand & menu Anda di halaman mahasiswa.</p>
@@ -810,18 +854,19 @@
                   <line x1="4" y1="18" x2="20" y2="18"></line>
                 </svg>
               </button>
-              <button type="button" id="btn-merchant-topbar-logo-back" class="brand-logo-btn topbar-logo-btn" title="Kembali ke halaman sebelumnya">
-                <span class="glass-brand-wordmark">
-                  <span class="gb-yupien">YUPIEN</span>
-                  <span class="gb-click">CLICK!</span>
-                </span>
+              <button type="button" id="btn-merchant-topbar-logo-back" class="brand-logo-btn topbar-logo-btn" aria-label="Logo YupienClick">
+                <img src="YUPEND-2.png" alt="Logo YupienClick" class="merchant-portal-logo-img" />
               </button>
             </div>
-            <span class="topbar-portal-label">Portal Tenant &bull; <span id="topbar-area-label">Kantin UPN</span></span>
+            <div class="topbar-portal-label">
+              <span class="topbar-brand-text">Yupien Click</span>
+              <span class="topbar-brand-sep" aria-hidden="true">&bull;</span>
+              <span class="topbar-role-text">Portal Tenant</span>
+            </div>
           </div>
 
           <div class="topbar-right-info">
-            <span id="topbar-date-label" class="topbar-date">Selasa, 1 Des 2026</span>
+            <span id="topbar-date-label" class="topbar-date" aria-readonly="true"></span>
             <button type="button" id="btn-topbar-status-toggle" class="status-pill-btn open">
               <span class="status-dot"></span>
               <span id="topbar-shop-status-text">Toko Buka</span>
@@ -848,6 +893,16 @@
                     <circle cx="12" cy="7" r="4"></circle>
                   </svg>
                   <span>Profil Toko</span>
+                </button>
+                <button type="button" id="btn-dropdown-dashboard" class="profile-dropdown-item" role="menuitem">
+                  <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1.8"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1.8"></rect>
+                    <rect x="3" y="14" width="7" height="7" rx="1.8"></rect>
+                    <rect x="14" y="14" width="7" height="7" rx="1.8"></rect>
+                  </svg>
+                  <span>Dashboard</span>
                 </button>
                 <button type="button" id="btn-dropdown-logout" class="profile-dropdown-item is-danger" role="menuitem">
                   <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

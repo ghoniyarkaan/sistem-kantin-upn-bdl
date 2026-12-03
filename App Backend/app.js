@@ -2786,8 +2786,88 @@
     switchMainView("view-merchant", { skipHistory: options.skipHistory });
   }
 
+  let merchantDateTimer = null;
+
+  function updateMerchantTopbarDate() {
+    const dateEl = document.getElementById("topbar-date-label");
+    if (!dateEl) return;
+    const formatted = new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    }).format(new Date());
+    if (dateEl.textContent !== formatted) {
+      dateEl.textContent = formatted;
+    }
+  }
+
+  function initMerchantDateClock() {
+    updateMerchantTopbarDate();
+    if (!merchantDateTimer) {
+      merchantDateTimer = setInterval(updateMerchantTopbarDate, 60000);
+    }
+  }
+
+  const SIDEBAR_THEME_KEY = "yupien_merchant_sidebar_theme";
+  const sidebarThemeMQ =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+
+  function getSavedSidebarThemePref() {
+    try {
+      const val = localStorage.getItem(SIDEBAR_THEME_KEY);
+      if (val === "light" || val === "dark" || val === "auto") return val;
+    } catch (_err) {
+      // abaikan
+    }
+    return "auto";
+  }
+
+  function applyMerchantSidebarTheme(mode = getSavedSidebarThemePref(), persist = true) {
+    const normalized = mode === "light" || mode === "dark" ? mode : "auto";
+    if (persist) {
+      try {
+        localStorage.setItem(SIDEBAR_THEME_KEY, normalized);
+      } catch (_err) {
+        // abaikan
+      }
+    }
+
+    const isDark =
+      normalized === "dark" || (normalized === "auto" && Boolean(sidebarThemeMQ?.matches));
+
+    const sidebar = document.getElementById("merchant-sidebar");
+    sidebar?.classList.toggle("sidebar-theme-dark", isDark);
+
+    document.querySelectorAll(".sidebar-theme-btn").forEach((btn) => {
+      const active = btn.dataset.sidebarTheme === normalized;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function initMerchantSidebarTheme() {
+    applyMerchantSidebarTheme(getSavedSidebarThemePref(), false);
+    if (sidebarThemeMQ) {
+      const handleOsChange = () => {
+        if (getSavedSidebarThemePref() === "auto") {
+          applyMerchantSidebarTheme("auto", false);
+        }
+      };
+      if (typeof sidebarThemeMQ.addEventListener === "function") {
+        sidebarThemeMQ.addEventListener("change", handleOsChange);
+      } else if (typeof sidebarThemeMQ.addListener === "function") {
+        sidebarThemeMQ.addListener(handleOsChange);
+      }
+    }
+  }
+
   function syncMerchantTopbar(merchant) {
-    document.getElementById("topbar-area-label").textContent = formatCampusAreaLabel(merchant.area);
+    updateMerchantTopbarDate();
+    const areaEl = document.getElementById("topbar-area-label");
+    if (areaEl) areaEl.textContent = formatCampusAreaLabel(merchant.area);
     document.getElementById("topbar-shop-name").textContent = merchant.shopName;
     document.getElementById("topbar-owner-sub").textContent = `${merchant.ownerName} • ${merchant.lapak}`;
     document.getElementById("topbar-owner-avatar").src = merchant.ownerPhoto;
@@ -4078,8 +4158,6 @@
     });
 
     document.getElementById("btn-auth-logo-back")?.addEventListener("click", navigateBackFromMerchant);
-    document.getElementById("btn-merchant-logo-back")?.addEventListener("click", navigateBackFromMerchant);
-    document.getElementById("btn-merchant-topbar-logo-back")?.addEventListener("click", navigateBackFromMerchant);
 
     document.getElementById("btn-merchant-sidebar-open")?.addEventListener("click", () => {
       setMerchantSidebarOpen(true);
@@ -4164,6 +4242,12 @@
       switchMainView("view-buyer");
     });
 
+    document.querySelectorAll(".sidebar-theme-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        applyMerchantSidebarTheme(btn.dataset.sidebarTheme, true);
+      });
+    });
+
     document.getElementById("btn-merchant-logout")?.addEventListener("click", logoutMerchantPortal);
 
     const profileMenuBtn = document.getElementById("btn-merchant-profile-menu");
@@ -4177,6 +4261,11 @@
     document.getElementById("btn-dropdown-profile")?.addEventListener("click", () => {
       setMerchantProfileMenuOpen(false);
       switchMerchantSubtab("profile");
+    });
+
+    document.getElementById("btn-dropdown-dashboard")?.addEventListener("click", () => {
+      setMerchantProfileMenuOpen(false);
+      switchMerchantSubtab("dashboard");
     });
 
     document.getElementById("btn-dropdown-logout")?.addEventListener("click", logoutMerchantPortal);
@@ -4366,6 +4455,8 @@
     initFoodPlayground();
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
+    initMerchantDateClock();
+    initMerchantSidebarTheme();
     bindAllEvents();
     initHistoryNavigation();
     await syncAllFromSupabase();
