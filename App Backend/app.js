@@ -413,6 +413,8 @@
     if (snap.buyerTab === "stand-detail" && snap.standId) {
       return `#stand-${snap.standId}`;
     }
+    if (snap.buyerTab === "checkout") return "#isi-data-diri";
+    if (snap.buyerTab === "qris") return "#pembayaran-qris";
     if (snap.buyerTab === "orders") return "#pesanan-saya";
     if (snap.buyerTab === "stands") return "#daftar-stand";
     return "#beranda";
@@ -516,8 +518,129 @@
     switchMainView("view-buyer");
   }
 
+  function resolveNavSnapshotFromHash(rawHash) {
+    const clean = String(rawHash || "").trim().replace(/^#/, "");
+    if (!clean || clean === "landing") return null;
+
+    if (clean === "pedagang-login" || clean === "portal-masuk") {
+      return {
+        yupien: true,
+        view: "view-merchant-auth",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "login",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean === "pedagang-daftar" || clean === "portal-daftar" || clean === "pedagang") {
+      return {
+        yupien: true,
+        view: "view-merchant-auth",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "register",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean.startsWith("pedagang-")) {
+      const mTab = clean.slice("pedagang-".length) || "dashboard";
+      const validMerchantTabs = ["dashboard", "orders", "menu", "history", "profile"];
+      return {
+        yupien: true,
+        view: "view-merchant",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "login",
+        merchantTab: validMerchantTabs.includes(mTab) ? mTab : "dashboard"
+      };
+    }
+
+    if (clean === "beranda") {
+      return {
+        yupien: true,
+        view: "view-buyer",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "register",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean === "daftar-stand") {
+      return {
+        yupien: true,
+        view: "view-buyer",
+        buyerTab: "stands",
+        standId: null,
+        merchantAuthMode: "register",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean === "pesanan-saya") {
+      return {
+        yupien: true,
+        view: "view-buyer",
+        buyerTab: "orders",
+        standId: null,
+        merchantAuthMode: "register",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean.startsWith("stand-")) {
+      const standId = clean.slice("stand-".length);
+      if (standId) {
+        return {
+          yupien: true,
+          view: "view-buyer",
+          buyerTab: "stand-detail",
+          standId,
+          merchantAuthMode: "register",
+          merchantTab: "dashboard"
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function applyHashRoute(rawHash, options = {}) {
+    const snap = resolveNavSnapshotFromHash(rawHash);
+    if (!snap) return false;
+    applyNavigationSnapshot(snap);
+    commitNavHistory(options.replace !== false);
+    return true;
+  }
+
+  let pendingInitialHash = "";
+
   function initHistoryNavigation() {
-    commitNavHistory(true);
+    const initialHash = window.location.hash;
+    const initialSnap = resolveNavSnapshotFromHash(initialHash);
+    if (initialSnap) {
+      if (
+        (initialSnap.view === "view-merchant" && appState.currentMerchantId) ||
+        initialSnap.buyerTab === "stand-detail"
+      ) {
+        pendingInitialHash = initialHash;
+      }
+      if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
+        openMerchantAuthView("login", { skipHistory: true });
+      } else {
+        applyNavigationSnapshot(initialSnap);
+        commitNavHistory(true);
+      }
+    } else {
+      commitNavHistory(true);
+    }
+
+    window.addEventListener("hashchange", () => {
+      applyHashRoute(window.location.hash, { replace: false });
+    });
+
     window.addEventListener("popstate", (evt) => {
       if (evt.state && evt.state.yupien) {
         if (typeof evt.state.idx === "number") {
@@ -1408,8 +1531,20 @@
     });
   }
 
+  function setCartDrawerOpen(isOpen) {
+    const drawer = document.getElementById("buyer-cart-drawer");
+    const backdrop = document.getElementById("cart-drawer-backdrop");
+    if (!drawer) return;
+    const open = Boolean(isOpen);
+    drawer.classList.toggle("open", open);
+    drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    backdrop?.classList.toggle("open", open);
+    backdrop?.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+
   function switchBuyerSubtab(tabName, options = {}) {
     currentBuyerSubtab = tabName || "home";
+    setCartDrawerOpen(false);
     document.querySelectorAll(".b-nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.btab === tabName);
     });
@@ -1425,9 +1560,18 @@
       }
     } else if (tabName === "stand-detail") {
       document.getElementById("buyer-tab-stand-detail")?.classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (tabName === "checkout") {
+      document.getElementById("buyer-tab-checkout")?.classList.add("active");
+      renderCheckoutSummary();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (tabName === "qris") {
+      document.getElementById("buyer-tab-qris")?.classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (tabName === "orders") {
       document.getElementById("buyer-tab-orders")?.classList.add("active");
       renderBuyerOrders();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     if (!options.skipHistory && currentMainViewId === "view-buyer") {
@@ -1605,44 +1749,76 @@
 
     if (menus.length === 0) {
       grid.innerHTML = `
-        <div class="white-panel-card" style="grid-column: 1 / -1;">
+        <div class="white-panel-card">
           <p class="empty-muted">
-            Pedagang stand ini belum menambahkan menu makanan atau minuman.
+            ${query ? "Tidak ada menu yang cocok dengan kata pencarian Anda." : "Pedagang stand ini belum menambahkan menu makanan atau minuman."}
           </p>
         </div>
       `;
       return;
     }
 
-    grid.innerHTML = menus
-      .map((p) => {
-        const outOfStock = p.stock <= 0 || !merchant?.isOpen;
-        return `
-          <div class="menu-item-card">
-            <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img" />
-            <div class="menu-item-body">
-              <h4>${escapeHtml(p.name)}</h4>
-              <p class="menu-note-txt">${escapeHtml(p.note || "Siap disajikan hangat.")}</p>
-              <div class="menu-limits-row">
-                <span>Stok: ${p.stock}</span>
-                <span>Maks. ${p.maxOrder} / pesan</span>
-              </div>
-              <div class="menu-price-row">
-                <strong>${formatRupiah(p.price)}</strong>
-                <button
-                  type="button"
-                  class="btn-primary btn-sm btn-add-cart"
-                  data-product-id="${p.id}"
-                  ${outOfStock ? "disabled style='opacity:0.5; cursor:not-allowed;'" : ""}
-                >
-                  ${!merchant?.isOpen ? "Tutup" : p.stock <= 0 ? "Habis" : "+ Tambah"}
-                </button>
-              </div>
+    const isDrinkCategory = (cat) => /minum|drink|beverage/i.test(String(cat || "").trim());
+    const foodMenus = menus.filter((p) => !isDrinkCategory(p.category));
+    const drinkMenus = menus.filter((p) => isDrinkCategory(p.category));
+
+    const renderMenuCard = (p) => {
+      const outOfStock = p.stock <= 0 || !merchant?.isOpen;
+      return `
+        <div class="menu-item-card">
+          <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img" />
+          <div class="menu-item-body">
+            <h4>${escapeHtml(p.name)}</h4>
+            <p class="menu-note-txt">${escapeHtml(p.note || "Siap disajikan hangat.")}</p>
+            <div class="menu-limits-row">
+              <span>Stok: ${p.stock}</span>
+              <span>Maks. ${p.maxOrder} / pesan</span>
+            </div>
+            <div class="menu-price-row">
+              <strong>${formatRupiah(p.price)}</strong>
+              <button
+                type="button"
+                class="btn-primary btn-sm btn-add-cart"
+                data-product-id="${p.id}"
+                ${outOfStock ? "disabled style='opacity:0.5; cursor:not-allowed;'" : ""}
+              >
+                ${!merchant?.isOpen ? "Tutup" : p.stock <= 0 ? "Habis" : "+ Tambah"}
+              </button>
             </div>
           </div>
-        `;
-      })
-      .join("");
+        </div>
+      `;
+    };
+
+    const sections = [];
+    if (foodMenus.length > 0) {
+      sections.push(`
+        <section class="menu-category-section">
+          <div class="menu-category-head">
+            <span class="menu-category-title"><span aria-hidden="true">&#127869;&#65039;</span> Makanan</span>
+            <span class="menu-category-count">${foodMenus.length} menu</span>
+          </div>
+          <div class="menu-cards-grid">
+            ${foodMenus.map(renderMenuCard).join("")}
+          </div>
+        </section>
+      `);
+    }
+    if (drinkMenus.length > 0) {
+      sections.push(`
+        <section class="menu-category-section">
+          <div class="menu-category-head">
+            <span class="menu-category-title"><span aria-hidden="true">&#129380;</span> Minuman</span>
+            <span class="menu-category-count">${drinkMenus.length} menu</span>
+          </div>
+          <div class="menu-cards-grid">
+            ${drinkMenus.map(renderMenuCard).join("")}
+          </div>
+        </section>
+      `);
+    }
+
+    grid.innerHTML = sections.join("");
 
     grid.querySelectorAll(".btn-add-cart").forEach((btn) => {
       btn.addEventListener("click", () => addToBuyerCart(btn.dataset.productId));
@@ -1707,6 +1883,50 @@
     renderBuyerCart();
   }
 
+  function renderCheckoutSummary() {
+    const standEl = document.getElementById("checkout-summary-stand");
+    const listEl = document.getElementById("checkout-summary-list");
+    const totalEl = document.getElementById("checkout-summary-total");
+    if (!listEl || !totalEl) return;
+
+    const merchant = appState.merchants.find((m) => m.id === activeStandId);
+    if (standEl) {
+      standEl.textContent = merchant
+        ? `${merchant.shopName} (${merchant.lapak})`
+        : "Stand Kantin";
+    }
+
+    if (buyerCart.length === 0) {
+      listEl.innerHTML = `<p class="empty-muted">Keranjang kosong. Silakan pilih menu terlebih dahulu.</p>`;
+      totalEl.textContent = "Rp0";
+      return;
+    }
+
+    let total = 0;
+    listEl.innerHTML = buyerCart
+      .map((item) => {
+        const sub = item.price * item.qty;
+        total += sub;
+        return `
+          <div class="checkout-summary-item">
+            <span>${item.qty}&times; ${escapeHtml(item.name)}</span>
+            <strong>${formatRupiah(sub)}</strong>
+          </div>
+        `;
+      })
+      .join("");
+    totalEl.textContent = formatRupiah(total);
+  }
+
+  function removeFromBuyerCart(productId) {
+    const idx = buyerCart.findIndex((i) => i.productId === productId);
+    if (idx === -1) return;
+    const removedName = buyerCart[idx].name;
+    buyerCart.splice(idx, 1);
+    renderBuyerCart();
+    showToast(`${removedName} dihapus dari keranjang.`);
+  }
+
   function renderBuyerCart() {
     const listEl = document.getElementById("buyer-cart-list");
     const totalEl = document.getElementById("buyer-cart-total");
@@ -1714,6 +1934,26 @@
     const editToolbar = document.getElementById("cart-edit-toolbar");
     const selectedCountEl = document.getElementById("cart-edit-selected-count");
     const deleteSelectedBtn = document.getElementById("btn-delete-selected-cart");
+    const navCartCountEl = document.getElementById("nav-cart-count");
+    const navCartBtn = document.getElementById("btn-open-cart-drawer");
+    const drawerStandEl = document.getElementById("cart-drawer-stand-name");
+    const proceedCheckoutBtn = document.getElementById("btn-cart-proceed-checkout");
+
+    const totalQty = buyerCart.reduce((acc, i) => acc + i.qty, 0);
+    if (navCartCountEl) navCartCountEl.textContent = String(totalQty);
+    if (navCartBtn) navCartBtn.classList.toggle("has-items", totalQty > 0);
+
+    const activeMerchant = appState.merchants.find((m) => m.id === activeStandId);
+    if (drawerStandEl) {
+      drawerStandEl.textContent =
+        buyerCart.length > 0 && activeMerchant
+          ? `${activeMerchant.shopName} • ${totalQty} item`
+          : "Belum ada stand dipilih";
+    }
+    if (proceedCheckoutBtn) {
+      proceedCheckoutBtn.disabled = buyerCart.length === 0;
+    }
+
     if (!listEl || !totalEl) return;
 
     const validIds = new Set(buyerCart.map((i) => i.productId));
@@ -1724,7 +1964,7 @@
     if (buyerCart.length === 0) {
       isCartEditMode = false;
       selectedCartDeleteIds.clear();
-      listEl.innerHTML = `<p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu.</p>`;
+      listEl.innerHTML = `<p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu stand.</p>`;
       totalEl.textContent = "Rp0";
       if (editBtn) {
         editBtn.style.display = "none";
@@ -1732,6 +1972,7 @@
         editBtn.textContent = "Edit";
       }
       if (editToolbar) editToolbar.style.display = "none";
+      renderCheckoutSummary();
       return;
     }
 
@@ -1779,10 +2020,20 @@
                 <small>${formatRupiah(item.price)} &times; ${item.qty} = ${formatRupiah(sub)}</small>
               </div>
             </div>
-            <div class="qty-stepper">
-              <button type="button" data-cid="${item.productId}" data-delta="-1">-</button>
-              <span>${item.qty}</span>
-              <button type="button" data-cid="${item.productId}" data-delta="1">+</button>
+            <div class="cart-row-actions">
+              <div class="qty-stepper">
+                <button type="button" data-cid="${item.productId}" data-delta="-1" aria-label="Kurangi jumlah">-</button>
+                <span>${item.qty}</span>
+                <button type="button" data-cid="${item.productId}" data-delta="1" aria-label="Tambah jumlah">+</button>
+              </div>
+              <button type="button" class="btn-cart-remove-item" data-remove-cid="${item.productId}" title="Hapus item" aria-label="Hapus ${escapeHtml(item.name)}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                </svg>
+              </button>
             </div>
           </div>
         `;
@@ -1790,10 +2041,17 @@
       .join("");
 
     totalEl.textContent = formatRupiah(total);
+    renderCheckoutSummary();
 
     listEl.querySelectorAll("button[data-cid]").forEach((btn) => {
       btn.addEventListener("click", () => {
         updateCartQty(btn.dataset.cid, Number(btn.dataset.delta));
+      });
+    });
+
+    listEl.querySelectorAll("button[data-remove-cid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        removeFromBuyerCart(btn.dataset.removeCid);
       });
     });
 
@@ -1872,7 +2130,7 @@
     if (!pickup) {
       setFieldError("buyer-pickup", "err-buyer-pickup", "Silakan pilih jam pengambilan pesanan.");
       isValid = false;
-    } else if (pickup < "09:00" || pickup > "15:00") {
+    } else if (!/^(0\d|1\d|2[0-3]):[0-5]\d$/.test(pickup) || pickup < "09:00" || pickup > "15:00") {
       setFieldError("buyer-pickup", "err-buyer-pickup", "Jam pengambilan hanya tersedia pukul 09.00 – 15.00.");
       isValid = false;
     }
@@ -1912,53 +2170,21 @@
     document.getElementById("qris-modal-img").src = merchant.qrisPhoto;
     document.getElementById("qris-modal-amount").textContent = formatRupiah(payload.total);
     document.getElementById("qris-modal-buyer-info").textContent =
-      `Pemesan: ${payload.buyerName} (NPM ${payload.npm}) • Ambil ${payload.pickupTime}`;
+      `Pemesan: ${payload.buyerName} (NPM ${payload.npm}) • Ambil ${payload.pickupTime} WIB`;
 
-    document.getElementById("form-upload-proof").reset();
-    document.getElementById("proof-preview-wrap").style.display = "none";
+    document.getElementById("form-upload-proof")?.reset();
+    const previewWrap = document.getElementById("proof-preview-wrap");
+    if (previewWrap) previewWrap.style.display = "none";
     setFieldError("input-proof-file", "err-proof-file", "");
-    document.getElementById("modal-qris-pay").classList.add("open");
-    pushQrisModalHistory();
+    switchBuyerSubtab("qris");
   }
 
-  function pushQrisModalHistory() {
-    if (!window.history || typeof window.history.pushState !== "function") return;
-    if (window.history.state && window.history.state.modal === "qris") return;
-    const snap = buildNavSnapshot();
-    try {
-      window.history.pushState(
-        { ...snap, modal: "qris", idx: ++historyStepSeq },
-        "",
-        buildNavHash(snap)
-      );
-    } catch (_err) {
-      // abaikan
-    }
-  }
-
-  // Tutup modal QRIS lewat aksi pengguna (tombol X / Batal)
   function closeQrisModalByUser() {
-    const modal = document.getElementById("modal-qris-pay");
-    if (window.history && window.history.state && window.history.state.modal === "qris") {
-      // popstate akan menutup modal
-      window.history.back();
-      return;
-    }
-    modal?.classList.remove("open");
+    switchBuyerSubtab("checkout");
   }
 
-  // Tutup modal setelah sukses; hilangkan flag modal dari entri history saat ini
   function closeQrisModalAfterSuccess() {
-    document.getElementById("modal-qris-pay")?.classList.remove("open");
-    const st = window.history && window.history.state;
-    if (st && st.modal === "qris") {
-      const { modal, ...rest } = st;
-      try {
-        window.history.replaceState(rest, "", buildNavHash(buildNavSnapshot()));
-      } catch (_err) {
-        // abaikan
-      }
-    }
+    // Transisi langsung ke halaman status pesanan setelah bukti QRIS tersimpan
   }
 
   async function finalizeOrderWithProof(evt) {
@@ -2098,55 +2324,127 @@
         const shopName = merchant ? merchant.shopName : "Stand Kantin";
         const defaultWa = merchant ? merchant.phone : "";
 
+        const isWait = o.status === "Menunggu Konfirmasi";
+        const isPrep = o.status === "Sedang Disiapkan";
+        const isDone = o.status === "Selesai";
+        const isRejected = o.status === "Ditolak";
+
         let badgeClass = "st-wait";
-        if (o.status === "Sedang Disiapkan") badgeClass = "st-prep";
-        if (o.status === "Selesai") badgeClass = "st-done";
-        if (o.status === "Ditolak") badgeClass = "st-reject";
+        let badgeText = "Menunggu Konfirmasi Pembayaran";
+        let stageBannerClass = "stage-wait";
+        let stageBannerText =
+          "Tahap 1: Bukti transfer QRIS sudah terkirim. Pedagang sedang memeriksa pembayaran & mutasi bank di Portal Pedagang.";
+
+        if (isPrep) {
+          badgeClass = "st-prep";
+          badgeText = "Pesanan Sedang Disiapkan";
+          stageBannerClass = "stage-prep";
+          stageBannerText =
+            "Tahap 2: Pembayaran telah dikonfirmasi! Pesanan Anda sedang dimasak / disiapkan oleh pedagang.";
+        } else if (isDone) {
+          badgeClass = "st-done";
+          badgeText = "Selesai Dibuat / Siap Diambil";
+          stageBannerClass = "stage-done";
+          stageBannerText =
+            "Tahap 3: Pesanan telah selesai dibuat dan siap diambil di stand! Klik tombol di bawah untuk mengirim bukti ambil via WhatsApp.";
+        } else if (isRejected) {
+          badgeClass = "st-reject";
+          badgeText = "Pesanan Ditolak";
+          stageBannerClass = "stage-reject";
+          stageBannerText =
+            "Pesanan ini ditolak oleh pedagang dan stok telah dikembalikan. Hubungi pedagang jika ada pertanyaan.";
+        }
+
+        const step1Class = isWait ? "is-active" : isPrep || isDone ? "is-done" : "";
+        const step2Class = isPrep ? "is-active" : isDone ? "is-done" : "";
+        const step3Class = isDone ? "is-done" : "";
 
         return `
           <article class="order-status-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
               <strong>#${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
-              <span class="status-badge ${badgeClass}">${escapeHtml(o.status)}</span>
+              <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
             </div>
             <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px;">
-              Pemesan: <strong>${escapeHtml(o.buyerName)}</strong> (NPM ${escapeHtml(o.npm)}) &bull; Ambil <strong>${escapeHtml(o.pickupTime)}</strong>
+              Pemesan: <strong>${escapeHtml(o.buyerName)}</strong> (NPM ${escapeHtml(o.npm)}) &bull; Ambil <strong>${escapeHtml(o.pickupTime)} WIB</strong>
             </p>
-            <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:12px;">
+            <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:10px;">
               ${o.items.map((it) => `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah(it.price * it.qty)})</li>`).join("")}
             </ul>
 
-            <!-- Nomor WA Tujuan Pedagang (Terkunci / Readonly) + Klik Kirim Langsung -->
-            <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
-              <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
-                No. WhatsApp Tujuan Konfirmasi:
-              </label>
-              <div style="display:flex; gap:8px;">
-                <input
-                  type="tel"
-                  id="wa-target-${escapeHtml(o.id)}"
-                  class="input-control wa-target-readonly"
-                  style="padding:7px 10px; font-size:0.84rem;"
-                  value="${escapeHtml(defaultWa)}"
-                  readonly
-                  aria-readonly="true"
-                  title="Nomor WhatsApp resmi pedagang (tidak dapat diubah)"
-                />
-                <button
-                  type="button"
-                  class="btn-primary btn-sm btn-direct-wa"
-                  data-oid="${escapeHtml(o.id)}"
-                  style="white-space:nowrap;"
-                >
-                  Klik Kirim WA &nearr;
-                </button>
-              </div>
+            ${
+              !isRejected
+                ? `
+                  <div class="order-stage-stepper" aria-label="Tahapan status pesanan">
+                    <div class="order-stage-step ${step1Class}">
+                      <span class="stage-num">${isPrep || isDone ? "&#10003;" : "1"}</span>
+                      <span class="stage-label">Menunggu Konfirmasi Pembayaran</span>
+                    </div>
+                    <div class="order-stage-step ${step2Class}">
+                      <span class="stage-num">${isDone ? "&#10003;" : "2"}</span>
+                      <span class="stage-label">Pesanan Sedang Disiapkan</span>
+                    </div>
+                    <div class="order-stage-step ${step3Class}">
+                      <span class="stage-num">${isDone ? "&#10003;" : "3"}</span>
+                      <span class="stage-label">Selesai Dibuat / Siap Diambil</span>
+                    </div>
+                  </div>
+                `
+                : ""
+            }
+
+            <div class="order-stage-banner ${stageBannerClass}">
+              ${stageBannerText}
             </div>
+
+            ${
+              isDone
+                ? `
+                  <div style="margin-bottom:10px;">
+                    <button
+                      type="button"
+                      class="btn-wa-pickup-ready btn-direct-wa"
+                      data-oid="${escapeHtml(o.id)}"
+                      data-mode="pickup"
+                    >
+                      Kirim Bukti Ambil via WhatsApp &nearr;
+                    </button>
+                  </div>
+                `
+                : `
+                  <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
+                    <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
+                      No. WhatsApp Tujuan Konfirmasi:
+                    </label>
+                    <div style="display:flex; gap:8px;">
+                      <input
+                        type="tel"
+                        id="wa-target-${escapeHtml(o.id)}"
+                        class="input-control wa-target-readonly"
+                        style="padding:7px 10px; font-size:0.84rem;"
+                        value="${escapeHtml(defaultWa)}"
+                        readonly
+                        aria-readonly="true"
+                        title="Nomor WhatsApp resmi pedagang (tidak dapat diubah)"
+                      />
+                      <button
+                        type="button"
+                        class="btn-soft btn-sm btn-direct-wa"
+                        data-oid="${escapeHtml(o.id)}"
+                        data-mode="confirm"
+                        style="white-space:nowrap;"
+                      >
+                        Hubungi WA &nearr;
+                      </button>
+                    </div>
+                  </div>
+                `
+            }
 
             <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #E6E2D6;">
               <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
-              <span style="font-size:0.78rem; font-weight:700; color:${o.waConfirmed ? "#16442E" : "#854D0E"};">
-                ${o.waConfirmed ? "&#10003; Diterima Pedagang" : "Menunggu Verifikasi"}
+              <span style="font-size:0.78rem; font-weight:700; color:${isDone ? "#15803D" : isPrep ? "#1E40AF" : isRejected ? "#B91C1C" : "#854D0E"};">
+                ${isDone ? "&#10003; Siap Diambil" : isPrep ? "Sedang Diproses" : isRejected ? "Dibatalkan" : "Menunggu Verifikasi"}
               </span>
             </div>
           </article>
@@ -2158,6 +2456,7 @@
     container.querySelectorAll(".btn-direct-wa").forEach((btn) => {
       btn.addEventListener("click", () => {
         const oid = btn.dataset.oid;
+        const mode = btn.dataset.mode || "confirm";
         const order = appState.buyerOrders.find((x) => x.id === oid);
         if (!order) return;
 
@@ -2174,10 +2473,15 @@
         const itemLines = order.items
           .map((it) => `• ${it.qty}x ${it.name} (${formatRupiah(it.price * it.qty)})`)
           .join("\n");
+        const isPickupMode = mode === "pickup" || order.status === "Selesai";
         const messageLines = [
-          "*YUPIEN CLICK! — KONFIRMASI PESANAN*",
+          isPickupMode
+            ? "*YUPIEN CLICK! — BUKTI PENGAMBILAN PESANAN*"
+            : "*YUPIEN CLICK! — KONFIRMASI PESANAN*",
           "",
-          `Halo *${shopName}*, mohon izin mengonfirmasi pesanan berikut:`,
+          isPickupMode
+            ? `Halo *${shopName}*, saya ingin mengambil pesanan yang sudah siap berikut:`
+            : `Halo *${shopName}*, mohon izin mengonfirmasi pesanan berikut:`,
           "",
           `*ID Pesanan:* #${order.id}`,
           `*Nama Pemesan:* ${order.buyerName}`,
@@ -2190,7 +2494,9 @@
           `*Total Bayar (QRIS):* ${formatRupiah(order.total)}`,
           "Bukti transfer sudah diunggah di portal YupienClick.",
           "",
-          "Terima kasih, mohon konfirmasinya ya."
+          isPickupMode
+            ? "Terima kasih, saya sedang menuju stand untuk mengambil pesanan."
+            : "Terima kasih, mohon konfirmasinya ya."
         ];
         const waMessage = encodeURIComponent(messageLines.join("\n"));
 
@@ -2208,7 +2514,7 @@
     const regForm = document.getElementById("form-merchant-register");
     const logForm = document.getElementById("form-merchant-login");
 
-    if (defaultMode === "login" && appState.merchants.length > 0) {
+    if (defaultMode === "login") {
       currentMerchantAuthMode = "login";
       logTab?.classList.add("active");
       regTab?.classList.remove("active");
@@ -2680,7 +2986,7 @@
                 ${o.status === "Menunggu Konfirmasi"
             ? `
                       <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${o.id}">
-                        Terima Pesanan
+                        Konfirmasi Pembayaran (Siapkan)
                       </button>
                       <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" style="width:auto;" data-oid="${o.id}">
                         Tolak (Rollback)
@@ -2691,7 +2997,7 @@
                 ${o.status === "Sedang Disiapkan"
             ? `
                       <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${o.id}">
-                        Tandai Selesai Diambil
+                        Pesanan Selesai Dibuat
                       </button>
                     `
             : ""
@@ -2738,7 +3044,7 @@
       <div class="modal-footer-actions">
         <button type="button" class="btn-soft" id="btn-receipt-close-inner">Tutup</button>
         ${order.status === "Menunggu Konfirmasi"
-        ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Terima Pesanan</button>`
+        ? `<button type="button" class="btn-primary" id="btn-receipt-approve-inner">Konfirmasi & Terima Pesanan</button>`
         : ""
       }
       </div>
@@ -3356,6 +3662,9 @@
 
   function initDesktopDigitalClock() {
     const pickupInput = document.getElementById("buyer-pickup");
+    const inputShell = document.getElementById("pickup-input-shell");
+    const clockTriggerBtn = document.getElementById("btn-pickup-clock-trigger");
+    const clockBackdrop = document.getElementById("pickup-clock-backdrop");
     const wrap = document.getElementById("pickup-field-wrap");
     const popover = document.getElementById("desktop-digital-clock");
     const hourValEl = document.getElementById("clock-hour-val");
@@ -3369,7 +3678,6 @@
     const applyBtn = document.getElementById("btn-clock-apply");
     if (!pickupInput || !wrap || !popover) return;
 
-    const desktopMQ = window.matchMedia("(min-width: 769px)");
     let currentHour = 11;
     let currentMinute = 30;
 
@@ -3434,26 +3742,41 @@
     }
 
     function openPopover() {
-      if (!desktopMQ.matches) return;
       const hadValidInput = parseInputIntoClock();
       syncClockDisplay(!hadValidInput || pickupInput.value !== `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`);
       popover.classList.add("is-open");
       popover.setAttribute("aria-hidden", "false");
+      clockBackdrop?.classList.add("is-open");
+      clockBackdrop?.setAttribute("aria-hidden", "false");
     }
 
     function closePopover() {
       popover.classList.remove("is-open");
       popover.setAttribute("aria-hidden", "true");
+      clockBackdrop?.classList.remove("is-open");
+      clockBackdrop?.setAttribute("aria-hidden", "true");
     }
 
+    inputShell?.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      openPopover();
+    });
+
+    clockTriggerBtn?.addEventListener("click", (evt) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      openPopover();
+    });
+
     pickupInput.addEventListener("focus", openPopover);
-    pickupInput.addEventListener("click", openPopover);
-    pickupInput.addEventListener("input", () => {
-      if (!desktopMQ.matches) return;
-      if (parseInputIntoClock()) {
-        syncClockDisplay(false);
+    pickupInput.addEventListener("keydown", (evt) => {
+      if (evt.key === "Enter" || evt.key === " " || evt.key === "ArrowDown") {
+        evt.preventDefault();
+        openPopover();
       }
     });
+
+    clockBackdrop?.addEventListener("click", closePopover);
 
     hourUpBtn?.addEventListener("click", () => {
       currentHour = Math.min(15, currentHour + 1);
@@ -3530,10 +3853,6 @@
         closePopover();
       }
     });
-
-    window.addEventListener("resize", () => {
-      if (!desktopMQ.matches) closePopover();
-    });
   }
 
   // =========================================================
@@ -3581,6 +3900,46 @@
     document.getElementById("btn-back-to-stands")?.addEventListener("click", () => {
       renderBuyerStands();
       switchBuyerSubtab("home");
+    });
+
+    document.getElementById("btn-open-cart-drawer")?.addEventListener("click", () => {
+      renderBuyerCart();
+      setCartDrawerOpen(true);
+    });
+
+    document.getElementById("btn-close-cart-drawer")?.addEventListener("click", () => {
+      setCartDrawerOpen(false);
+    });
+
+    document.getElementById("cart-drawer-backdrop")?.addEventListener("click", () => {
+      setCartDrawerOpen(false);
+    });
+
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && document.getElementById("buyer-cart-drawer")?.classList.contains("open")) {
+        setCartDrawerOpen(false);
+      }
+    });
+
+    document.getElementById("btn-cart-proceed-checkout")?.addEventListener("click", () => {
+      if (buyerCart.length === 0) {
+        showToast("Keranjang masih kosong! Pilih minimal 1 menu terlebih dahulu.", "error");
+        return;
+      }
+      setCartDrawerOpen(false);
+      switchBuyerSubtab("checkout");
+    });
+
+    document.getElementById("btn-checkout-back-stand")?.addEventListener("click", () => {
+      if (activeStandId) {
+        switchBuyerSubtab("stand-detail");
+      } else {
+        switchBuyerSubtab("home");
+      }
+    });
+
+    document.getElementById("btn-qris-back-checkout")?.addEventListener("click", () => {
+      switchBuyerSubtab("checkout");
     });
 
     document.querySelectorAll(".area-filter-btn").forEach((el) => {
@@ -3968,6 +4327,11 @@
     bindAllEvents();
     initHistoryNavigation();
     await syncAllFromSupabase();
+    if (pendingInitialHash) {
+      const hashToApply = pendingInitialHash;
+      pendingInitialHash = "";
+      applyHashRoute(hashToApply, { replace: true });
+    }
     subscribeSupabaseRealtime();
   });
 })();

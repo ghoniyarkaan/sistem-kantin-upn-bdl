@@ -137,18 +137,16 @@
             <span class="nav-label-mobile">Pemesanan</span>
             <span id="buyer-order-count" class="pill-count">0</span>
           </button>
-        </nav>
-
-        <div class="nav-right-actions">
-          <button type="button" id="btn-switch-to-merchant" class="btn-outline-sm btn-merchant-nav">
-            <svg class="merchant-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
+          <button type="button" id="btn-open-cart-drawer" class="b-nav-cart-btn" aria-label="Buka Keranjang Saya" title="Keranjang Saya">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
             </svg>
-            <span>Portal Pedagang</span>
+            <span id="nav-cart-count" class="cart-badge">0</span>
           </button>
-        </div>
+        </nav>
       </div>
     </header>
 
@@ -238,8 +236,8 @@
 
         <!-- Bar Pencarian & Daftar Stand -->
         <div id="stands-section" class="section-block">
-          <div class="section-head-row stands-head-row">
-            <div class="stands-head-glass">
+          <div class="section-head-row stands-head-row stands-head-glass">
+            <div class="stands-title-block">
               <h2>Daftar Stand Kantin</h2>
               <p>Menu akan tampil setelah pedagang mendaftarkan stand dan produk mereka</p>
             </div>
@@ -286,7 +284,7 @@
         </div>
       </div>
 
-      <!-- TAB B: DETAIL STAND, PILIH MENU & FORM DATA DIRI PEMBELI -->
+      <!-- TAB B: DETAIL STAND & MENU FULL-WIDTH (MAKANAN VS MINUMAN) -->
       <div id="buyer-tab-stand-detail" class="buyer-subview">
         <div class="breadcrumb-row">
           <button type="button" id="btn-back-to-stands" class="btn-text-back">
@@ -296,41 +294,35 @@
 
         <div id="selected-stand-banner" class="stand-detail-header"></div>
 
-        <div class="stand-workspace-grid">
+        <div class="stand-workspace-full">
           <div class="stand-menu-column">
             <div class="menu-filter-top">
               <h3>Menu Tersedia Pada Stand Ini</h3>
               <input type="text" id="stand-menu-search" class="input-control input-sm"
                 placeholder="Cari menu di stand ini..." />
             </div>
-            <div id="stand-menu-grid" class="menu-cards-grid"></div>
+            <div id="stand-menu-grid" class="menu-categories-stack"></div>
           </div>
+        </div>
+      </div>
 
-          <aside class="checkout-sidebar-card">
-            <div class="checkout-head">
-              <h3>Keranjang & Data Pemesan</h3>
-              <button type="button" id="btn-toggle-cart-edit" class="btn-cart-edit" style="display: none;">Edit</button>
-            </div>
+      <!-- TAB B2: HALAMAN ISI DATA DIRI PENGAMBILAN -->
+      <div id="buyer-tab-checkout" class="buyer-subview">
+        <div class="breadcrumb-row">
+          <button type="button" id="btn-checkout-back-stand" class="btn-text-back">
+            &larr; Kembali ke Menu Stand
+          </button>
+        </div>
 
-            <div id="buyer-cart-list" class="cart-items-box">
-              <p class="empty-muted">Belum ada menu dipilih. Klik <strong>+ Tambah</strong> pada menu.</p>
-            </div>
-
-            <div id="cart-edit-toolbar" class="cart-edit-toolbar" style="display: none;">
-              <span id="cart-edit-selected-count" class="cart-edit-count">0 item dipilih</span>
-              <button type="button" id="btn-delete-selected-cart" class="btn-cart-delete-selected" disabled>
-                Hapus Terpilih
-              </button>
-            </div>
-
-            <div class="cart-total-strip">
-              <span>Total Bayar QRIS</span>
-              <strong id="buyer-cart-total">Rp0</strong>
+        <div class="checkout-page-grid">
+          <div class="checkout-stage-card">
+            <div class="checkout-stage-head">
+              <span class="eyebrow-badge">TAHAP 1 DARI 2 &bull; DATA PEMESAN</span>
+              <h2>Isi Data Diri Pengambilan</h2>
+              <p>Lengkapi data diri Anda untuk penjadwalan pengambilan pesanan di kantin.</p>
             </div>
 
             <form id="form-buyer-checkout" class="checkout-form" novalidate autocomplete="off">
-              <h4>Isi Data Diri Pengambilan</h4>
-
               <div class="form-group">
                 <label for="buyer-name">Nama Lengkap <span class="req">*</span></label>
                 <input type="text" id="buyer-name" class="input-control" placeholder="Ketik nama lengkap Anda"
@@ -356,11 +348,24 @@
 
                 <div class="form-group pickup-field-wrap" id="pickup-field-wrap">
                   <label for="buyer-pickup">Jam Ambil (09.00–15.00) <span class="req">*</span></label>
-                  <input type="time" id="buyer-pickup" class="input-control" min="09:00" max="15:00" required />
+                  <div class="pickup-input-shell" id="pickup-input-shell">
+                    <input type="text" id="buyer-pickup" name="buyer-pickup" class="input-control pickup-text-input"
+                      placeholder="11:30" readonly autocomplete="off" required />
+                    <button type="button" id="btn-pickup-clock-trigger" class="pickup-clock-icon-btn"
+                      aria-label="Pilih jam ambil" aria-haspopup="dialog" aria-controls="desktop-digital-clock" tabindex="-1">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15.5 14"></polyline>
+                      </svg>
+                    </button>
+                  </div>
                   <small class="field-error" id="err-buyer-pickup"></small>
 
-                  <!-- Widget Jam Digital Interaktif (Khusus Desktop >= 769px) -->
-                  <div id="desktop-digital-clock" class="desktop-clock-popover" aria-hidden="true">
+                  <div id="pickup-clock-backdrop" class="pickup-clock-backdrop" aria-hidden="true"></div>
+
+                  <!-- Widget Jam Digital Interaktif (Desktop & Mobile) -->
+                  <div id="desktop-digital-clock" class="desktop-clock-popover" role="dialog" aria-label="Pilih Jam Ambil" aria-hidden="true">
                     <div class="clock-pop-head">
                       <span>Pilih Jam Ambil</span>
                       <span class="clock-pop-range">09:00 – 15:00</span>
@@ -420,20 +425,91 @@
               </div>
 
               <button type="submit" id="btn-proceed-qris" class="btn-primary btn-block">
-                Lanjut Bayar QRIS Stand &rarr;
+                Lanjut ke Pembayaran QRIS &rarr;
               </button>
             </form>
+          </div>
+
+          <aside class="checkout-summary-card">
+            <div class="checkout-summary-head">
+              <h3>Ringkasan Pesanan</h3>
+              <small id="checkout-summary-stand">Stand Kantin</small>
+            </div>
+            <div id="checkout-summary-list" class="checkout-summary-list"></div>
+            <div class="cart-total-strip">
+              <span>Total Bayar QRIS</span>
+              <strong id="checkout-summary-total">Rp0</strong>
+            </div>
           </aside>
         </div>
       </div>
 
-      <!-- TAB C: PESANAN SAYA (PRIVAT BERDASARKAN 11 DIGIT NPM + WA KLIK LANGSUNG) -->
+      <!-- TAB B3: HALAMAN PEMBAYARAN QRIS STAND & UNGGAH BUKTI TRANSFER -->
+      <div id="buyer-tab-qris" class="buyer-subview">
+        <div class="breadcrumb-row">
+          <button type="button" id="btn-qris-back-checkout" class="btn-text-back">
+            &larr; Kembali ke Isi Data Diri
+          </button>
+        </div>
+
+        <div class="qris-page-card">
+          <div class="modal-header qris-page-header">
+            <div>
+              <span class="eyebrow-badge qris-eyebrow-glass">TAHAP 2 DARI 2 &bull; PEMBAYARAN QRIS STAND</span>
+              <h3 id="qris-modal-stand-name">Stand Kantin</h3>
+            </div>
+          </div>
+
+          <div class="modal-body">
+            <div class="qris-modal-grid">
+              <div class="qris-scan-column">
+                <div class="qris-image-frame">
+                  <img id="qris-modal-img" src="" alt="QRIS Stand" />
+                </div>
+                <p class="qris-scan-hint">
+                  Arahkan kamera HP atau aplikasi mobile banking / e-wallet Anda ke kode QRIS di atas.
+                </p>
+              </div>
+
+              <div class="qris-details-column">
+                <div class="qris-pay-meta-card">
+                  <span class="qris-pay-label">Total Nominal Transfer</span>
+                  <strong id="qris-modal-amount">Rp0</strong>
+                  <small id="qris-modal-buyer-info">Pemesan: -</small>
+                </div>
+
+                <form id="form-upload-proof" class="qris-upload-form" novalidate>
+                  <div class="form-group">
+                    <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span
+                        class="req">*</span></label>
+                    <input type="file" id="input-proof-file" class="input-file-control"
+                      accept="image/png, image/jpeg, image/webp" required />
+                    <small class="field-error" id="err-proof-file"></small>
+                  </div>
+
+                  <div id="proof-preview-wrap" class="proof-preview-box" style="display: none;">
+                    <img id="proof-preview-img" src="" alt="Pratinjau Bukti Transfer" />
+                  </div>
+
+                  <div class="modal-footer-actions">
+                    <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
+                    <button type="submit" id="btn-submit-order-final" class="btn-primary">
+                      Kirim Bukti Pembayaran &rarr;
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB C: PESANAN SAYA (STATUS 3 TAHAP + PRIVAT 11 DIGIT NPM) -->
       <div id="buyer-tab-orders" class="buyer-subview">
         <div class="section-head-row orders-head-row">
           <div class="orders-head-info">
-            <h2 class="orders-title-glass">Pesanan Saya & Konfirmasi WhatsApp</h2>
-            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk melihat pesanan pribadi (pesanan pengguna lain
-              disembunyikan).</p>
+            <h2 class="orders-title-glass">Status Pesanan & Konfirmasi</h2>
+            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk memantau tahapan pesanan secara real-time.</p>
           </div>
           <div class="search-filter-bar orders-npm-bar">
             <input type="text" id="filter-order-npm" class="input-control" placeholder="Ketik 11 digit NPM Anda..."
@@ -446,60 +522,43 @@
     </main>
   </section>
 
-  <!-- MODAL PEMBAYARAN QRIS STAND & UNGGAH BUKTI TRANSFER -->
-  <div id="modal-qris-pay" class="modal-backdrop" aria-hidden="true">
-    <div class="modal-card modal-qris-lg">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow-badge qris-eyebrow-glass">PEMBAYARAN QRIS STAND</span>
-          <h3 id="qris-modal-stand-name">Stand Kantin</h3>
-        </div>
-        <button type="button" id="btn-close-qris-modal" class="btn-icon-close">&times;</button>
+  <!-- DRAWER KERANJANG SAYA (LIQUID GLASS) -->
+  <div id="cart-drawer-backdrop" class="cart-drawer-backdrop" aria-hidden="true"></div>
+  <aside id="buyer-cart-drawer" class="buyer-cart-drawer" role="dialog" aria-label="Keranjang Saya" aria-hidden="true">
+    <div class="cart-drawer-header">
+      <div>
+        <h3>Keranjang Saya</h3>
+        <small id="cart-drawer-stand-name">Belum ada stand dipilih</small>
       </div>
-
-      <div class="modal-body">
-        <div class="qris-modal-grid">
-          <div class="qris-scan-column">
-            <div class="qris-image-frame">
-              <img id="qris-modal-img" src="" alt="QRIS Stand" />
-            </div>
-            <p class="qris-scan-hint">
-              Arahkan kamera HP atau aplikasi mobile banking / e-wallet Anda ke kode QRIS di atas.
-            </p>
-          </div>
-
-          <div class="qris-details-column">
-            <div class="qris-pay-meta-card">
-              <span class="qris-pay-label">Total Nominal Transfer</span>
-              <strong id="qris-modal-amount">Rp0</strong>
-              <small id="qris-modal-buyer-info">Pemesan: -</small>
-            </div>
-
-            <form id="form-upload-proof" class="qris-upload-form" novalidate>
-              <div class="form-group">
-                <label for="input-proof-file">Unggah Bukti Transfer QRIS (JPG/PNG, Maks. 2MB) <span
-                    class="req">*</span></label>
-                <input type="file" id="input-proof-file" class="input-file-control"
-                  accept="image/png, image/jpeg, image/webp" required />
-                <small class="field-error" id="err-proof-file"></small>
-              </div>
-
-              <div id="proof-preview-wrap" class="proof-preview-box" style="display: none;">
-                <img id="proof-preview-img" src="" alt="Pratinjau Bukti Transfer" />
-              </div>
-
-              <div class="modal-footer-actions">
-                <button type="button" id="btn-cancel-qris" class="btn-soft">Batal</button>
-                <button type="submit" id="btn-submit-order-final" class="btn-primary">
-                  Kirim Bukti TF & Lanjut WA
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      <div class="cart-drawer-header-actions">
+        <button type="button" id="btn-toggle-cart-edit" class="btn-cart-edit" style="display: none;">Edit</button>
+        <button type="button" id="btn-close-cart-drawer" class="btn-icon-close" aria-label="Tutup Keranjang">&times;</button>
       </div>
     </div>
-  </div>
+
+    <div class="cart-drawer-body">
+      <div id="buyer-cart-list" class="cart-items-box">
+        <p class="empty-muted">Keranjang masih kosong. Pilih menu dari stand kantin terlebih dahulu.</p>
+      </div>
+
+      <div id="cart-edit-toolbar" class="cart-edit-toolbar" style="display: none;">
+        <span id="cart-edit-selected-count" class="cart-edit-count">0 item dipilih</span>
+        <button type="button" id="btn-delete-selected-cart" class="btn-cart-delete-selected" disabled>
+          Hapus Terpilih
+        </button>
+      </div>
+    </div>
+
+    <div class="cart-drawer-footer">
+      <div class="cart-total-strip">
+        <span>Total Harga</span>
+        <strong id="buyer-cart-total">Rp0</strong>
+      </div>
+      <button type="button" id="btn-cart-proceed-checkout" class="btn-primary btn-block" disabled>
+        Lanjut Pesan &rarr;
+      </button>
+    </div>
+  </aside>
 
   <!-- =========================================================
        3. HALAMAN DAFTAR & LOGIN PEDAGANG
