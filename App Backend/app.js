@@ -2446,9 +2446,74 @@
     }
   }
 
+  let topMenuLastLoadAt = 0;
+  let topMenuLoading = false;
+
+  async function loadTopMenus(force = false) {
+    const listEl = document.getElementById("top-menu-list");
+    if (!listEl) return;
+
+    const now = Date.now();
+    if (topMenuLoading || (!force && now - topMenuLastLoadAt < 20000)) return;
+
+    const showMessage = (text) => {
+      listEl.innerHTML = `<div class="top-menu-empty">${escapeHtml(text)}</div>`;
+    };
+
+    if (!db) {
+      showMessage("Data menu terlaris belum dapat dimuat. Koneksi Supabase belum dikonfigurasi.");
+      return;
+    }
+
+    topMenuLoading = true;
+    try {
+      const { data, error } = await db
+        .from("v_menu_terlaris")
+        .select("peringkat, nama_produk, nama_stand, area_kantin, kategori, total_terjual, total_omzet")
+        .order("peringkat", { ascending: true })
+        .limit(5);
+      if (error) throw error;
+
+      topMenuLastLoadAt = Date.now();
+      const rows = data || [];
+      if (rows.length === 0) {
+        showMessage("Belum ada data penjualan untuk menentukan menu terlaris.");
+        return;
+      }
+
+      listEl.innerHTML = rows
+        .map((r) => {
+          const rank = Number(r.peringkat) || 0;
+          const rankClass = rank >= 1 && rank <= 3 ? ` rank-${rank}` : "";
+          const area = r.area_kantin ? formatCampusAreaLabel(r.area_kantin) : "";
+          const metaParts = [r.nama_stand, area].filter(Boolean).map(escapeHtml).join(" &bull; ");
+          return `
+            <div class="top-menu-card">
+              <span class="top-menu-rank${rankClass}">#${rank}</span>
+              <div class="top-menu-info">
+                <strong class="top-menu-name">${escapeHtml(r.nama_produk)}</strong>
+                <span class="top-menu-meta">${metaParts}</span>
+                ${r.kategori ? `<span class="top-menu-cat">${escapeHtml(r.kategori)}</span>` : ""}
+              </div>
+              <div class="top-menu-stats">
+                <span class="top-menu-sold">${Number(r.total_terjual) || 0} terjual</span>
+                <span class="top-menu-omzet">${formatRupiah(r.total_omzet)}</span>
+              </div>
+            </div>`;
+        })
+        .join("");
+    } catch (err) {
+      console.error("Gagal memuat v_menu_terlaris:", err);
+      showMessage("Data menu terlaris belum dapat dimuat saat ini. Silakan coba lagi nanti.");
+    } finally {
+      topMenuLoading = false;
+    }
+  }
+
   function renderMerchantDashboard() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
+    loadTopMenus(false);
 
     const orders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
     const activeOrders = orders.filter(
@@ -3703,6 +3768,8 @@
     bindMediaSlotUpload("file-prof-owner", "prev-prof-owner", "owner_photo", "Foto pedagang");
     bindMediaSlotUpload("file-prof-shop", "prev-prof-shop", "shop_photo", "Foto toko");
     bindMediaSlotUpload("file-prof-qris", "prev-prof-qris", "qris_photo", "QRIS stand");
+
+    document.getElementById("btn-refresh-top-menu")?.addEventListener("click", () => loadTopMenus(true));
 
     document.getElementById("btn-close-receipt-modal")?.addEventListener("click", () => {
       document.getElementById("modal-merchant-receipt").classList.remove("open");

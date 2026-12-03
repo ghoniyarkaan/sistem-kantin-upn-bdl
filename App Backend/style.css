@@ -3732,3 +3732,135 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   opacity: 0;
   transition: opacity 0.4s ease;
 }
+
+/* =========================================================
+   MENU TERLARIS (DATA OLAP - v_menu_terlaris)
+========================================================= */
+.top-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.top-menu-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: #FFEDD5;
+  border: 1px solid #F3D3AE;
+  border-radius: 14px;
+}
+
+.top-menu-rank {
+  flex: 0 0 auto;
+  min-width: 42px;
+  padding: 6px 10px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #C85827;
+  background: #FFFFFF;
+  border: 1px solid #F3D3AE;
+  border-radius: 999px;
+}
+
+.top-menu-rank.rank-1 {
+  color: #FFFFFF;
+  background: #C85827;
+  border-color: #C85827;
+}
+
+.top-menu-rank.rank-2 {
+  color: #FFFFFF;
+  background: #E08A4F;
+  border-color: #E08A4F;
+}
+
+.top-menu-rank.rank-3 {
+  color: #FFFFFF;
+  background: #2E8B57;
+  border-color: #2E8B57;
+}
+
+.top-menu-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.top-menu-name {
+  color: #7A3410;
+  font-size: 0.98rem;
+  overflow-wrap: anywhere;
+}
+
+.top-menu-meta {
+  font-size: 0.8rem;
+  color: #8A5A3C;
+}
+
+.top-menu-cat {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #2E8B57;
+  background: rgba(46, 139, 87, 0.12);
+  border-radius: 999px;
+}
+
+.top-menu-stats {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.top-menu-sold {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #2E8B57;
+}
+
+.top-menu-omzet {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #C85827;
+}
+
+.top-menu-empty {
+  padding: 18px 14px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #8A5A3C;
+  background: #FFF8F1;
+  border: 1px dashed #F3D3AE;
+  border-radius: 14px;
+}
+
+@media (max-width: 768px) {
+  .top-menu-card {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .top-menu-info {
+    flex: 1 1 calc(100% - 64px);
+  }
+
+  .top-menu-stats {
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px dashed #F3D3AE;
+  }
+}
