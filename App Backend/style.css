@@ -357,7 +357,6 @@ textarea {
 
 .toy-counter,
 .toy-actions {
-  pointer-events: auto;
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(8px);
   border: 1.5px solid var(--border-light);
@@ -368,6 +367,19 @@ textarea {
   gap: 8px;
   font-size: 0.83rem;
   box-shadow: var(--shadow-card);
+}
+
+.toy-counter {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  cursor: default;
+}
+
+.toy-actions {
+  pointer-events: auto;
 }
 
 .toy-dot {
@@ -392,6 +404,10 @@ textarea {
   padding: 5px 11px;
   border-radius: 999px;
   cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: all 0.15s ease;
 }
 
@@ -535,6 +551,12 @@ textarea {
   padding: 5px 12px;
   border-radius: 999px;
   margin-bottom: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  pointer-events: none;
+  cursor: default;
 }
 
 .logo-showcase {
@@ -551,6 +573,9 @@ textarea {
   height: 112px;
   overflow: hidden;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .main-brand-logo {
@@ -563,6 +588,11 @@ textarea {
   transform: scale(1.06);
   transition: transform 0.25s ease;
   will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }
 
 .logo-showcase:hover .main-brand-logo,
@@ -603,6 +633,14 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.landing-cta-group .btn-primary,
+.landing-cta-group .btn-secondary {
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .landing-cta-group .btn-primary {
@@ -671,6 +709,9 @@ textarea {
   align-items: center;
   gap: 8px;
   color: #FFFFFF;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .nav-logo-img {
@@ -681,6 +722,11 @@ textarea {
   object-fit: cover;
   object-position: center 49%;
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }
 
 .brand-mini-btn:hover .nav-logo-img,
@@ -2550,6 +2596,9 @@ textarea {
   align-items: center;
   border-radius: 14px;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, box-shadow 0.22s ease;
 }
 
@@ -2588,6 +2637,11 @@ textarea {
   background: transparent;
   object-fit: contain;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }
 
 .auth-kicker {
@@ -3597,6 +3651,11 @@ textarea {
   border: none !important;
   box-shadow: none !important;
   display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }
 
 .sidebar-logo-btn .merchant-portal-logo-img {
@@ -5489,6 +5548,11 @@ textarea {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  pointer-events: none;
 }
 
 @keyframes splashWobble {

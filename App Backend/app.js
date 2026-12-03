@@ -1829,6 +1829,21 @@
     attachLogoBubbleEffect(topbarLogoBtn, topbarLogoHost || topbarLogoBtn, {
       spreadScale: 1.05
     });
+
+    // Proteksi anti-klik kanan & anti-drag pada kontainer pembungkus logo YUPIEN CLICK!
+    const protectedLogoContainers = [
+      document.querySelector(".splash-logo-frame"),
+      landingLogo,
+      navLogoBtn,
+      authLogoBtn,
+      merchantLogoBtn,
+      topbarLogoBtn
+    ];
+    protectedLogoContainers.forEach((container) => {
+      if (!container) return;
+      container.addEventListener("contextmenu", (e) => e.preventDefault());
+      container.addEventListener("dragstart", (e) => e.preventDefault());
+    });
   }
 
   function setCartDrawerOpen(isOpen) {
