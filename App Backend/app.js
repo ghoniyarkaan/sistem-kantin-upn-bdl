@@ -705,6 +705,8 @@
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
+    const buyerFooter = document.getElementById("buyer-footer");
+    if (buyerFooter) buyerFooter.hidden = viewId !== "view-buyer";
     if (viewId === "view-landing") {
       updateSafariThemeColor("landing");
     } else if (viewId === "view-buyer") {
