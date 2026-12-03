@@ -2406,6 +2406,25 @@
     document.getElementById("btn-merchant-sidebar-close")?.setAttribute("aria-expanded", expanded);
   }
 
+  function setMerchantProfileMenuOpen(isOpen) {
+    const wrap = document.getElementById("merchant-profile-menu-wrap");
+    const trigger = document.getElementById("btn-merchant-profile-menu");
+    const dropdown = document.getElementById("merchant-profile-dropdown");
+    if (!wrap) return;
+    const open = Boolean(isOpen);
+    wrap.classList.toggle("open", open);
+    trigger?.setAttribute("aria-expanded", open ? "true" : "false");
+    dropdown?.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+
+  function logoutMerchantPortal() {
+    setMerchantProfileMenuOpen(false);
+    setMerchantSidebarOpen(false);
+    setActiveMerchantSession(null);
+    showToast("Anda telah keluar dari Portal Tenant.");
+    openMerchantAuthView("login");
+  }
+
   function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
     const merchant = getActiveMerchant();
     if (!merchant) {
@@ -2413,6 +2432,7 @@
       return;
     }
 
+    setMerchantProfileMenuOpen(false);
     setMerchantSidebarOpen(false);
     syncMerchantTopbar(merchant);
     switchMerchantSubtab(initialSubtab, { skipHistory: true });
@@ -2425,7 +2445,7 @@
     document.getElementById("topbar-owner-sub").textContent = `${merchant.ownerName} • ${merchant.lapak}`;
     document.getElementById("topbar-owner-avatar").src = merchant.ownerPhoto;
     document.getElementById("dashboard-greeting").textContent =
-      `Selamat datang, ${merchant.ownerName}! Kelola ${merchant.shopName} hari ini.`;
+      `Selamat datang, ${merchant.ownerName}! Pengelola ${merchant.shopName} hari ini.`;
 
     const statusBtn = document.getElementById("btn-topbar-status-toggle");
     const statusText = document.getElementById("topbar-shop-status-text");
@@ -3744,10 +3764,34 @@
       switchMainView("view-buyer");
     });
 
-    document.getElementById("btn-merchant-logout")?.addEventListener("click", () => {
-      setActiveMerchantSession(null);
-      showToast("Anda telah keluar dari Portal Tenant.");
-      openMerchantAuthView("login");
+    document.getElementById("btn-merchant-logout")?.addEventListener("click", logoutMerchantPortal);
+
+    const profileMenuBtn = document.getElementById("btn-merchant-profile-menu");
+    const profileMenuWrap = document.getElementById("merchant-profile-menu-wrap");
+    profileMenuBtn?.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      const isOpen = profileMenuWrap?.classList.contains("open");
+      setMerchantProfileMenuOpen(!isOpen);
+    });
+
+    document.getElementById("btn-dropdown-profile")?.addEventListener("click", () => {
+      setMerchantProfileMenuOpen(false);
+      switchMerchantSubtab("profile");
+    });
+
+    document.getElementById("btn-dropdown-logout")?.addEventListener("click", logoutMerchantPortal);
+
+    document.addEventListener("click", (evt) => {
+      if (!profileMenuWrap || !profileMenuWrap.classList.contains("open")) return;
+      if (!profileMenuWrap.contains(evt.target)) {
+        setMerchantProfileMenuOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && profileMenuWrap?.classList.contains("open")) {
+        setMerchantProfileMenuOpen(false);
+      }
     });
 
     document.querySelectorAll(".order-filter-pill").forEach((pill) => {

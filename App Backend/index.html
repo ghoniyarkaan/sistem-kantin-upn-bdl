@@ -682,10 +682,11 @@
                 <line x1="4" y1="18" x2="20" y2="18"></line>
               </svg>
             </button>
-            <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
-              <img src="YUPEND.png" alt="YUPIEN CLICK!" class="sidebar-logo-img"
-                onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
-              <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+            <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn sidebar-logo-btn" title="Kembali ke halaman sebelumnya">
+              <span class="glass-brand-wordmark">
+                <span class="gb-yupien">YUPIEN</span>
+                <span class="gb-click">CLICK!</span>
+              </span>
             </button>
           </div>
 
@@ -738,9 +739,10 @@
                 </svg>
               </button>
               <button type="button" id="btn-merchant-topbar-logo-back" class="brand-logo-btn topbar-logo-btn" title="Kembali ke halaman sebelumnya">
-                <img src="YUPEND.png" alt="YUPIEN CLICK!" class="topbar-logo-img"
-                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
-                <span class="sidebar-logo-fallback" style="display: none;">yupien click</span>
+                <span class="glass-brand-wordmark">
+                  <span class="gb-yupien">YUPIEN</span>
+                  <span class="gb-click">CLICK!</span>
+                </span>
               </button>
             </div>
             <span class="topbar-portal-label">Portal Tenant &bull; <span id="topbar-area-label">Kantin UPN</span></span>
@@ -752,11 +754,38 @@
               <span class="status-dot"></span>
               <span id="topbar-shop-status-text">Toko Buka</span>
             </button>
-            <div class="merchant-profile-chip">
-              <img id="topbar-owner-avatar" src="" alt="Foto Pedagang" />
-              <div>
-                <strong id="topbar-shop-name">Stand Anda</strong>
-                <small id="topbar-owner-sub">Tenant</small>
+            <div id="merchant-profile-menu-wrap" class="merchant-profile-menu-wrap">
+              <button type="button" id="btn-merchant-profile-menu" class="merchant-profile-chip"
+                aria-haspopup="true" aria-expanded="false" aria-controls="merchant-profile-dropdown">
+                <img id="topbar-owner-avatar" src="" alt="Foto Pedagang" />
+                <div class="profile-chip-text">
+                  <strong id="topbar-shop-name">Stand Anda</strong>
+                  <small id="topbar-owner-sub">Tenant</small>
+                </div>
+                <svg class="profile-chip-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+
+              <div id="merchant-profile-dropdown" class="merchant-profile-dropdown" role="menu" aria-hidden="true">
+                <button type="button" id="btn-dropdown-profile" class="profile-dropdown-item" role="menuitem">
+                  <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                  <span>Profil Toko</span>
+                </button>
+                <button type="button" id="btn-dropdown-logout" class="profile-dropdown-item is-danger" role="menuitem">
+                  <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                  </svg>
+                  <span>Keluar / Logout</span>
+                </button>
               </div>
             </div>
           </div>
@@ -823,7 +852,7 @@
             </div>
           </div>
 
-          <div class="white-panel-card">
+          <div class="white-panel-card recent-orders-panel">
             <div class="panel-card-head">
               <h3>Pesanan Terbaru Stand Anda</h3>
               <button type="button" id="btn-dash-all-orders" class="btn-soft btn-sm">Lihat Semua &rarr;</button>

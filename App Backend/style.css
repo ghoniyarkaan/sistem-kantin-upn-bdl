@@ -2460,15 +2460,20 @@ textarea {
 }
 
 .merchant-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   width: 262px;
   flex: 0 0 262px;
+  height: 100vh;
+  max-height: 100vh;
   margin-left: -262px;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-light);
   padding: 18px 16px 20px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  overflow: hidden;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -2488,24 +2493,61 @@ textarea {
   transform: translate3d(0, 0, 0);
 }
 
+.sidebar-top {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .sidebar-brand {
   position: relative;
   overflow: visible;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
   padding: 0 2px;
 }
 
-.sidebar-logo-img {
-  width: 136px;
-  height: 52px;
-  border-radius: 12px;
-  overflow: hidden;
-  object-fit: cover;
-  object-position: center 49%;
-  display: block;
+.sidebar-brand .brand-logo-btn,
+.sidebar-logo-btn {
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid rgba(19, 60, 41, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(19, 60, 41, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.sidebar-brand .brand-logo-btn:hover,
+.sidebar-brand .brand-logo-btn:focus-visible,
+.sidebar-logo-btn:hover,
+.sidebar-logo-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(200, 88, 39, 0.28);
+  box-shadow: 0 8px 20px rgba(19, 60, 41, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sidebar-logo-btn .gb-yupien {
+  color: #C85827;
+}
+
+.sidebar-logo-btn .gb-click {
+  color: #163F2B;
 }
 
 .merchant-hamburger-btn {
@@ -2557,6 +2599,7 @@ textarea {
 
 .sidebar-section-label {
   display: block;
+  flex-shrink: 0;
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -2566,9 +2609,19 @@ textarea {
 }
 
 .sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  padding-right: 2px;
+}
+
+.sidebar-bottom {
+  margin-top: auto;
+  flex-shrink: 0;
+  padding-top: 14px;
 }
 
 .m-nav-item {
@@ -2636,7 +2689,15 @@ textarea {
 .merchant-main {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 100vh;
   padding: 0 28px 48px;
+  background-image:
+    linear-gradient(180deg, rgba(248, 250, 249, 0.45) 0%, rgba(242, 246, 244, 0.55) 100%),
+    url("gedung-kantin.jpeg");
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
 }
 
 .merchant-topbar {
@@ -2665,7 +2726,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  max-width: 220px;
+  max-width: 245px;
   opacity: 1;
   transform: translate3d(0, 0, 0);
   flex-shrink: 0;
@@ -2685,14 +2746,30 @@ textarea {
   margin-right: -12px;
 }
 
-.topbar-logo-img {
-  width: 98px;
-  height: 40px;
-  border-radius: 10px;
-  overflow: hidden;
-  object-fit: cover;
-  object-position: center 49%;
-  display: block;
+.topbar-logo-btn {
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.topbar-logo-btn:hover,
+.topbar-logo-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.48);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.topbar-logo-btn .gb-yupien {
+  color: #FFFFFF;
+}
+
+.topbar-logo-btn .gb-click {
+  color: #FFB347;
 }
 
 .topbar-portal-label {
@@ -2753,11 +2830,15 @@ textarea {
   background: currentColor;
 }
 
+.merchant-profile-menu-wrap {
+  position: relative;
+}
+
 .merchant-profile-chip {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 14px 6px 8px;
+  padding: 6px 12px 6px 8px;
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(16px) saturate(180%);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
@@ -2765,6 +2846,108 @@ textarea {
   border-radius: 16px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   color: #F8FAFC;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.merchant-profile-chip:hover,
+.merchant-profile-chip:focus-visible,
+.merchant-profile-menu-wrap.open .merchant-profile-chip {
+  background: rgba(255, 255, 255, 0.21);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.profile-chip-text {
+  min-width: 0;
+}
+
+.profile-chip-chevron {
+  width: 16px;
+  height: 16px;
+  margin-left: 2px;
+  flex-shrink: 0;
+  color: rgba(248, 250, 252, 0.88);
+  transition: transform 0.3s ease;
+}
+
+.merchant-profile-menu-wrap.open .profile-chip-chevron {
+  transform: rotate(180deg);
+}
+
+.merchant-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 215px;
+  z-index: 150;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(15, 36, 25, 0.18), 0 2px 8px rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: top right;
+  transform: translateY(-8px) scale(0.97);
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s linear;
+}
+
+.merchant-profile-menu-wrap.open .merchant-profile-dropdown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.profile-dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--forest-dark);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease;
+}
+
+.profile-dropdown-item:hover,
+.profile-dropdown-item:focus-visible {
+  background: rgba(46, 139, 87, 0.11);
+  color: #163F2B;
+  transform: translateX(3px);
+}
+
+.profile-dropdown-item.is-danger {
+  color: #B91C1C;
+}
+
+.profile-dropdown-item.is-danger:hover,
+.profile-dropdown-item.is-danger:focus-visible {
+  background: rgba(239, 68, 68, 0.12);
+  color: #991B1B;
+  transform: translateX(3px);
+}
+
+.dropdown-item-ico {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
 }
 
 .merchant-profile-chip img {
@@ -2877,7 +3060,7 @@ textarea {
   display: grid;
   grid-template-columns: 1.45fr 0.85fr;
   gap: 18px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .white-panel-card {
@@ -2886,6 +3069,118 @@ textarea {
   border-radius: var(--radius-md);
   padding: 20px;
   box-shadow: var(--shadow-card);
+}
+
+.merchant-main .kpi-cards-grid {
+  margin-bottom: 24px;
+}
+
+.merchant-main .kpi-card:not(.kpi-card-dark) {
+  background: rgba(255, 255, 255, 0.32) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 12px 32px rgba(15, 45, 30, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+}
+
+.merchant-main .kpi-card:not(.kpi-card-dark) span,
+.merchant-main .kpi-card:not(.kpi-card-dark) small {
+  color: #1F3A2C;
+  font-weight: 600;
+}
+
+.merchant-main .kpi-card:not(.kpi-card-dark) strong {
+  color: #0F2D1E;
+}
+
+.merchant-main .kpi-card-dark {
+  background: var(--forest-dark);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--shadow-card);
+}
+
+.merchant-main .white-panel-card {
+  background: rgba(255, 255, 255, 0.32) !important;
+  backdrop-filter: blur(22px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 12px 32px rgba(15, 45, 30, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+}
+
+.recent-orders-panel {
+  margin-bottom: 24px;
+}
+
+.top-menu-panel {
+  margin-top: 24px;
+}
+
+.merchant-main .white-panel-card .panel-card-head,
+.merchant-main .white-panel-card .bar-chart-area,
+.merchant-main .white-panel-card .table-responsive,
+.merchant-main .white-panel-card .clean-table,
+.merchant-main .white-panel-card .clean-table tbody,
+.merchant-main .white-panel-card .clean-table tr,
+.merchant-main .white-panel-card .clean-table td,
+.merchant-main .white-panel-card .top-menu-list {
+  background: transparent !important;
+}
+
+.merchant-main .panel-card-head h3 {
+  color: #0F2D1E;
+}
+
+.merchant-main .panel-card-head small,
+.merchant-main .bar-col span {
+  color: #1F3A2C;
+  font-weight: 600;
+}
+
+.merchant-main .soft-chip {
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  color: #163F2B;
+}
+
+.merchant-main .btn-soft {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.7);
+  color: #163F2B;
+}
+
+.merchant-main .btn-soft:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.merchant-main .bar-fill {
+  background: rgba(22, 101, 52, 0.42);
+}
+
+.merchant-main .bar-col.today .bar-fill {
+  background: var(--forest-dark);
+}
+
+.merchant-main .clean-table th {
+  background: rgba(255, 255, 255, 0.28) !important;
+  color: #163F2B;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.55);
+}
+
+.merchant-main .clean-table td {
+  color: #13291E;
+  border-bottom-color: rgba(19, 60, 41, 0.12);
+}
+
+.merchant-main .m-page-header h2 {
+  color: #0F2D1E;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.85);
+}
+
+.merchant-main .m-page-header .breadcrumb-tiny,
+.merchant-main .m-page-header p {
+  color: #1F3A2C;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.85);
 }
 
 .panel-card-head {
@@ -3339,10 +3634,12 @@ textarea {
     top: 0;
     left: 0;
     bottom: 0;
+    height: 100dvh;
+    max-height: 100dvh;
     width: min(82vw, 286px);
     margin-left: 0;
     z-index: 120;
-    overflow-y: auto;
+    overflow: hidden;
     box-shadow: 12px 0 36px rgba(15, 36, 25, 0.28);
     transform: translate3d(-105%, 0, 0);
   }
@@ -3511,10 +3808,13 @@ textarea {
     height: 60px;
   }
 
-  .sidebar-logo-img {
-    width: 122px;
-    height: 48px;
-    border-radius: 11px;
+  .sidebar-logo-btn {
+    padding: 7px 12px;
+    border-radius: 12px;
+  }
+
+  .sidebar-logo-btn .glass-brand-wordmark {
+    font-size: 0.84rem;
   }
 
   .buyer-navbar .nav-label-desktop {
@@ -3693,6 +3993,7 @@ textarea {
 
   .merchant-main {
     padding: 0 14px 42px;
+    background-attachment: scroll;
   }
 
   .merchant-topbar {
@@ -3727,15 +4028,17 @@ textarea {
     height: 18px;
   }
 
-  .topbar-logo-img {
-    width: 40px;
-    height: 40px;
-    aspect-ratio: 1 / 1;
-    border-radius: 10px;
+  .topbar-logo-btn {
+    padding: 6px 10px;
+    border-radius: 12px;
+  }
+
+  .topbar-logo-btn .glass-brand-wordmark {
+    font-size: 0.78rem;
   }
 
   .topbar-portal-label {
-    font-size: 0.84rem;
+    font-size: 0.8rem;
     line-height: 1.25;
   }
 
@@ -3754,10 +4057,23 @@ textarea {
     font-size: 0.75rem;
   }
 
-  .merchant-profile-chip {
+  .merchant-profile-menu-wrap {
     flex: 1 1 100%;
+  }
+
+  .merchant-profile-chip {
+    width: 100%;
     padding: 8px 12px;
     border-radius: 14px;
+  }
+
+  .profile-chip-text {
+    flex: 1 1 auto;
+  }
+
+  .merchant-profile-dropdown {
+    width: 100%;
+    min-width: 0;
   }
 }
 
@@ -4004,8 +4320,8 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
-  background: #FFEDD5;
-  border: 1px solid #F3D3AE;
+  background: rgba(255, 237, 213, 0.88);
+  border: 1px solid rgba(243, 211, 174, 0.95);
   border-radius: 14px;
 }
 
@@ -4095,9 +4411,9 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   padding: 18px 14px;
   text-align: center;
   font-size: 0.88rem;
-  color: #8A5A3C;
-  background: #FFF8F1;
-  border: 1px dashed #F3D3AE;
+  color: #5C2B10;
+  background: rgba(255, 255, 255, 0.32);
+  border: 1px dashed rgba(200, 88, 39, 0.32);
   border-radius: 14px;
 }
 
