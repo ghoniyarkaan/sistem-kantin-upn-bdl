@@ -111,8 +111,192 @@
     orders: [],
     lastSyncLabel: ""
   };
-  let landingFooterClicks = 0;
-  let landingFooterClickTimer = null;
+
+  // Keamanan Auto-Logout 10 Detik Portal Pedagang
+  const MERCHANT_LEFT_AT_KEY = "merchant_left_at";
+  const MERCHANT_AWAY_TIMEOUT_MS = 10000;
+  const MERCHANT_EXPIRED_MSG = "Sesi berakhir demi keamanan akun. Silakan login kembali.";
+  let merchantAwayTimer = null;
+  let merchantExpiredNoticePending = false;
+
+  function clearMerchantAwaySecurity() {
+    if (merchantAwayTimer) {
+      clearTimeout(merchantAwayTimer);
+      merchantAwayTimer = null;
+    }
+    localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+  }
+
+  function recordMerchantLeftTimestamp() {
+    if (!appState.currentMerchantId) return;
+    if (!localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
+      localStorage.setItem(MERCHANT_LEFT_AT_KEY, String(Date.now()));
+    }
+  }
+
+  function expireMerchantSessionNow(options = {}) {
+    clearMerchantAwaySecurity();
+    if (!appState.currentMerchantId && !localStorage.getItem(SESSION_MERCHANT_KEY)) {
+      return false;
+    }
+    setMerchantProfileMenuOpen(false);
+    setMerchantSidebarOpen(false);
+    setActiveMerchantSession(null);
+    showToast(MERCHANT_EXPIRED_MSG, "warning");
+    if (options.redirectToGateway) {
+      openMerchantAuthView("gateway", {
+        skipHistory: options.skipHistory,
+        noticeText: MERCHANT_EXPIRED_MSG
+      });
+    }
+    return true;
+  }
+
+  function checkMerchantAwayExpiration(options = {}) {
+    if (!appState.currentMerchantId) {
+      localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+      return false;
+    }
+    const raw = localStorage.getItem(MERCHANT_LEFT_AT_KEY);
+    if (!raw) return false;
+    const leftAt = Number(raw);
+    if (!Number.isFinite(leftAt)) {
+      localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+      return false;
+    }
+    if (Date.now() - leftAt > MERCHANT_AWAY_TIMEOUT_MS) {
+      return expireMerchantSessionNow(options);
+    }
+    return false;
+  }
+
+  function startMerchantAwayCountdown() {
+    if (!appState.currentMerchantId) return;
+    recordMerchantLeftTimestamp();
+    const leftAt = Number(localStorage.getItem(MERCHANT_LEFT_AT_KEY) || Date.now());
+    const remaining = MERCHANT_AWAY_TIMEOUT_MS - (Date.now() - leftAt);
+
+    if (merchantAwayTimer) {
+      clearTimeout(merchantAwayTimer);
+      merchantAwayTimer = null;
+    }
+
+    if (remaining <= 0) {
+      expireMerchantSessionNow({
+        redirectToGateway: currentMainViewId === "view-merchant"
+      });
+      return;
+    }
+
+    merchantAwayTimer = setTimeout(() => {
+      merchantAwayTimer = null;
+      if (!appState.currentMerchantId) return;
+      if (currentMainViewId !== "view-merchant" || document.visibilityState === "hidden") {
+        expireMerchantSessionNow({
+          redirectToGateway: currentMainViewId === "view-merchant"
+        });
+      }
+    }, remaining + 30);
+  }
+
+  function initMerchantSecurityListeners() {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        if (appState.currentMerchantId) {
+          recordMerchantLeftTimestamp();
+          if (merchantAwayTimer) {
+            clearTimeout(merchantAwayTimer);
+            merchantAwayTimer = null;
+          }
+        }
+        return;
+      }
+
+      if (document.visibilityState === "visible" && appState.currentMerchantId) {
+        const shouldRedirect =
+          currentMainViewId === "view-merchant" || currentMainViewId === "view-merchant-auth";
+        const expired = checkMerchantAwayExpiration({ redirectToGateway: shouldRedirect });
+        if (!expired) {
+          if (currentMainViewId === "view-merchant") {
+            clearMerchantAwaySecurity();
+          } else if (localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
+            startMerchantAwayCountdown();
+          }
+        }
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (appState.currentMerchantId) {
+        recordMerchantLeftTimestamp();
+      }
+    });
+  }
+
+  // Helper Animasi Micro-Interaction Auth (Loading -> Centang)
+  function waitMs(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function showAuthStatusOverlay(title, subtitle) {
+    const overlay = document.getElementById("auth-status-overlay");
+    const titleEl = document.getElementById("auth-status-title");
+    const subEl = document.getElementById("auth-status-sub");
+    if (!overlay) return;
+    overlay.classList.remove("is-success");
+    const svgEl = overlay.querySelector(".auth-status-svg");
+    const checkPath = overlay.querySelector(".auth-check-path");
+    if (svgEl) {
+      svgEl.style.animation = "none";
+      void svgEl.getBoundingClientRect();
+      svgEl.style.animation = "";
+    }
+    if (checkPath) {
+      checkPath.style.animation = "none";
+      void checkPath.getBoundingClientRect();
+      checkPath.style.animation = "";
+    }
+    overlay.classList.add("is-loading");
+    if (titleEl) titleEl.textContent = title || "Memproses...";
+    if (subEl) subEl.textContent = subtitle || "Mohon tunggu sebentar";
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+  }
+
+  function morphAuthStatusToSuccess(title, subtitle) {
+    const overlay = document.getElementById("auth-status-overlay");
+    const titleEl = document.getElementById("auth-status-title");
+    const subEl = document.getElementById("auth-status-sub");
+    if (!overlay) return;
+    overlay.classList.remove("is-loading");
+    const svgEl = overlay.querySelector(".auth-status-svg");
+    const checkPath = overlay.querySelector(".auth-check-path");
+    if (svgEl) {
+      svgEl.style.animation = "none";
+      void svgEl.getBoundingClientRect();
+      svgEl.style.animation = "";
+    }
+    if (checkPath) {
+      checkPath.style.animation = "none";
+      void checkPath.getBoundingClientRect();
+      checkPath.style.animation = "";
+    }
+    if (titleEl) titleEl.textContent = title || "Berhasil!";
+    if (subEl) subEl.textContent = subtitle || "";
+    overlay.classList.add("is-success");
+  }
+
+  function hideAuthStatusOverlay() {
+    const overlay = document.getElementById("auth-status-overlay");
+    if (!overlay) return;
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+    setTimeout(() => {
+      if (!overlay.classList.contains("open")) {
+        overlay.classList.remove("is-loading", "is-success");
+      }
+    }, 300);
+  }
 
   function setActiveMerchantSession(merchantId) {
     appState.currentMerchantId = merchantId;
@@ -710,7 +894,9 @@
         pendingInitialHash = initialHash;
       }
       if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
-        openMerchantAuthView("gateway", { skipHistory: true });
+        const noticeText = merchantExpiredNoticePending ? MERCHANT_EXPIRED_MSG : "";
+        merchantExpiredNoticePending = false;
+        openMerchantAuthView("gateway", { skipHistory: true, noticeText });
       } else {
         applyNavigationSnapshot(initialSnap);
         commitNavHistory(true);
@@ -759,6 +945,15 @@
   }
 
   function switchMainView(viewId, options = {}) {
+    const prevViewId = currentMainViewId;
+
+    if (viewId === "view-merchant") {
+      if (checkMerchantAwayExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
+        return;
+      }
+      clearMerchantAwaySecurity();
+    }
+
     currentMainViewId = viewId;
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
@@ -772,6 +967,16 @@
       syncCampusMapOnlineState();
     } else if (viewId === "view-merchant" || viewId === "view-merchant-auth" || viewId === "view-admin") {
       updateSafariThemeColor("merchant");
+    }
+    if (
+      viewId !== "view-merchant" &&
+      appState.currentMerchantId &&
+      (prevViewId === "view-merchant" ||
+        viewId === "view-buyer" ||
+        viewId === "view-landing" ||
+        viewId === "view-admin")
+    ) {
+      startMerchantAwayCountdown();
     }
     if (!options.skipHistory) {
       commitNavHistory(false);
@@ -2887,37 +3092,55 @@
       return;
     }
 
-    const newId = "m-" + Date.now();
-    const { error } = await db.from("merchants").insert({
-      id: newId,
-      email,
-      password,
-      owner_name: ownerName,
-      shop_name: shopName,
-      shop_type: shopType,
-      area,
-      lapak,
-      phone,
-      coord: "-7.3337, 112.7883",
-      sosmed: "",
-      description: `Stand ${shopType.toLowerCase()} di ${area} (${lapak}).`,
-      is_open: true,
-      owner_photo: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", ownerName),
-      shop_photo: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", shopName),
-      qris_photo: qrisDataUrl
-    });
+    const submitBtn = document.querySelector('#form-merchant-register button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    const startedAt = Date.now();
+    showAuthStatusOverlay("Membuat Akun Stand...", "Menyimpan data stand ke Supabase");
 
-    if (error) {
-      showToast("Gagal mendaftar ke Supabase: " + error.message, "error");
-      return;
+    try {
+      const newId = "m-" + Date.now();
+      const { error } = await db.from("merchants").insert({
+        id: newId,
+        email,
+        password,
+        owner_name: ownerName,
+        shop_name: shopName,
+        shop_type: shopType,
+        area,
+        lapak,
+        phone,
+        coord: "-7.3337, 112.7883",
+        sosmed: "",
+        description: `Stand ${shopType.toLowerCase()} di ${area} (${lapak}).`,
+        is_open: true,
+        owner_photo: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", ownerName),
+        shop_photo: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", shopName),
+        qris_photo: qrisDataUrl
+      });
+
+      if (error) {
+        hideAuthStatusOverlay();
+        showToast("Gagal mendaftar ke Supabase: " + error.message, "error");
+        return;
+      }
+
+      document.getElementById("form-merchant-register").reset();
+      await syncAllFromSupabase();
+
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 600) await waitMs(600 - elapsed);
+
+      morphAuthStatusToSuccess("Akun Berhasil Dibuat!", `Stand "${shopName}" siap digunakan`);
+      await waitMs(900);
+
+      openMerchantAuthView("gateway", {
+        noticeText: `Pendaftaran stand "${shopName}" berhasil disimpan! Silakan pilih Login (Masuk Akun) untuk masuk ke Dashboard Pedagang.`
+      });
+      hideAuthStatusOverlay();
+      showToast(`Stand "${shopName}" berhasil didaftarkan! Silakan pilih Login untuk masuk.`);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    document.getElementById("form-merchant-register").reset();
-    await syncAllFromSupabase();
-    showToast(`Stand "${shopName}" berhasil didaftarkan! Silakan pilih Login untuk masuk.`);
-    openMerchantAuthView("gateway", {
-      noticeText: `Pendaftaran stand "${shopName}" berhasil disimpan! Silakan pilih Login (Masuk Akun) untuk masuk ke Dashboard Pedagang.`
-    });
   }
 
   async function handleMerchantLogin(evt) {
@@ -2944,24 +3167,43 @@
       return;
     }
 
-    const { data, error } = await db
-      .from("merchants")
-      .select("*")
-      .eq("email", email)
-      .eq("password", password)
-      .maybeSingle();
+    const submitBtn = document.querySelector('#form-merchant-login button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    const startedAt = Date.now();
+    showAuthStatusOverlay("Memverifikasi Akun...", "Mengecek kredensial stand Anda");
 
-    if (error || !data) {
-      setFieldError("login-pass", "err-login-pass", "Email atau kata sandi tidak cocok.");
-      showToast("Login gagal! Periksa kembali email dan kata sandi Anda.", "error");
-      return;
+    try {
+      const { data, error } = await db
+        .from("merchants")
+        .select("*")
+        .eq("email", email)
+        .eq("password", password)
+        .maybeSingle();
+
+      if (error || !data) {
+        hideAuthStatusOverlay();
+        setFieldError("login-pass", "err-login-pass", "Email atau kata sandi tidak cocok.");
+        showToast("Login gagal! Periksa kembali email dan kata sandi Anda.", "error");
+        return;
+      }
+
+      clearMerchantAwaySecurity();
+      setActiveMerchantSession(data.id);
+      document.getElementById("form-merchant-login").reset();
+      await syncAllFromSupabase();
+
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 600) await waitMs(600 - elapsed);
+
+      morphAuthStatusToSuccess("Berhasil Masuk!", `Selamat datang, ${data.shop_name}`);
+      await waitMs(900);
+
+      enterMerchantPortal("dashboard");
+      hideAuthStatusOverlay();
+      showToast(`Berhasil masuk sebagai ${data.shop_name}.`);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
-
-    setActiveMerchantSession(data.id);
-    document.getElementById("form-merchant-login").reset();
-    await syncAllFromSupabase();
-    showToast(`Berhasil masuk sebagai ${data.shop_name}.`);
-    enterMerchantPortal("dashboard");
   }
 
   async function handleForgotStep1Submit(evt) {
@@ -3264,6 +3506,7 @@
   }
 
   function logoutMerchantPortal() {
+    clearMerchantAwaySecurity();
     setMerchantProfileMenuOpen(false);
     setMerchantSidebarOpen(false);
     setActiveMerchantSession(null);
@@ -3272,12 +3515,16 @@
   }
 
   function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
+    if (checkMerchantAwayExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
+      return;
+    }
     const merchant = getActiveMerchant();
     if (!merchant) {
       openMerchantAuthView("gateway", options);
       return;
     }
 
+    clearMerchantAwaySecurity();
     setMerchantProfileMenuOpen(false);
     setMerchantSidebarOpen(false);
     syncMerchantTopbar(merchant);
@@ -4949,21 +5196,7 @@
   // 10. INISIALISASI EVENT LISTENER UTAMA
   // =========================================================
   function bindAllEvents() {
-    // Pemicu rahasia: 5x klik berturut-turut pada footer Page Awal
-    document.getElementById("landing-secret-footer")?.addEventListener("click", () => {
-      landingFooterClicks += 1;
-      if (landingFooterClickTimer) clearTimeout(landingFooterClickTimer);
-      if (landingFooterClicks >= 5) {
-        landingFooterClicks = 0;
-        openAdminPanelView();
-        return;
-      }
-      landingFooterClickTimer = setTimeout(() => {
-        landingFooterClicks = 0;
-      }, 2500);
-    });
-
-    // Event Listener Admin Pengelola Kantin
+    // Event Listener Admin Pengelola Kantin (akses hanya via hash URL #admin-pengelola)
     document.getElementById("form-admin-pin")?.addEventListener("submit", handleAdminPinSubmit);
     document.getElementById("btn-admin-pin-back-landing")?.addEventListener("click", () => {
       switchMainView("view-landing");
@@ -5523,7 +5756,31 @@
     initNavLogoBubbleEffect();
     initMerchantDateClock();
     initMerchantSidebarTheme();
+    initMerchantSecurityListeners();
     bindAllEvents();
+
+    const startupHash = (window.location.hash || "").toLowerCase();
+    const isMerchantStartup = startupHash.startsWith("#pedagang");
+    const expiredOnLoad = checkMerchantAwayExpiration({
+      redirectToGateway: false,
+      skipHistory: true
+    });
+    if (expiredOnLoad && isMerchantStartup) {
+      merchantExpiredNoticePending = true;
+    } else if (!expiredOnLoad && appState.currentMerchantId) {
+      const isAuthHash =
+        startupHash === "#pedagang" ||
+        startupHash === "#pedagang-login" ||
+        startupHash === "#pedagang-daftar" ||
+        startupHash === "#pedagang-masuk" ||
+        startupHash === "#pedagang-lupa-password";
+      if (isMerchantStartup && !isAuthHash) {
+        clearMerchantAwaySecurity();
+      } else if (localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
+        startMerchantAwayCountdown();
+      }
+    }
+
     initHistoryNavigation();
     await syncAllFromSupabase();
     if (pendingInitialHash) {

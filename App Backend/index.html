@@ -589,14 +589,14 @@
       <div class="auth-left-panel">
         <div class="auth-brand-top">
           <button type="button" id="btn-auth-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
-            <img src="YUPEND.png" alt="YUPIEN CLICK!" class="auth-logo-img"
+            <img src="YUPEND-2.png" alt="YUPIEN CLICK!" class="auth-logo-img"
               onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
             <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
           </button>
         </div>
 
         <div class="auth-hero-copy">
-          <span class="auth-kicker">PORTAL TENANT KANTIN UPN</span>
+          <span class="auth-kicker">PORTAL TENANT</span>
           <h2>Buka stand Anda.<br />Kelola menu mandiri.</h2>
           <p>
             Daftarkan stand kantin Anda, unggah QRIS pembayaran (ukuran 20–200 KB), lalu tambahkan
@@ -605,14 +605,14 @@
         </div>
 
         <div class="auth-illustration-box">
-          <div class="illus-food-badge">🍛 🍗 🧋 🍜</div>
+          <img src="ilustrasi.png" alt="Ilustrasi Portal Tenant" class="auth-illus-img" />
           <div class="illus-check-pill">
             <span>&#10003;</span> Data Pesanan Terisolasi Per Stand
           </div>
         </div>
 
         <div class="auth-left-footer">
-          &copy; 2026 YUPIEN CLICK! &bull; Kantin UPN "Veteran" Jawa Timur
+          &copy; 2026 YUPIEN CLICK! &bull; Sistem untuk warga kampus
         </div>
       </div>
 
@@ -658,7 +658,7 @@
                 </span>
                 <span class="btn-gateway-copy">
                   <strong>Sign Up (Daftar Akun)</strong>
-                  <small>Buka akun stand &amp; unggah QRIS baru</small>
+                  <small>Buka akun stand</small>
                 </span>
                 <span class="btn-gateway-arrow" aria-hidden="true">&rarr;</span>
               </button>
@@ -768,7 +768,7 @@
 
             <div class="form-row-2">
               <div class="form-group">
-                <label for="reg-email">Email Pedagang <span class="req">*</span></label>
+                <label for="reg-email">Email <span class="req">*</span></label>
                 <input type="email" id="reg-email" class="input-control" placeholder="nama@kantinkampus.id" required />
                 <small class="field-error" id="err-reg-email"></small>
               </div>
@@ -802,7 +802,7 @@
               style="display: none;"></div>
 
             <div class="form-group">
-              <label for="login-email">Email Pedagang <span class="req">*</span></label>
+              <label for="login-email">Email <span class="req">*</span></label>
               <input type="email" id="login-email" class="input-control" placeholder="Masukkan email terdaftar"
                 required />
               <small class="field-error" id="err-login-email"></small>
@@ -970,6 +970,23 @@
       </div>
     </div>
   </section>
+
+  <!-- OVERLAY ANIMASI MICRO-INTERACTION AUTH (DYNAMIC SVG LOADING -> CENTANG) -->
+  <div id="auth-status-overlay" class="auth-status-overlay" role="status" aria-live="polite" aria-hidden="true">
+    <div class="auth-status-card">
+      <div class="auth-status-stage" aria-hidden="true">
+        <div class="auth-status-ripple"></div>
+        <svg class="auth-status-svg" viewBox="0 0 64 64" fill="none">
+          <circle class="auth-track-circle" cx="32" cy="32" r="26"></circle>
+          <circle class="auth-fill-circle" cx="32" cy="32" r="26"></circle>
+          <circle class="auth-spinner-circle" cx="32" cy="32" r="26"></circle>
+          <path class="auth-check-path" d="M20 33.5 L28.5 42 L44.5 23.5"></path>
+        </svg>
+      </div>
+      <h4 id="auth-status-title" class="auth-status-title">Memproses...</h4>
+      <p id="auth-status-sub" class="auth-status-sub">Mohon tunggu sebentar</p>
+    </div>
+  </div>
 
   <!-- =========================================================
        4. PORTAL PEDAGANG / TENANT

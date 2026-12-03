@@ -852,6 +852,12 @@ textarea {
   font-size: 0.82rem;
   color: rgba(255, 255, 255, 0.88);
   font-weight: 500;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  pointer-events: none;
+  cursor: default;
 }
 
 @media (max-width: 768px) {
@@ -2522,16 +2528,17 @@ textarea {
 .auth-left-panel {
   background: linear-gradient(160deg, #163F2B 0%, #0F2D1F 100%);
   color: #ffffff;
-  padding: 36px 40px;
+  padding: 20px 40px 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   border-right: 3px solid rgba(212, 160, 55, 0.45);
 }
 
 .auth-brand-top {
   position: relative;
   overflow: visible;
+  margin-bottom: 18px;
 }
 
 .brand-logo-btn {
@@ -2556,13 +2563,30 @@ textarea {
   transform: translateY(0) scale(0.99);
 }
 
+.auth-brand-top .brand-logo-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.auth-brand-top .brand-logo-btn:hover,
+.auth-brand-top .brand-logo-btn:focus-visible {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  transform: translateY(-2px) scale(1.04);
+}
+
 .auth-logo-img {
-  width: 172px;
-  height: 74px;
-  border-radius: 14px;
-  overflow: hidden;
-  object-fit: cover;
-  object-position: center 49%;
+  width: auto;
+  height: 54px;
+  max-width: 100%;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
   display: block;
 }
 
@@ -2591,12 +2615,18 @@ textarea {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 14px;
   text-align: center;
+  margin-top: 34px;
+  margin-bottom: 34px;
 }
 
-.illus-food-badge {
-  font-size: 2.4rem;
+.auth-illus-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 16px;
+  object-fit: cover;
   margin-bottom: 12px;
 }
 
@@ -2610,8 +2640,237 @@ textarea {
 }
 
 .auth-left-footer {
+  margin-top: auto;
+  padding-top: 8px;
   font-size: 0.78rem;
   color: #9cb8a8;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  pointer-events: none;
+  cursor: default;
+}
+
+/* --- OVERLAY ANIMASI MICRO-INTERACTION AUTH (LOADING -> CENTANG) --- */
+.auth-status-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 45, 31, 0.34);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s linear;
+}
+
+.auth-status-overlay.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.auth-status-card {
+  width: 100%;
+  max-width: 310px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 247, 0.74) 100%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1.5px solid rgba(212, 160, 55, 0.48);
+  border-radius: 26px;
+  padding: 30px 26px 26px;
+  text-align: center;
+  box-shadow:
+    0 24px 56px rgba(15, 45, 31, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 0.94);
+  transform: scale(0.92) translateY(8px);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-status-overlay.open .auth-status-card {
+  transform: scale(1) translateY(0);
+}
+
+.auth-status-stage {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateZ(0);
+}
+
+.auth-status-ripple {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(16, 185, 129, 0.45);
+  opacity: 0;
+  transform: scale(0.8) translateZ(0);
+  will-change: transform, opacity;
+}
+
+.auth-status-overlay.is-success .auth-status-ripple {
+  animation: authSuccessRipple 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.auth-status-svg {
+  width: 68px;
+  height: 68px;
+  display: block;
+  overflow: visible;
+  transform: translateZ(0);
+  will-change: transform;
+}
+
+.auth-status-overlay.is-success .auth-status-svg {
+  animation: authSuccessPop 0.52s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.auth-track-circle {
+  fill: none;
+  stroke: rgba(22, 63, 43, 0.12);
+  stroke-width: 4;
+}
+
+.auth-fill-circle {
+  fill: rgba(16, 185, 129, 0.14);
+  opacity: 0;
+  transform-origin: 32px 32px;
+  transform: scale(0.7) translateZ(0);
+  transition: opacity 0.35s ease, transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform, opacity;
+}
+
+.auth-status-overlay.is-success .auth-fill-circle {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+
+.auth-spinner-circle {
+  fill: none;
+  stroke: #163F2B;
+  stroke-width: 4.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1, 164;
+  stroke-dashoffset: 0;
+  transform-origin: 32px 32px;
+  transform: translateZ(0);
+  will-change: transform, stroke-dashoffset;
+  transition: stroke 0.35s ease, stroke-dasharray 0.36s ease-out, stroke-dashoffset 0.36s ease-out;
+}
+
+.auth-status-overlay.is-loading .auth-spinner-circle {
+  animation:
+    authRotate 1.4s linear infinite,
+    authDash 1.4s ease-in-out infinite;
+}
+
+.auth-status-overlay.is-success .auth-spinner-circle {
+  animation: none;
+  stroke: #10B981;
+  stroke-dasharray: 164, 164;
+  stroke-dashoffset: 0;
+}
+
+.auth-check-path {
+  fill: none;
+  stroke: #163F2B;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 44;
+  stroke-dashoffset: 44;
+  opacity: 0;
+  will-change: stroke-dashoffset, opacity;
+}
+
+.auth-status-overlay.is-success .auth-check-path {
+  opacity: 1;
+  animation: authCheckDraw 0.45s ease-out 0.08s forwards;
+}
+
+.auth-status-title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #163F2B;
+  margin-bottom: 4px;
+  letter-spacing: -0.01em;
+  transition: color 0.25s ease;
+}
+
+.auth-status-overlay.is-success .auth-status-title {
+  color: #10B981;
+}
+
+.auth-status-sub {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+@keyframes authRotate {
+  0% {
+    transform: rotate(0deg) translateZ(0);
+  }
+  100% {
+    transform: rotate(360deg) translateZ(0);
+  }
+}
+
+@keyframes authDash {
+  0% {
+    stroke-dasharray: 1, 164;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 112, 164;
+    stroke-dashoffset: -32;
+  }
+  100% {
+    stroke-dasharray: 112, 164;
+    stroke-dashoffset: -163;
+  }
+}
+
+@keyframes authSuccessPop {
+  0% {
+    transform: scale(0.92) translateZ(0);
+  }
+  55% {
+    transform: scale(1.06) translateZ(0);
+  }
+  100% {
+    transform: scale(1) translateZ(0);
+  }
+}
+
+@keyframes authCheckDraw {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes authSuccessRipple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.82) translateZ(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.48) translateZ(0);
+  }
 }
 
 .auth-right-panel {
@@ -4831,8 +5090,8 @@ textarea {
   }
 
   .auth-logo-img {
-    width: 140px;
-    height: 60px;
+    width: auto;
+    height: 48px;
   }
 
   .sidebar-logo-btn {
@@ -5985,7 +6244,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 }
 
 /* =========================================================
-   FOOTER HALUS PAGE AWAL (PEMICU RAHASIA 5x KLIK ADMIN)
+   FOOTER HALUS PAGE AWAL (STATIS, ANTI-SALIN & ANTI-KLIK)
 ========================================================= */
 .landing-footer-copy {
   margin-top: 16px;
@@ -5995,8 +6254,10 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   letter-spacing: 0.01em;
   user-select: none;
   -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  pointer-events: none;
   cursor: default;
-  transition: color 0.2s ease;
 }
 
 /* =========================================================
