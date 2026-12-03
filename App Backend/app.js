@@ -103,7 +103,7 @@
   let historyStepSeq = 0;
 
   // State Khusus Admin Pengelola Kantin
-  const ADMIN_PIN_CODE = "202699";
+  const ADMIN_PIN_CODE = "290407";
   let isAdminPanelUnlocked = false;
   let isAdminDataLoading = false;
   let adminPanelState = {
@@ -2102,9 +2102,8 @@
         return `
           <div class="cart-row${isChecked ? " is-checked" : ""}">
             <div class="cart-row-left">
-              ${
-                isCartEditMode
-                  ? `<label class="cart-check-label" aria-label="Pilih ${escapeHtml(item.name)} untuk dihapus">
+              ${isCartEditMode
+            ? `<label class="cart-check-label" aria-label="Pilih ${escapeHtml(item.name)} untuk dihapus">
                       <input
                         type="checkbox"
                         class="cart-item-checkbox"
@@ -2112,8 +2111,8 @@
                         ${isChecked ? "checked" : ""}
                       />
                     </label>`
-                  : ""
-              }
+            : ""
+          }
               <div class="cart-row-info">
                 <strong>${escapeHtml(item.name)}</strong>
                 <small>${formatRupiah(item.price)} &times; ${item.qty} = ${formatRupiah(sub)}</small>
@@ -2471,9 +2470,8 @@
               ${o.items.map((it) => `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah(it.price * it.qty)})</li>`).join("")}
             </ul>
 
-            ${
-              !isRejected
-                ? `
+            ${!isRejected
+            ? `
                   <div class="order-stage-stepper" aria-label="Tahapan status pesanan">
                     <div class="order-stage-step ${step1Class}">
                       <span class="stage-num">${isPrep || isDone ? "&#10003;" : "1"}</span>
@@ -2489,16 +2487,15 @@
                     </div>
                   </div>
                 `
-                : ""
-            }
+            : ""
+          }
 
             <div class="order-stage-banner ${stageBannerClass}">
               ${stageBannerText}
             </div>
 
-            ${
-              isDone
-                ? `
+            ${isDone
+            ? `
                   <div style="margin-bottom:10px;">
                     <button
                       type="button"
@@ -2510,7 +2507,7 @@
                     </button>
                   </div>
                 `
-                : `
+            : `
                   <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
                     <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
                       No. WhatsApp Tujuan Konfirmasi:
@@ -2538,7 +2535,7 @@
                     </div>
                   </div>
                 `
-            }
+          }
 
             <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #E6E2D6;">
               <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
