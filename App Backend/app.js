@@ -102,6 +102,18 @@
   let isApplyingHistoryState = false;
   let historyStepSeq = 0;
 
+  // State Khusus Admin Pengelola Kantin
+  const ADMIN_PIN_CODE = "202699";
+  let isAdminPanelUnlocked = false;
+  let isAdminDataLoading = false;
+  let adminPanelState = {
+    merchants: [],
+    orders: [],
+    lastSyncLabel: ""
+  };
+  let landingFooterClicks = 0;
+  let landingFooterClickTimer = null;
+
   function setActiveMerchantSession(merchantId) {
     appState.currentMerchantId = merchantId;
     if (merchantId) {
@@ -255,6 +267,9 @@
       renderMerchantOrders();
       renderMerchantMenuTable();
       renderMerchantHistoryAndOlap();
+    }
+    if (isAdminPanelUnlocked && document.getElementById("view-admin")?.classList.contains("active")) {
+      loadAdminPanelData({ silent: true });
     }
   }
 
@@ -429,6 +444,7 @@
 
   function buildNavHash(snap) {
     if (snap.view === "view-landing") return "#landing";
+    if (snap.view === "view-admin") return "#admin-pengelola";
     if (snap.view === "view-merchant-auth") {
       if (snap.merchantAuthMode === "register") return "#pedagang-daftar";
       if (snap.merchantAuthMode === "login") return "#pedagang-masuk";
@@ -500,10 +516,14 @@
     try {
       document.getElementById("modal-qris-pay")?.classList.remove("open");
       document.getElementById("modal-merchant-receipt")?.classList.remove("open");
+      document.getElementById("modal-admin-qris-zoom")?.classList.remove("open");
+      document.getElementById("modal-admin-reset-pass")?.classList.remove("open");
 
       const view = snap.view || "view-landing";
       if (view === "view-landing") {
         switchMainView("view-landing", { skipHistory: true });
+      } else if (view === "view-admin") {
+        openAdminPanelView({ skipHistory: true });
       } else if (view === "view-buyer") {
         renderBuyerStands();
         updateBuyerOrderBadge();
@@ -549,6 +569,17 @@
   function resolveNavSnapshotFromHash(rawHash) {
     const clean = String(rawHash || "").trim().replace(/^#/, "");
     if (!clean || clean === "landing") return null;
+
+    if (clean === "admin-pengelola") {
+      return {
+        yupien: true,
+        view: "view-admin",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "gateway",
+        merchantTab: "dashboard"
+      };
+    }
 
     if (clean === "pedagang" || clean === "pedagang-login" || clean === "pedagang-gerbang") {
       return {
@@ -669,8 +700,10 @@
 
   function initHistoryNavigation() {
     const initialHash = window.location.hash || "";
-    const isMerchantHash = initialHash.toLowerCase().startsWith("#pedagang");
-    const initialSnap = isMerchantHash ? resolveNavSnapshotFromHash(initialHash) : null;
+    const lowerInitialHash = initialHash.toLowerCase();
+    const isPreservedHash =
+      lowerInitialHash.startsWith("#pedagang") || lowerInitialHash === "#admin-pengelola";
+    const initialSnap = isPreservedHash ? resolveNavSnapshotFromHash(initialHash) : null;
 
     if (initialSnap) {
       if (initialSnap.view === "view-merchant" && appState.currentMerchantId) {
@@ -737,7 +770,7 @@
     } else if (viewId === "view-buyer") {
       updateSafariThemeColor("customer");
       syncCampusMapOnlineState();
-    } else if (viewId === "view-merchant" || viewId === "view-merchant-auth") {
+    } else if (viewId === "view-merchant" || viewId === "view-merchant-auth" || viewId === "view-admin") {
       updateSafariThemeColor("merchant");
     }
     if (!options.skipHistory) {
@@ -4446,9 +4479,537 @@
   }
 
   // =========================================================
+  // 9B. ADMIN PENGELOLA KANTIN (DATABASE CONTROL PANEL)
+  // =========================================================
+  function isValidUploadedQris(rawPhoto) {
+    if (typeof rawPhoto !== "string") return false;
+    const trimmed = rawPhoto.trim();
+    if (trimmed.length < 30) return false;
+    if (trimmed.startsWith("data:image/svg+xml")) return false;
+    return trimmed.startsWith("data:image/") || trimmed.startsWith("http://") || trimmed.startsWith("https://");
+  }
+
+  function renderAdminPinGateState() {
+    const pinGate = document.getElementById("admin-pin-gate");
+    const shell = document.getElementById("admin-dashboard-shell");
+    if (!pinGate || !shell) return;
+
+    if (isAdminPanelUnlocked) {
+      pinGate.classList.remove("active");
+      shell.hidden = false;
+    } else {
+      pinGate.classList.add("active");
+      shell.hidden = true;
+    }
+  }
+
+  function openAdminPanelView(options = {}) {
+    renderAdminPinGateState();
+    switchMainView("view-admin", { skipHistory: options.skipHistory });
+
+    if (isAdminPanelUnlocked) {
+      loadAdminPanelData();
+    } else {
+      const pinInput = document.getElementById("admin-pin-input");
+      if (pinInput) pinInput.value = "";
+      setFieldError("admin-pin-input", "err-admin-pin", "");
+      setTimeout(() => pinInput?.focus(), 100);
+    }
+  }
+
+  function lockAdminPanel() {
+    isAdminPanelUnlocked = false;
+    closeAdminQrisZoomModal();
+    closeAdminResetPassModal();
+    renderAdminPinGateState();
+    const pinInput = document.getElementById("admin-pin-input");
+    if (pinInput) pinInput.value = "";
+    setFieldError("admin-pin-input", "err-admin-pin", "");
+    showToast("Sesi Admin Pengelola telah dikunci.");
+    setTimeout(() => pinInput?.focus(), 100);
+  }
+
+  function handleAdminPinSubmit(evt) {
+    evt.preventDefault();
+    const pinInput = document.getElementById("admin-pin-input");
+    const enteredPin = String(pinInput?.value || "").trim();
+    setFieldError("admin-pin-input", "err-admin-pin", "");
+
+    if (!enteredPin) {
+      setFieldError("admin-pin-input", "err-admin-pin", "Masukkan 6 digit PIN pengelola.");
+      return;
+    }
+
+    if (enteredPin !== ADMIN_PIN_CODE) {
+      setFieldError("admin-pin-input", "err-admin-pin", "PIN Pengelola salah. Akses ditolak.");
+      showToast("PIN Pengelola tidak cocok!", "error");
+      pinInput?.select();
+      return;
+    }
+
+    isAdminPanelUnlocked = true;
+    document.getElementById("form-admin-pin")?.reset();
+    renderAdminPinGateState();
+    showToast("Akses diterima. Selamat datang di Admin Pengelola Kantin.");
+    loadAdminPanelData();
+  }
+
+  async function loadAdminPanelData(options = {}) {
+    if (!db) {
+      showToast("Database Supabase belum dikonfigurasi di app.js.", "error");
+      return;
+    }
+    if (isAdminDataLoading) return;
+    isAdminDataLoading = true;
+
+    const syncLabel = document.getElementById("admin-last-sync-label");
+    if (syncLabel && !options.silent) {
+      syncLabel.textContent = "Menarik data langsung dari Supabase...";
+    }
+
+    try {
+      const [mRes, oRes] = await Promise.all([
+        db.from("merchants").select("*").order("created_at", { ascending: false }),
+        db.from("orders").select("id, merchant_id, status, total, created_at").order("created_at", { ascending: false })
+      ]);
+
+      if (mRes.error) throw mRes.error;
+      if (oRes.error) throw oRes.error;
+
+      adminPanelState.merchants = Array.isArray(mRes.data) ? mRes.data : [];
+      adminPanelState.orders = Array.isArray(oRes.data) ? oRes.data : [];
+      const nowTime = new Intl.DateTimeFormat("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).format(new Date());
+      adminPanelState.lastSyncLabel = `Sinkronisasi langsung Supabase pukul ${nowTime} WIB`;
+
+      renderAdminSummaryStats();
+      renderAdminMerchantList();
+    } catch (err) {
+      console.error("Gagal memuat panel admin:", err);
+      if (syncLabel) {
+        syncLabel.textContent = "Gagal memuat data Supabase: " + err.message;
+      }
+      if (!options.silent) {
+        showToast("Gagal menarik data admin dari Supabase: " + err.message, "error");
+      }
+    } finally {
+      isAdminDataLoading = false;
+    }
+  }
+
+  function renderAdminSummaryStats() {
+    const merchants = adminPanelState.merchants;
+    const orders = adminPanelState.orders;
+
+    const totalStands = merchants.length;
+    const openStands = merchants.filter((m) => Boolean(m.is_open)).length;
+    const closedStands = totalStands - openStands;
+    const totalOrders = orders.length;
+    const validQrisCount = merchants.filter((m) => isValidUploadedQris(m.qris_photo)).length;
+
+    const setElText = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+
+    setElText("admin-stat-total-stands", totalStands);
+    setElText("admin-stat-open-stands", openStands);
+    setElText("admin-stat-closed-meta", `${closedStands} stand sedang tutup`);
+    setElText("admin-stat-total-orders", totalOrders);
+    setElText("admin-stat-valid-qris", validQrisCount);
+    setElText("admin-stat-qris-meta", `${validQrisCount} dari ${totalStands} stand ber-QRIS valid`);
+    setElText("admin-last-sync-label", adminPanelState.lastSyncLabel || "Data live dari Supabase");
+  }
+
+  function renderAdminMerchantList() {
+    const container = document.getElementById("admin-merchant-list");
+    if (!container) return;
+
+    const query = (document.getElementById("admin-search-merchant")?.value || "").trim().toLowerCase();
+    const filterStatus = document.getElementById("admin-filter-status")?.value || "ALL";
+
+    const orderCountMap = {};
+    adminPanelState.orders.forEach((o) => {
+      const mid = o.merchant_id;
+      orderCountMap[mid] = (orderCountMap[mid] || 0) + 1;
+    });
+
+    const filtered = adminPanelState.merchants.filter((m) => {
+      const isOpen = Boolean(m.is_open);
+      const qrisValid = isValidUploadedQris(m.qris_photo);
+
+      if (filterStatus === "OPEN" && !isOpen) return false;
+      if (filterStatus === "CLOSED" && isOpen) return false;
+      if (filterStatus === "QRIS_VALID" && !qrisValid) return false;
+      if (filterStatus === "QRIS_INVALID" && qrisValid) return false;
+
+      if (!query) return true;
+      const haystack = [
+        m.shop_name,
+        m.owner_name,
+        m.lapak,
+        m.area,
+        m.email,
+        m.phone,
+        m.shop_type
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="admin-empty-state">
+          <h4>Tidak ada stand yang sesuai filter</h4>
+          <p>Coba ubah kata kunci pencarian atau pilih filter "Semua Stand".</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((m) => {
+        const isOpen = Boolean(m.is_open);
+        const qrisValid = isValidUploadedQris(m.qris_photo);
+        const orderCount = orderCountMap[m.id] || 0;
+        const ownerImgSrc =
+          (typeof m.owner_photo === "string" && m.owner_photo.trim()) ||
+          createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", m.owner_name || "Pemilik");
+        const qrisImgSrc =
+          (typeof m.qris_photo === "string" && m.qris_photo.trim()) ||
+          createQrisSvg(m.shop_name || "Stand", m.lapak || "-");
+        const waTarget = formatWhatsAppTarget(m.phone);
+        const waPrefill = encodeURIComponent(
+          `Halo ${m.owner_name || "Mitra"} (${m.shop_name || "Stand"}), kami dari Admin Pengelola Kantin YupienClick.`
+        );
+        const waButtonHtml = waTarget
+          ? `<a href="https://wa.me/${waTarget}?text=${waPrefill}" target="_blank" rel="noopener noreferrer" class="btn-admin-wa">Chat WA &rarr;</a>`
+          : `<span class="admin-order-count-pill">No. WA tidak valid</span>`;
+
+        return `
+          <article class="admin-merchant-card">
+            <div class="admin-merchant-head">
+              <div class="admin-merchant-identity">
+                <img src="${escapeHtml(ownerImgSrc)}" alt="Foto ${escapeHtml(m.owner_name || "Pemilik")}" class="admin-owner-photo" />
+                <div class="admin-merchant-title-wrap">
+                  <h4 class="admin-merchant-name">${escapeHtml(m.shop_name || "-")}</h4>
+                  <div class="admin-merchant-submeta">
+                    <span>${escapeHtml(m.area || "-")}</span>
+                    <span>&bull;</span>
+                    <span>${escapeHtml(m.shop_type || "-")}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="admin-status-col">
+                <span class="admin-status-pill ${isOpen ? "is-open" : "is-closed"}">
+                  ${isOpen ? "● BUKA" : "● TUTUP"}
+                </span>
+                <span class="admin-order-count-pill">${orderCount} Pesanan</span>
+              </div>
+            </div>
+
+            <div class="admin-merchant-body">
+              <div class="admin-detail-list">
+                <div class="admin-detail-row">
+                  <span>Nama Pemilik</span>
+                  <strong>${escapeHtml(m.owner_name || "-")}</strong>
+                </div>
+                <div class="admin-detail-row">
+                  <span>Nomor Lapak</span>
+                  <strong>${escapeHtml(m.lapak || "-")}</strong>
+                </div>
+                <div class="admin-detail-row">
+                  <span>Email Akun</span>
+                  <strong>${escapeHtml(m.email || "-")}</strong>
+                </div>
+                <div class="admin-detail-row">
+                  <span>Nomor WhatsApp</span>
+                  <div class="admin-wa-row">
+                    <strong>${escapeHtml(m.phone || "-")}</strong>
+                    ${waButtonHtml}
+                  </div>
+                </div>
+              </div>
+
+              <div class="admin-qris-box">
+                <span class="admin-qris-tag ${qrisValid ? "valid" : "invalid"}">
+                  ${qrisValid ? "QRIS Valid" : "Perlu Audit"}
+                </span>
+                <button type="button" class="admin-qris-thumb-btn" data-admin-zoom-qris="${escapeHtml(m.id)}" title="Klik untuk memperbesar QRIS">
+                  <img src="${escapeHtml(qrisImgSrc)}" alt="QRIS ${escapeHtml(m.shop_name || "Stand")}" class="admin-qris-thumb-img" />
+                </button>
+                <button type="button" class="btn-admin-zoom-qris" data-admin-zoom-qris="${escapeHtml(m.id)}">
+                  Perbesar QRIS
+                </button>
+              </div>
+            </div>
+
+            <div class="admin-merchant-actions">
+              <button type="button" class="btn-admin-toggle-open ${isOpen ? "force-close" : "force-open"}" data-admin-toggle-open="${escapeHtml(m.id)}">
+                ${isOpen ? "Paksa Tutup Stand" : "Paksa Buka Stand"}
+              </button>
+              <button type="button" class="btn-admin-reset-pass" data-admin-reset-pass="${escapeHtml(m.id)}">
+                Reset Password
+              </button>
+            </div>
+          </article>
+        `;
+      })
+      .join("");
+  }
+
+  function openAdminQrisZoomModal(merchantId) {
+    const m = adminPanelState.merchants.find((item) => item.id === merchantId);
+    if (!m) return;
+
+    const modal = document.getElementById("modal-admin-qris-zoom");
+    const titleEl = document.getElementById("admin-qris-modal-title");
+    const metaEl = document.getElementById("admin-qris-modal-meta");
+    const imgEl = document.getElementById("admin-qris-modal-img");
+    const statusEl = document.getElementById("admin-qris-modal-status");
+
+    const qrisValid = isValidUploadedQris(m.qris_photo);
+    const qrisImgSrc =
+      (typeof m.qris_photo === "string" && m.qris_photo.trim()) ||
+      createQrisSvg(m.shop_name || "Stand", m.lapak || "-");
+
+    if (titleEl) titleEl.textContent = `QRIS — ${m.shop_name || "Stand"}`;
+    if (metaEl) {
+      metaEl.textContent = `Pemilik: ${m.owner_name || "-"} • ${m.lapak || "-"} (${m.area || "-"})`;
+    }
+    if (imgEl) {
+      imgEl.src = qrisImgSrc;
+      imgEl.alt = `QRIS Stand ${m.shop_name || ""}`;
+    }
+    if (statusEl) {
+      statusEl.textContent = qrisValid
+        ? "Status Audit: Gambar QRIS asli terunggah di public.merchants (qris_photo)."
+        : "Status Audit: Belum ada gambar QRIS asli (masih kosong atau placeholder).";
+    }
+
+    if (modal) {
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+    }
+  }
+
+  function closeAdminQrisZoomModal() {
+    const modal = document.getElementById("modal-admin-qris-zoom");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  async function handleAdminForceToggleOpen(merchantId, btnEl) {
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+    const m = adminPanelState.merchants.find((item) => item.id === merchantId);
+    if (!m) return;
+
+    const nextOpen = !Boolean(m.is_open);
+    const prevLabel = btnEl ? btnEl.textContent : "";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Memperbarui...";
+    }
+
+    try {
+      const { error } = await db
+        .from("merchants")
+        .update({ is_open: nextOpen })
+        .eq("id", merchantId);
+
+      if (error) {
+        showToast("Gagal memperbarui status stand: " + error.message, "error");
+        return;
+      }
+
+      showToast(`Stand "${m.shop_name}" berhasil diubah menjadi ${nextOpen ? "BUKA" : "TUTUP"}.`);
+      await loadAdminPanelData({ silent: true });
+      await syncAllFromSupabase();
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = prevLabel;
+      }
+    }
+  }
+
+  function openAdminResetPassModal(merchantId) {
+    const m = adminPanelState.merchants.find((item) => item.id === merchantId);
+    if (!m) return;
+
+    const modal = document.getElementById("modal-admin-reset-pass");
+    const infoEl = document.getElementById("admin-reset-target-info");
+    const hiddenId = document.getElementById("admin-reset-merchant-id");
+
+    document.getElementById("form-admin-reset-pass")?.reset();
+    clearErrors([
+      ["admin-reset-new-pass", "err-admin-reset-new-pass"],
+      ["admin-reset-confirm-pass", "err-admin-reset-confirm-pass"]
+    ]);
+
+    if (hiddenId) hiddenId.value = m.id;
+    if (infoEl) {
+      infoEl.innerHTML = `
+        <strong>${escapeHtml(m.shop_name || "-")}</strong><br />
+        Pemilik: ${escapeHtml(m.owner_name || "-")} &bull; Email: ${escapeHtml(m.email || "-")}
+      `;
+    }
+
+    if (modal) {
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      setTimeout(() => document.getElementById("admin-reset-new-pass")?.focus(), 100);
+    }
+  }
+
+  function closeAdminResetPassModal() {
+    const modal = document.getElementById("modal-admin-reset-pass");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    document.getElementById("form-admin-reset-pass")?.reset();
+    clearErrors([
+      ["admin-reset-new-pass", "err-admin-reset-new-pass"],
+      ["admin-reset-confirm-pass", "err-admin-reset-confirm-pass"]
+    ]);
+  }
+
+  async function handleAdminResetPassSubmit(evt) {
+    evt.preventDefault();
+    clearErrors([
+      ["admin-reset-new-pass", "err-admin-reset-new-pass"],
+      ["admin-reset-confirm-pass", "err-admin-reset-confirm-pass"]
+    ]);
+
+    const merchantId = document.getElementById("admin-reset-merchant-id")?.value || "";
+    const newPass = document.getElementById("admin-reset-new-pass")?.value || "";
+    const confirmPass = document.getElementById("admin-reset-confirm-pass")?.value || "";
+    const m = adminPanelState.merchants.find((item) => item.id === merchantId);
+
+    if (!merchantId || !m) {
+      showToast("Data pedagang target tidak ditemukan.", "error");
+      return;
+    }
+
+    let valid = true;
+    if (newPass.length < 6) {
+      setFieldError("admin-reset-new-pass", "err-admin-reset-new-pass", "Password baru minimal 6 karakter.");
+      valid = false;
+    }
+    if (!confirmPass) {
+      setFieldError("admin-reset-confirm-pass", "err-admin-reset-confirm-pass", "Konfirmasi password baru wajib diisi.");
+      valid = false;
+    } else if (newPass !== confirmPass) {
+      setFieldError("admin-reset-confirm-pass", "err-admin-reset-confirm-pass", "Konfirmasi password tidak cocok.");
+      valid = false;
+    }
+    if (!valid) return;
+
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+
+    const submitBtn = document.getElementById("btn-submit-admin-reset");
+    const prevText = submitBtn ? submitBtn.textContent : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan...";
+    }
+
+    try {
+      const { error } = await db
+        .from("merchants")
+        .update({ password: newPass })
+        .eq("id", merchantId);
+
+      if (error) {
+        showToast("Gagal mereset password di Supabase: " + error.message, "error");
+        return;
+      }
+
+      closeAdminResetPassModal();
+      showToast(`Password akun "${m.shop_name}" berhasil diatur ulang di Supabase.`);
+      await loadAdminPanelData({ silent: true });
+      await syncAllFromSupabase();
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevText;
+      }
+    }
+  }
+
+  // =========================================================
   // 10. INISIALISASI EVENT LISTENER UTAMA
   // =========================================================
   function bindAllEvents() {
+    // Pemicu rahasia: 5x klik berturut-turut pada footer Page Awal
+    document.getElementById("landing-secret-footer")?.addEventListener("click", () => {
+      landingFooterClicks += 1;
+      if (landingFooterClickTimer) clearTimeout(landingFooterClickTimer);
+      if (landingFooterClicks >= 5) {
+        landingFooterClicks = 0;
+        openAdminPanelView();
+        return;
+      }
+      landingFooterClickTimer = setTimeout(() => {
+        landingFooterClicks = 0;
+      }, 2500);
+    });
+
+    // Event Listener Admin Pengelola Kantin
+    document.getElementById("form-admin-pin")?.addEventListener("submit", handleAdminPinSubmit);
+    document.getElementById("btn-admin-pin-back-landing")?.addEventListener("click", () => {
+      switchMainView("view-landing");
+    });
+    document.getElementById("btn-admin-back-landing")?.addEventListener("click", () => {
+      switchMainView("view-landing");
+    });
+    document.getElementById("btn-admin-refresh")?.addEventListener("click", () => {
+      loadAdminPanelData();
+    });
+    document.getElementById("btn-admin-lock")?.addEventListener("click", lockAdminPanel);
+    document.getElementById("admin-search-merchant")?.addEventListener("input", renderAdminMerchantList);
+    document.getElementById("admin-filter-status")?.addEventListener("change", renderAdminMerchantList);
+
+    document.getElementById("btn-close-admin-qris-modal")?.addEventListener("click", closeAdminQrisZoomModal);
+    document.getElementById("modal-admin-qris-zoom")?.addEventListener("click", (evt) => {
+      if (evt.target === evt.currentTarget) closeAdminQrisZoomModal();
+    });
+
+    document.getElementById("btn-close-admin-reset-modal")?.addEventListener("click", closeAdminResetPassModal);
+    document.getElementById("btn-cancel-admin-reset")?.addEventListener("click", closeAdminResetPassModal);
+    document.getElementById("modal-admin-reset-pass")?.addEventListener("click", (evt) => {
+      if (evt.target === evt.currentTarget) closeAdminResetPassModal();
+    });
+    document.getElementById("form-admin-reset-pass")?.addEventListener("submit", handleAdminResetPassSubmit);
+
+    document.getElementById("admin-merchant-list")?.addEventListener("click", (evt) => {
+      const zoomBtn = evt.target.closest("[data-admin-zoom-qris]");
+      if (zoomBtn) {
+        openAdminQrisZoomModal(zoomBtn.dataset.adminZoomQris);
+        return;
+      }
+      const toggleBtn = evt.target.closest("[data-admin-toggle-open]");
+      if (toggleBtn) {
+        handleAdminForceToggleOpen(toggleBtn.dataset.adminToggleOpen, toggleBtn);
+        return;
+      }
+      const resetBtn = evt.target.closest("[data-admin-reset-pass]");
+      if (resetBtn) {
+        openAdminResetPassModal(resetBtn.dataset.adminResetPass);
+      }
+    });
+
     document.getElementById("btn-enter-buyer")?.addEventListener("click", () => {
       renderBuyerStands();
       updateBuyerOrderBadge();
@@ -4506,8 +5067,16 @@
     });
 
     document.addEventListener("keydown", (evt) => {
-      if (evt.key === "Escape" && document.getElementById("buyer-cart-drawer")?.classList.contains("open")) {
-        setCartDrawerOpen(false);
+      if (evt.key === "Escape") {
+        if (document.getElementById("buyer-cart-drawer")?.classList.contains("open")) {
+          setCartDrawerOpen(false);
+        }
+        if (document.getElementById("modal-admin-qris-zoom")?.classList.contains("open")) {
+          closeAdminQrisZoomModal();
+        }
+        if (document.getElementById("modal-admin-reset-pass")?.classList.contains("open")) {
+          closeAdminResetPassModal();
+        }
       }
     });
 
