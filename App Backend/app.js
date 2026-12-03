@@ -97,7 +97,7 @@
   let currentMainViewId = "view-landing";
   let currentBuyerSubtab = "home";
   let currentMerchantSubtab = "dashboard";
-  let currentMerchantAuthMode = "register";
+  let currentMerchantAuthMode = "gateway";
   let lastNonMerchantState = { view: "view-buyer", buyerTab: "home", standId: null };
   let isApplyingHistoryState = false;
   let historyStepSeq = 0;
@@ -430,7 +430,10 @@
   function buildNavHash(snap) {
     if (snap.view === "view-landing") return "#landing";
     if (snap.view === "view-merchant-auth") {
-      return snap.merchantAuthMode === "login" ? "#pedagang-login" : "#pedagang-daftar";
+      if (snap.merchantAuthMode === "register") return "#pedagang-daftar";
+      if (snap.merchantAuthMode === "login") return "#pedagang-masuk";
+      if (String(snap.merchantAuthMode || "").startsWith("forgot")) return "#pedagang-lupa-password";
+      return "#pedagang-login";
     }
     if (snap.view === "view-merchant") {
       return `#pedagang-${snap.merchantTab || "dashboard"}`;
@@ -511,12 +514,12 @@
           switchBuyerSubtab(snap.buyerTab || "home", { skipHistory: true });
         }
       } else if (view === "view-merchant-auth") {
-        openMerchantAuthView(snap.merchantAuthMode || "register", { skipHistory: true });
+        openMerchantAuthView(snap.merchantAuthMode || "gateway", { skipHistory: true });
       } else if (view === "view-merchant") {
         if (getActiveMerchant()) {
           enterMerchantPortal(snap.merchantTab || "dashboard", { skipHistory: true });
         } else {
-          openMerchantAuthView("login", { skipHistory: true });
+          openMerchantAuthView("gateway", { skipHistory: true });
         }
       }
     } finally {
@@ -547,7 +550,18 @@
     const clean = String(rawHash || "").trim().replace(/^#/, "");
     if (!clean || clean === "landing") return null;
 
-    if (clean === "pedagang-login" || clean === "portal-masuk") {
+    if (clean === "pedagang" || clean === "pedagang-login" || clean === "pedagang-gerbang") {
+      return {
+        yupien: true,
+        view: "view-merchant-auth",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "gateway",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean === "pedagang-masuk" || clean === "portal-masuk") {
       return {
         yupien: true,
         view: "view-merchant-auth",
@@ -558,13 +572,24 @@
       };
     }
 
-    if (clean === "pedagang-daftar" || clean === "portal-daftar" || clean === "pedagang") {
+    if (clean === "pedagang-daftar" || clean === "portal-daftar") {
       return {
         yupien: true,
         view: "view-merchant-auth",
         buyerTab: "home",
         standId: null,
         merchantAuthMode: "register",
+        merchantTab: "dashboard"
+      };
+    }
+
+    if (clean === "pedagang-lupa-password") {
+      return {
+        yupien: true,
+        view: "view-merchant-auth",
+        buyerTab: "home",
+        standId: null,
+        merchantAuthMode: "forgot-step1",
         merchantTab: "dashboard"
       };
     }
@@ -652,7 +677,7 @@
         pendingInitialHash = initialHash;
       }
       if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
-        openMerchantAuthView("login", { skipHistory: true });
+        openMerchantAuthView("gateway", { skipHistory: true });
       } else {
         applyNavigationSnapshot(initialSnap);
         commitNavHistory(true);
@@ -1656,7 +1681,7 @@
         </div>
       `;
       document.getElementById("btn-empty-goto-merchant")?.addEventListener("click", () => {
-        openMerchantAuthView("register");
+        openMerchantAuthView("gateway");
       });
       return;
     }
@@ -2547,26 +2572,198 @@
   }
 
   // =========================================================
-  // 8. AUTH PEDAGANG (DAFTAR STAND + QRIS 20-200 KB & LOGIN)
+  // 8. AUTH PEDAGANG (GERBANG, SIGN UP, LOGIN & LUPA PASSWORD 3 TAHAP)
   // =========================================================
-  function openMerchantAuthView(defaultMode = "register", options = {}) {
-    const regTab = document.getElementById("tab-btn-register");
-    const logTab = document.getElementById("tab-btn-login");
-    const regForm = document.getElementById("form-merchant-register");
-    const logForm = document.getElementById("form-merchant-login");
+  let merchantRecoveryState = {
+    method: "email",
+    merchantId: null,
+    email: "",
+    phone: "",
+    shopName: "",
+    ownerName: "",
+    contactDisplay: "",
+    otpCode: "",
+    verified: false
+  };
 
-    if (defaultMode === "login") {
-      currentMerchantAuthMode = "login";
-      logTab?.classList.add("active");
-      regTab?.classList.remove("active");
-      logForm?.classList.add("active");
-      regForm?.classList.remove("active");
-    } else {
-      currentMerchantAuthMode = "register";
-      regTab?.classList.add("active");
-      logTab?.classList.remove("active");
-      regForm?.classList.add("active");
-      logForm?.classList.remove("active");
+  function resetMerchantRecoveryState() {
+    merchantRecoveryState = {
+      method: "email",
+      merchantId: null,
+      email: "",
+      phone: "",
+      shopName: "",
+      ownerName: "",
+      contactDisplay: "",
+      otpCode: "",
+      verified: false
+    };
+  }
+
+  function normalizePhoneNumber(raw) {
+    const digits = String(raw || "").replace(/\D/g, "");
+    if (digits.startsWith("62")) {
+      return "0" + digits.slice(2);
+    }
+    return digits;
+  }
+
+  function generateSixDigitOtp() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  function getOtpInputs() {
+    return Array.from(document.querySelectorAll("#otp-digit-grid .otp-digit-input"));
+  }
+
+  function clearOtpInputs() {
+    getOtpInputs().forEach((inp) => {
+      inp.value = "";
+      inp.classList.remove("is-error");
+    });
+    const errEl = document.getElementById("err-forgot-otp");
+    if (errEl) errEl.textContent = "";
+  }
+
+  function getOtpInputValue() {
+    return getOtpInputs().map((inp) => inp.value.replace(/\D/g, "")).join("");
+  }
+
+  function fillOtpInputs(code) {
+    const clean = String(code || "").replace(/\D/g, "").slice(0, 6);
+    const inputs = getOtpInputs();
+    inputs.forEach((inp, idx) => {
+      inp.value = clean[idx] || "";
+      inp.classList.remove("is-error");
+    });
+    const errEl = document.getElementById("err-forgot-otp");
+    if (errEl) errEl.textContent = "";
+    const focusIdx = Math.min(clean.length, inputs.length - 1);
+    inputs[focusIdx]?.focus();
+  }
+
+  function setForgotMethod(method) {
+    const nextMethod = method === "phone" ? "phone" : "email";
+    merchantRecoveryState.method = nextMethod;
+
+    const emailBtn = document.getElementById("btn-forgot-method-email");
+    const phoneBtn = document.getElementById("btn-forgot-method-phone");
+    const labelEl = document.getElementById("forgot-contact-label");
+    const inputEl = document.getElementById("forgot-contact-input");
+    const hintEl = document.getElementById("forgot-contact-hint");
+
+    emailBtn?.classList.toggle("active", nextMethod === "email");
+    emailBtn?.setAttribute("aria-selected", nextMethod === "email" ? "true" : "false");
+    phoneBtn?.classList.toggle("active", nextMethod === "phone");
+    phoneBtn?.setAttribute("aria-selected", nextMethod === "phone" ? "true" : "false");
+
+    if (inputEl) {
+      inputEl.value = "";
+      if (nextMethod === "phone") {
+        inputEl.type = "tel";
+        inputEl.inputMode = "numeric";
+        inputEl.placeholder = "Contoh: 081234567890";
+      } else {
+        inputEl.type = "email";
+        inputEl.inputMode = "email";
+        inputEl.placeholder = "Contoh: warung@kantinkampus.id";
+      }
+    }
+    if (labelEl) {
+      labelEl.innerHTML =
+        nextMethod === "phone"
+          ? 'No. WhatsApp Terdaftar <span class="req">*</span>'
+          : 'Email Pedagang Terdaftar <span class="req">*</span>';
+    }
+    if (hintEl) {
+      hintEl.textContent =
+        nextMethod === "phone"
+          ? "Masukkan nomor WhatsApp (08...) yang terdaftar pada akun stand Anda."
+          : "Sistem akan memeriksa apakah email ini terdaftar di database pedagang.";
+    }
+    setFieldError("forgot-contact-input", "err-forgot-contact", "");
+  }
+
+  function renderOtpSimulationBanner() {
+    const labelEl = document.getElementById("forgot-otp-sim-label");
+    const codeEl = document.getElementById("forgot-otp-sim-code");
+    if (labelEl) {
+      labelEl.textContent = `Kode OTP terkirim ke ${merchantRecoveryState.contactDisplay}:`;
+    }
+    if (codeEl) {
+      codeEl.textContent = merchantRecoveryState.otpCode || "------";
+    }
+  }
+
+  function openMerchantAuthView(defaultMode = "gateway", options = {}) {
+    let mode = defaultMode || "gateway";
+    const validModes = ["gateway", "register", "login", "forgot-step1", "forgot-step2", "forgot-step3"];
+    if (!validModes.includes(mode)) mode = "gateway";
+
+    if (mode === "forgot-step2" && (!merchantRecoveryState.merchantId || !merchantRecoveryState.otpCode)) {
+      mode = "forgot-step1";
+    }
+    if (mode === "forgot-step3" && (!merchantRecoveryState.merchantId || !merchantRecoveryState.verified)) {
+      mode = "forgot-step1";
+    }
+
+    currentMerchantAuthMode = mode;
+
+    const screenMap = {
+      gateway: "merchant-auth-gateway",
+      register: "form-merchant-register",
+      login: "form-merchant-login",
+      "forgot-step1": "form-forgot-step1",
+      "forgot-step2": "form-forgot-step2",
+      "forgot-step3": "form-forgot-step3"
+    };
+
+    document.querySelectorAll("#view-merchant-auth .auth-screen").forEach((el) => {
+      el.classList.remove("active");
+    });
+    const activeEl = document.getElementById(screenMap[mode]);
+    if (activeEl) activeEl.classList.add("active");
+
+    const backLandingBtn = document.getElementById("btn-auth-back-landing");
+    const backGatewayBtn = document.getElementById("btn-auth-back-gateway");
+    if (backLandingBtn) {
+      backLandingBtn.style.display = mode === "gateway" ? "inline-flex" : "none";
+    }
+    if (backGatewayBtn) {
+      backGatewayBtn.style.display = mode === "gateway" ? "none" : "inline-flex";
+    }
+
+    const gatewayNotice = document.getElementById("auth-gateway-notice");
+    if (gatewayNotice) {
+      if (mode === "gateway" && options.noticeText) {
+        gatewayNotice.textContent = options.noticeText;
+        gatewayNotice.style.display = "block";
+      } else {
+        gatewayNotice.textContent = "";
+        gatewayNotice.style.display = "none";
+      }
+    }
+
+    const loginNotice = document.getElementById("auth-login-notice");
+    if (loginNotice) {
+      if (mode === "login" && options.noticeText) {
+        loginNotice.textContent = options.noticeText;
+        loginNotice.style.display = "block";
+      } else {
+        loginNotice.textContent = "";
+        loginNotice.style.display = "none";
+      }
+    }
+
+    if (mode === "forgot-step1") {
+      setForgotMethod(merchantRecoveryState.method || "email");
+    } else if (mode === "forgot-step2") {
+      renderOtpSimulationBanner();
+    } else if (mode === "forgot-step3") {
+      const badgeEl = document.getElementById("forgot-verified-badge");
+      if (badgeEl) {
+        badgeEl.textContent = `Akun terverifikasi: ${merchantRecoveryState.shopName} (${merchantRecoveryState.email})`;
+      }
     }
 
     switchMainView("view-merchant-auth", { skipHistory: options.skipHistory });
@@ -2633,7 +2830,7 @@
       setFieldError("reg-email", "err-reg-email", "Masukkan alamat email yang valid.");
       valid = false;
     } else if (appState.merchants.some((m) => m.email.toLowerCase() === email)) {
-      setFieldError("reg-email", "err-reg-email", "Email sudah terdaftar. Silakan masuk di tab Masuk Pedagang.");
+      setFieldError("reg-email", "err-reg-email", "Email sudah terdaftar. Silakan masuk melalui halaman Login.");
       valid = false;
     }
     if (!password || password.length < 6) {
@@ -2685,11 +2882,12 @@
       return;
     }
 
-    setActiveMerchantSession(newId);
     document.getElementById("form-merchant-register").reset();
     await syncAllFromSupabase();
-    showToast(`Stand "${shopName}" berhasil terdaftar! Silakan tambahkan menu makanan/minuman Anda.`);
-    enterMerchantPortal("menu");
+    showToast(`Stand "${shopName}" berhasil didaftarkan! Silakan pilih Login untuk masuk.`);
+    openMerchantAuthView("gateway", {
+      noticeText: `Pendaftaran stand "${shopName}" berhasil disimpan! Silakan pilih Login (Masuk Akun) untuk masuk ke Dashboard Pedagang.`
+    });
   }
 
   async function handleMerchantLogin(evt) {
@@ -2736,6 +2934,277 @@
     enterMerchantPortal("dashboard");
   }
 
+  async function handleForgotStep1Submit(evt) {
+    evt.preventDefault();
+    setFieldError("forgot-contact-input", "err-forgot-contact", "");
+
+    const rawInput = document.getElementById("forgot-contact-input")?.value.trim() || "";
+    const method = merchantRecoveryState.method || "email";
+
+    if (method === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawInput)) {
+        setFieldError("forgot-contact-input", "err-forgot-contact", "Masukkan alamat email terdaftar yang valid.");
+        return;
+      }
+    } else {
+      const normalized = normalizePhoneNumber(rawInput);
+      if (!/^08\d{8,12}$/.test(normalized)) {
+        setFieldError("forgot-contact-input", "err-forgot-contact", "Masukkan No. WhatsApp terdaftar yang valid (diawali 08, 10–14 digit).");
+        return;
+      }
+    }
+
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+
+    const submitBtn = document.getElementById("btn-forgot-send-otp");
+    const originalBtnText = submitBtn?.innerHTML;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Memeriksa akun di database...";
+    }
+
+    try {
+      const { data: merchantsData, error } = await db
+        .from("merchants")
+        .select("id, email, phone, owner_name, shop_name");
+
+      if (error) {
+        showToast("Gagal memeriksa data pedagang: " + error.message, "error");
+        return;
+      }
+
+      const list = Array.isArray(merchantsData) ? merchantsData : [];
+      let matched = null;
+
+      if (method === "email") {
+        const targetEmail = rawInput.toLowerCase();
+        matched = list.find((m) => String(m.email || "").trim().toLowerCase() === targetEmail) || null;
+      } else {
+        const targetPhone = normalizePhoneNumber(rawInput);
+        matched = list.find((m) => normalizePhoneNumber(m.phone) === targetPhone) || null;
+      }
+
+      if (!matched) {
+        const errMsg =
+          method === "email"
+            ? "Email tersebut tidak terdaftar di Portal Pedagang."
+            : "No. WhatsApp tersebut tidak terdaftar di Portal Pedagang.";
+        setFieldError("forgot-contact-input", "err-forgot-contact", errMsg);
+        showToast(errMsg, "error");
+        return;
+      }
+
+      const otpCode = generateSixDigitOtp();
+      const contactDisplay = method === "email" ? matched.email : matched.phone;
+
+      merchantRecoveryState = {
+        method,
+        merchantId: matched.id,
+        email: matched.email,
+        phone: matched.phone,
+        shopName: matched.shop_name,
+        ownerName: matched.owner_name,
+        contactDisplay,
+        otpCode,
+        verified: false
+      };
+
+      clearOtpInputs();
+      renderOtpSimulationBanner();
+      showToast(`Kode OTP terkirim ke ${contactDisplay}: ${otpCode}`);
+      openMerchantAuthView("forgot-step2");
+      setTimeout(() => document.getElementById("otp-digit-0")?.focus(), 120);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        if (originalBtnText) submitBtn.innerHTML = originalBtnText;
+      }
+    }
+  }
+
+  function handleForgotResendOtp() {
+    if (!merchantRecoveryState.merchantId) {
+      openMerchantAuthView("forgot-step1");
+      return;
+    }
+    const newOtp = generateSixDigitOtp();
+    merchantRecoveryState.otpCode = newOtp;
+    merchantRecoveryState.verified = false;
+    clearOtpInputs();
+    renderOtpSimulationBanner();
+    showToast(`Kode OTP baru terkirim ke ${merchantRecoveryState.contactDisplay}: ${newOtp}`);
+    document.getElementById("otp-digit-0")?.focus();
+  }
+
+  function handleForgotStep2Submit(evt) {
+    evt.preventDefault();
+    const errEl = document.getElementById("err-forgot-otp");
+    if (errEl) errEl.textContent = "";
+    getOtpInputs().forEach((inp) => inp.classList.remove("is-error"));
+
+    if (!merchantRecoveryState.merchantId || !merchantRecoveryState.otpCode) {
+      showToast("Sesi pemulihan tidak ditemukan. Silakan ulangi dari Tahap 1.", "error");
+      openMerchantAuthView("forgot-step1");
+      return;
+    }
+
+    const enteredOtp = getOtpInputValue();
+    if (enteredOtp.length < 6) {
+      getOtpInputs().forEach((inp) => {
+        if (!inp.value) inp.classList.add("is-error");
+      });
+      if (errEl) errEl.textContent = "Masukkan lengkap 6 digit kode OTP.";
+      showToast("Kode OTP harus terdiri dari 6 digit angka.", "error");
+      return;
+    }
+
+    if (enteredOtp !== merchantRecoveryState.otpCode) {
+      getOtpInputs().forEach((inp) => inp.classList.add("is-error"));
+      if (errEl) errEl.textContent = "Kode OTP tidak sesuai. Periksa kembali kode pada banner atau klik Kirim Ulang OTP.";
+      showToast("Kode OTP salah! Silakan coba lagi.", "error");
+      return;
+    }
+
+    merchantRecoveryState.verified = true;
+    document.getElementById("form-forgot-step3")?.reset();
+    clearErrors([
+      ["forgot-new-pass", "err-forgot-new-pass"],
+      ["forgot-confirm-pass", "err-forgot-confirm-pass"]
+    ]);
+    showToast("Verifikasi OTP berhasil! Silakan buat password baru Anda.");
+    openMerchantAuthView("forgot-step3");
+    setTimeout(() => document.getElementById("forgot-new-pass")?.focus(), 120);
+  }
+
+  async function handleForgotStep3Submit(evt) {
+    evt.preventDefault();
+    clearErrors([
+      ["forgot-new-pass", "err-forgot-new-pass"],
+      ["forgot-confirm-pass", "err-forgot-confirm-pass"]
+    ]);
+
+    if (!merchantRecoveryState.verified || !merchantRecoveryState.merchantId) {
+      showToast("Sesi verifikasi OTP belum valid. Silakan ulangi pemulihan akun.", "error");
+      openMerchantAuthView("forgot-step1");
+      return;
+    }
+
+    const newPassword = document.getElementById("forgot-new-pass")?.value || "";
+    const confirmPassword = document.getElementById("forgot-confirm-pass")?.value || "";
+
+    let valid = true;
+    if (newPassword.length < 6) {
+      setFieldError("forgot-new-pass", "err-forgot-new-pass", "Password baru minimal 6 karakter.");
+      valid = false;
+    }
+    if (!confirmPassword) {
+      setFieldError("forgot-confirm-pass", "err-forgot-confirm-pass", "Konfirmasi password baru wajib diisi.");
+      valid = false;
+    } else if (newPassword !== confirmPassword) {
+      setFieldError("forgot-confirm-pass", "err-forgot-confirm-pass", "Konfirmasi password tidak cocok dengan password baru.");
+      valid = false;
+    }
+
+    if (!valid) {
+      showToast("Periksa kembali password baru yang Anda masukkan.", "error");
+      return;
+    }
+
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+
+    const saveBtn = document.getElementById("btn-forgot-save-pass");
+    const originalBtnText = saveBtn?.innerHTML;
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Menyimpan password baru...";
+    }
+
+    try {
+      const { error } = await db
+        .from("merchants")
+        .update({ password: newPassword })
+        .eq("id", merchantRecoveryState.merchantId);
+
+      if (error) {
+        showToast("Gagal memperbarui password di Supabase: " + error.message, "error");
+        return;
+      }
+
+      const verifiedEmail = merchantRecoveryState.email;
+      const shopName = merchantRecoveryState.shopName;
+
+      resetMerchantRecoveryState();
+      document.getElementById("form-forgot-step1")?.reset();
+      document.getElementById("form-forgot-step2")?.reset();
+      document.getElementById("form-forgot-step3")?.reset();
+      clearOtpInputs();
+
+      await syncAllFromSupabase();
+
+      const loginEmailInput = document.getElementById("login-email");
+      const loginPassInput = document.getElementById("login-pass");
+      if (loginEmailInput) loginEmailInput.value = verifiedEmail;
+      if (loginPassInput) loginPassInput.value = "";
+
+      showToast(`Password akun "${shopName}" berhasil diperbarui! Silakan login dengan password baru.`);
+      openMerchantAuthView("login", {
+        noticeText: `Password untuk stand "${shopName}" berhasil diperbarui. Silakan masuk menggunakan password baru Anda.`
+      });
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        if (originalBtnText) saveBtn.innerHTML = originalBtnText;
+      }
+    }
+  }
+
+  function bindOtpInputEvents() {
+    const inputs = getOtpInputs();
+    if (!inputs.length) return;
+
+    inputs.forEach((inp, idx) => {
+      inp.addEventListener("input", () => {
+        const digits = inp.value.replace(/\D/g, "");
+        inp.classList.remove("is-error");
+        const errEl = document.getElementById("err-forgot-otp");
+        if (errEl) errEl.textContent = "";
+
+        if (digits.length > 1) {
+          fillOtpInputs(digits);
+          return;
+        }
+        inp.value = digits;
+        if (digits && idx < inputs.length - 1) {
+          inputs[idx + 1].focus();
+        }
+      });
+
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !inp.value && idx > 0) {
+          inputs[idx - 1].focus();
+          inputs[idx - 1].value = "";
+        } else if (e.key === "ArrowLeft" && idx > 0) {
+          inputs[idx - 1].focus();
+        } else if (e.key === "ArrowRight" && idx < inputs.length - 1) {
+          inputs[idx + 1].focus();
+        }
+      });
+
+      inp.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const pasted = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+        const digits = pasted.replace(/\D/g, "").slice(0, 6);
+        if (digits) fillOtpInputs(digits);
+      });
+    });
+  }
+
   function getActiveMerchant() {
     return appState.merchants.find((m) => m.id === appState.currentMerchantId) || null;
   }
@@ -2769,13 +3238,13 @@
     setMerchantSidebarOpen(false);
     setActiveMerchantSession(null);
     showToast("Anda telah keluar dari Portal Tenant.");
-    openMerchantAuthView("login");
+    openMerchantAuthView("gateway");
   }
 
   function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
     const merchant = getActiveMerchant();
     if (!merchant) {
-      openMerchantAuthView("register", options);
+      openMerchantAuthView("gateway", options);
       return;
     }
 
@@ -3990,7 +4459,7 @@
       if (getActiveMerchant()) {
         enterMerchantPortal("dashboard");
       } else {
-        openMerchantAuthView("register");
+        openMerchantAuthView("gateway");
       }
     });
 
@@ -4002,7 +4471,7 @@
       if (getActiveMerchant()) {
         enterMerchantPortal("dashboard");
       } else {
-        openMerchantAuthView("register");
+        openMerchantAuthView("gateway");
       }
     });
 
@@ -4150,11 +4619,12 @@
     document.getElementById("btn-close-qris-modal")?.addEventListener("click", closeQrisModalByUser);
     document.getElementById("btn-cancel-qris")?.addEventListener("click", closeQrisModalByUser);
 
-    document.getElementById("btn-auth-back-buyer")?.addEventListener("click", () => {
-      renderBuyerStands();
-      updateBuyerOrderBadge();
-      switchBuyerSubtab("home", { skipHistory: true });
-      switchMainView("view-buyer");
+    document.getElementById("btn-auth-back-landing")?.addEventListener("click", () => {
+      switchMainView("view-landing");
+    });
+
+    document.getElementById("btn-auth-back-gateway")?.addEventListener("click", () => {
+      openMerchantAuthView("gateway");
     });
 
     document.getElementById("btn-auth-logo-back")?.addEventListener("click", navigateBackFromMerchant);
@@ -4169,23 +4639,53 @@
       setMerchantSidebarOpen(false);
     });
 
-    document.getElementById("tab-btn-register")?.addEventListener("click", () => {
-      currentMerchantAuthMode = "register";
-      document.getElementById("tab-btn-register").classList.add("active");
-      document.getElementById("tab-btn-login").classList.remove("active");
-      document.getElementById("form-merchant-register").classList.add("active");
-      document.getElementById("form-merchant-login").classList.remove("active");
-      commitNavHistory(false);
+    // Navigasi Gerbang Portal Pedagang
+    document.getElementById("btn-gateway-signup")?.addEventListener("click", () => {
+      openMerchantAuthView("register");
+    });
+    document.getElementById("btn-gateway-login")?.addEventListener("click", () => {
+      openMerchantAuthView("login");
+    });
+    document.getElementById("link-gateway-signup")?.addEventListener("click", () => {
+      openMerchantAuthView("register");
+    });
+    document.getElementById("link-gateway-login")?.addEventListener("click", () => {
+      openMerchantAuthView("login");
+    });
+    document.getElementById("link-gateway-forgot")?.addEventListener("click", () => {
+      resetMerchantRecoveryState();
+      openMerchantAuthView("forgot-step1");
+    });
+    document.getElementById("link-register-to-login")?.addEventListener("click", () => {
+      openMerchantAuthView("login");
+    });
+    document.getElementById("link-login-to-register")?.addEventListener("click", () => {
+      openMerchantAuthView("register");
+    });
+    document.getElementById("link-login-forgot")?.addEventListener("click", () => {
+      resetMerchantRecoveryState();
+      openMerchantAuthView("forgot-step1");
     });
 
-    document.getElementById("tab-btn-login")?.addEventListener("click", () => {
-      currentMerchantAuthMode = "login";
-      document.getElementById("tab-btn-login").classList.add("active");
-      document.getElementById("tab-btn-register").classList.remove("active");
-      document.getElementById("form-merchant-login").classList.add("active");
-      document.getElementById("form-merchant-register").classList.remove("active");
-      commitNavHistory(false);
+    // Alur Lupa Password 3 Tahap
+    document.querySelectorAll(".forgot-method-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setForgotMethod(btn.dataset.forgotMethod);
+      });
     });
+    document.getElementById("form-forgot-step1")?.addEventListener("submit", handleForgotStep1Submit);
+    document.getElementById("form-forgot-step2")?.addEventListener("submit", handleForgotStep2Submit);
+    document.getElementById("form-forgot-step3")?.addEventListener("submit", handleForgotStep3Submit);
+    document.getElementById("btn-forgot-resend-otp")?.addEventListener("click", handleForgotResendOtp);
+    document.getElementById("btn-otp-autofill")?.addEventListener("click", () => {
+      if (merchantRecoveryState.otpCode) {
+        fillOtpInputs(merchantRecoveryState.otpCode);
+      }
+    });
+    document.getElementById("btn-forgot-back-step1")?.addEventListener("click", () => {
+      openMerchantAuthView("forgot-step1");
+    });
+    bindOtpInputEvents();
 
     document.querySelectorAll(".btn-toggle-pass").forEach((btn) => {
       btn.addEventListener("click", () => {

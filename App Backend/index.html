@@ -608,19 +608,84 @@
 
       <div class="auth-right-panel">
         <div class="auth-form-wrapper">
-          <button type="button" id="btn-auth-back-buyer" class="btn-text-back">
-            &larr; Kembali ke Halaman Pembeli
-          </button>
-
-          <div class="auth-tab-switcher">
-            <button type="button" id="tab-btn-register" class="auth-tab active">Daftar Stand Baru</button>
-            <button type="button" id="tab-btn-login" class="auth-tab">Masuk Pedagang</button>
+          <div class="auth-top-nav">
+            <button type="button" id="btn-auth-back-landing" class="btn-text-back">
+              &larr; Kembali ke Page Awal
+            </button>
+            <button type="button" id="btn-auth-back-gateway" class="btn-text-back btn-back-gateway" style="display: none;">
+              &larr; Kembali ke Gerbang Portal
+            </button>
           </div>
 
-          <!-- FORM REGISTRASI PEDAGANG BARU -->
-          <form id="form-merchant-register" class="auth-form active" novalidate autocomplete="off">
+          <!-- 1. HALAMAN GERBANG PORTAL PEDAGANG -->
+          <div id="merchant-auth-gateway" class="auth-screen auth-glass-card auth-gateway-card active">
+            <div class="auth-gateway-badge">
+              <span class="gateway-badge-dot"></span>
+              PORTAL PEDAGANG &bull; YUPIEN CLICK!
+            </div>
+
+            <div class="auth-gateway-header">
+              <h3>Gerbang Portal Pedagang</h3>
+              <p class="auth-sub">
+                Pilih tindakan untuk mendaftarkan stand kantin baru atau masuk ke dashboard tenant Anda.
+              </p>
+            </div>
+
+            <div id="auth-gateway-notice" class="auth-inline-notice" role="status" aria-live="polite" style="display: none;"></div>
+
+            <div class="auth-gateway-actions">
+              <button type="button" id="btn-gateway-signup" class="btn-gateway-primary">
+                <span class="btn-gateway-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <line x1="19" y1="8" x2="19" y2="14"></line>
+                    <line x1="22" y1="11" x2="16" y2="11"></line>
+                  </svg>
+                </span>
+                <span class="btn-gateway-copy">
+                  <strong>Sign Up (Daftar Akun)</strong>
+                  <small>Buka akun stand &amp; unggah QRIS baru</small>
+                </span>
+                <span class="btn-gateway-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+
+              <button type="button" id="btn-gateway-login" class="btn-gateway-secondary">
+                <span class="btn-gateway-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                  </svg>
+                </span>
+                <span class="btn-gateway-copy">
+                  <strong>Login (Masuk Akun)</strong>
+                  <small>Kelola pesanan &amp; menu stand Anda</small>
+                </span>
+                <span class="btn-gateway-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+            </div>
+
+            <div class="auth-gateway-divider"></div>
+
+            <div class="auth-gateway-links">
+              <p class="auth-gateway-prompt">
+                Sudah punya akun?
+                <button type="button" id="link-gateway-signup" class="auth-inline-link">Belum</button>
+                <span class="auth-link-sep" aria-hidden="true">&bull;</span>
+                <button type="button" id="link-gateway-login" class="auth-inline-link">Sudah</button>
+              </p>
+              <p class="auth-gateway-forgot-wrap">
+                <button type="button" id="link-gateway-forgot" class="auth-forgot-link">Lupa Password akun?</button>
+              </p>
+            </div>
+          </div>
+
+          <!-- 2. FORM REGISTRASI PEDAGANG BARU (SIGN UP) -->
+          <form id="form-merchant-register" class="auth-screen auth-glass-card auth-form" novalidate autocomplete="off">
+            <div class="auth-step-kicker">SIGN UP &bull; PENDAFTARAN STAND BARU</div>
             <h3>Daftarkan Stand Kantin Anda</h3>
-            <p class="auth-sub">Buat akun sendiri, unggah QRIS stand (20–200 KB), dan tambahkan menu Anda.</p>
+            <p class="auth-sub">Buat akun stand Anda, unggah QRIS (20–200 KB), lalu masuk melalui halaman Login.</p>
 
             <div class="form-row-2">
               <div class="form-group">
@@ -705,13 +770,21 @@
               </div>
             </div>
 
-            <button type="submit" class="btn-primary btn-block">Daftar & Buka Portal Stand &rarr;</button>
+            <button type="submit" class="btn-primary btn-block">Daftar Akun Stand &rarr;</button>
+
+            <p class="auth-form-footer-note">
+              Sudah punya akun?
+              <button type="button" id="link-register-to-login" class="auth-inline-link">Login di sini</button>
+            </p>
           </form>
 
-          <!-- FORM LOGIN PEDAGANG -->
-          <form id="form-merchant-login" class="auth-form" novalidate autocomplete="off">
+          <!-- 3. FORM LOGIN PEDAGANG -->
+          <form id="form-merchant-login" class="auth-screen auth-glass-card auth-form" novalidate autocomplete="off">
+            <div class="auth-step-kicker">LOGIN &bull; MASUK AKUN TENANT</div>
             <h3>Masuk ke Portal Pedagang</h3>
-            <p class="auth-sub">Gunakan email dan kata sandi stand Anda untuk melihat pesanan toko Anda.</p>
+            <p class="auth-sub">Gunakan email dan kata sandi stand Anda untuk masuk ke Dashboard Pedagang.</p>
+
+            <div id="auth-login-notice" class="auth-inline-notice" role="status" aria-live="polite" style="display: none;"></div>
 
             <div class="form-group">
               <label for="login-email">Email Pedagang <span class="req">*</span></label>
@@ -721,7 +794,10 @@
             </div>
 
             <div class="form-group">
-              <label for="login-pass">Kata Sandi <span class="req">*</span></label>
+              <div class="auth-label-row">
+                <label for="login-pass">Kata Sandi <span class="req">*</span></label>
+                <button type="button" id="link-login-forgot" class="auth-forgot-link auth-forgot-inline">Lupa Password akun?</button>
+              </div>
               <div class="password-input-wrap">
                 <input type="password" id="login-pass" class="input-control" placeholder="Masukkan kata sandi"
                   required />
@@ -730,7 +806,130 @@
               <small class="field-error" id="err-login-pass"></small>
             </div>
 
-            <button type="submit" class="btn-primary btn-block">Masuk ke Portal Tenant &rarr;</button>
+            <button type="submit" class="btn-primary btn-block">Masuk ke Dashboard Pedagang &rarr;</button>
+
+            <p class="auth-form-footer-note">
+              Belum punya akun stand?
+              <button type="button" id="link-login-to-register" class="auth-inline-link">Sign Up di sini</button>
+            </p>
+          </form>
+
+          <!-- 4A. LUPA PASSWORD TAHAP 1: FORMULIR DATA DIRI -->
+          <form id="form-forgot-step1" class="auth-screen auth-glass-card auth-form" novalidate autocomplete="off">
+            <div class="forgot-stepper" aria-label="Tahapan pemulihan password">
+              <div class="forgot-step-pill active"><span>1</span> Data Diri</div>
+              <div class="forgot-step-line"></div>
+              <div class="forgot-step-pill"><span>2</span> Verifikasi OTP</div>
+              <div class="forgot-step-line"></div>
+              <div class="forgot-step-pill"><span>3</span> Password Baru</div>
+            </div>
+
+            <div class="auth-step-kicker">TAHAP 1 DARI 3 &bull; IDENTIFIKASI AKUN</div>
+            <h3>Lupa Password Akun</h3>
+            <p class="auth-sub">Masukkan Email atau No. WhatsApp yang terdaftar pada stand Anda untuk menerima kode OTP.</p>
+
+            <div class="forgot-method-switcher" role="tablist" aria-label="Metode pencarian akun">
+              <button type="button" id="btn-forgot-method-email" class="forgot-method-btn active" data-forgot-method="email" role="tab" aria-selected="true">
+                Email Terdaftar
+              </button>
+              <button type="button" id="btn-forgot-method-phone" class="forgot-method-btn" data-forgot-method="phone" role="tab" aria-selected="false">
+                No. WhatsApp
+              </button>
+            </div>
+
+            <div class="form-group">
+              <label for="forgot-contact-input" id="forgot-contact-label">Email Pedagang Terdaftar <span class="req">*</span></label>
+              <input type="email" id="forgot-contact-input" class="input-control" placeholder="Contoh: warung@kantinkampus.id" required />
+              <small class="field-hint" id="forgot-contact-hint">Sistem akan memeriksa apakah email ini terdaftar di database pedagang.</small>
+              <small class="field-error" id="err-forgot-contact"></small>
+            </div>
+
+            <button type="submit" id="btn-forgot-send-otp" class="btn-primary btn-block">Cek Akun &amp; Kirim Kode OTP &rarr;</button>
+          </form>
+
+          <!-- 4B. LUPA PASSWORD TAHAP 2: VERIFIKASI KODE OTP -->
+          <form id="form-forgot-step2" class="auth-screen auth-glass-card auth-form" novalidate autocomplete="off">
+            <div class="forgot-stepper" aria-label="Tahapan pemulihan password">
+              <div class="forgot-step-pill done"><span>&#10003;</span> Data Diri</div>
+              <div class="forgot-step-line done"></div>
+              <div class="forgot-step-pill active"><span>2</span> Verifikasi OTP</div>
+              <div class="forgot-step-line"></div>
+              <div class="forgot-step-pill"><span>3</span> Password Baru</div>
+            </div>
+
+            <div class="auth-step-kicker">TAHAP 2 DARI 3 &bull; VERIFIKASI OTP</div>
+            <h3>Verifikasi Kode OTP</h3>
+            <p class="auth-sub">Masukkan 6 digit kode OTP yang telah dikirimkan untuk memverifikasi kepemilikan akun Anda.</p>
+
+            <div id="forgot-otp-sim-banner" class="otp-sim-banner" role="status" aria-live="polite">
+              <div class="otp-sim-header">
+                <span class="otp-sim-badge">SIMULASI OTP</span>
+                <button type="button" id="btn-otp-autofill" class="btn-otp-autofill">Isi Otomatis</button>
+              </div>
+              <p class="otp-sim-text">
+                <span id="forgot-otp-sim-label">Kode OTP terkirim:</span>
+                <strong id="forgot-otp-sim-code" class="otp-code-pill">------</strong>
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label for="otp-digit-0">Masukkan 6 Digit Kode OTP <span class="req">*</span></label>
+              <div class="otp-digit-grid" id="otp-digit-grid">
+                <input type="text" id="otp-digit-0" class="otp-digit-input" data-otp-idx="0" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit OTP 1" />
+                <input type="text" id="otp-digit-1" class="otp-digit-input" data-otp-idx="1" inputmode="numeric" maxlength="1" aria-label="Digit OTP 2" />
+                <input type="text" id="otp-digit-2" class="otp-digit-input" data-otp-idx="2" inputmode="numeric" maxlength="1" aria-label="Digit OTP 3" />
+                <input type="text" id="otp-digit-3" class="otp-digit-input" data-otp-idx="3" inputmode="numeric" maxlength="1" aria-label="Digit OTP 4" />
+                <input type="text" id="otp-digit-4" class="otp-digit-input" data-otp-idx="4" inputmode="numeric" maxlength="1" aria-label="Digit OTP 5" />
+                <input type="text" id="otp-digit-5" class="otp-digit-input" data-otp-idx="5" inputmode="numeric" maxlength="1" aria-label="Digit OTP 6" />
+              </div>
+              <small class="field-error" id="err-forgot-otp"></small>
+            </div>
+
+            <div class="otp-action-stack">
+              <button type="submit" id="btn-forgot-verify-otp" class="btn-primary btn-block">Verifikasi OTP &rarr;</button>
+              <button type="button" id="btn-forgot-resend-otp" class="btn-otp-resend btn-block">Kirim Ulang OTP</button>
+            </div>
+
+            <p class="auth-form-footer-note">
+              <button type="button" id="btn-forgot-back-step1" class="auth-inline-link">&larr; Ubah Email / No. WhatsApp</button>
+            </p>
+          </form>
+
+          <!-- 4C. LUPA PASSWORD TAHAP 3: BUAT PASSWORD BARU AKUN -->
+          <form id="form-forgot-step3" class="auth-screen auth-glass-card auth-form" novalidate autocomplete="off">
+            <div class="forgot-stepper" aria-label="Tahapan pemulihan password">
+              <div class="forgot-step-pill done"><span>&#10003;</span> Data Diri</div>
+              <div class="forgot-step-line done"></div>
+              <div class="forgot-step-pill done"><span>&#10003;</span> Verifikasi OTP</div>
+              <div class="forgot-step-line done"></div>
+              <div class="forgot-step-pill active"><span>3</span> Password Baru</div>
+            </div>
+
+            <div class="auth-step-kicker">TAHAP 3 DARI 3 &bull; KEAMANAN AKUN</div>
+            <h3>Buat Password Baru Akun</h3>
+            <p class="auth-sub">Kode OTP terverifikasi. Silakan buat kata sandi baru untuk akun stand Anda.</p>
+
+            <div id="forgot-verified-badge" class="auth-verified-badge"></div>
+
+            <div class="form-group">
+              <label for="forgot-new-pass">Password Baru (Min. 6 Karakter) <span class="req">*</span></label>
+              <div class="password-input-wrap">
+                <input type="password" id="forgot-new-pass" class="input-control" placeholder="Minimal 6 karakter" minlength="6" required />
+                <button type="button" class="btn-toggle-pass" data-target="forgot-new-pass">Lihat</button>
+              </div>
+              <small class="field-error" id="err-forgot-new-pass"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="forgot-confirm-pass">Konfirmasi Password Baru <span class="req">*</span></label>
+              <div class="password-input-wrap">
+                <input type="password" id="forgot-confirm-pass" class="input-control" placeholder="Ulangi password baru" minlength="6" required />
+                <button type="button" class="btn-toggle-pass" data-target="forgot-confirm-pass">Lihat</button>
+              </div>
+              <small class="field-error" id="err-forgot-confirm-pass"></small>
+            </div>
+
+            <button type="submit" id="btn-forgot-save-pass" class="btn-primary btn-block">Simpan Password Baru &rarr;</button>
           </form>
         </div>
       </div>
