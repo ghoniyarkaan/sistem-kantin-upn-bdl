@@ -402,10 +402,38 @@
     };
   }
 
+  let cachedThemeColorMeta = null;
+
+  function updateSafariThemeColor(pageType) {
+    if (!cachedThemeColorMeta) {
+      cachedThemeColorMeta = document.getElementById("dynamic-theme-color");
+      if (!cachedThemeColorMeta && document.head) {
+        cachedThemeColorMeta = document.createElement("meta");
+        cachedThemeColorMeta.name = "theme-color";
+        cachedThemeColorMeta.id = "dynamic-theme-color";
+      }
+    }
+    if (!cachedThemeColorMeta || !document.head) return;
+
+    if (pageType === "merchant") {
+      cachedThemeColorMeta.removeAttribute("content");
+      if (cachedThemeColorMeta.parentNode) {
+        cachedThemeColorMeta.parentNode.removeChild(cachedThemeColorMeta);
+      }
+      return;
+    }
+
+    const color = pageType === "buyer" ? "#C85827" : "#FEF6E6";
+    if (!cachedThemeColorMeta.parentNode) {
+      document.head.appendChild(cachedThemeColorMeta);
+    }
+    cachedThemeColorMeta.setAttribute("content", color);
+  }
+
   function buildNavHash(snap) {
     if (snap.view === "view-landing") return "#landing";
     if (snap.view === "view-merchant-auth") {
-      return snap.merchantAuthMode === "login" ? "#portal-masuk" : "#portal-daftar";
+      return snap.merchantAuthMode === "login" ? "#pedagang-login" : "#pedagang-daftar";
     }
     if (snap.view === "view-merchant") {
       return `#pedagang-${snap.merchantTab || "dashboard"}`;
@@ -618,13 +646,12 @@
   let pendingInitialHash = "";
 
   function initHistoryNavigation() {
-    const initialHash = window.location.hash;
-    const initialSnap = resolveNavSnapshotFromHash(initialHash);
+    const initialHash = window.location.hash || "";
+    const isMerchantHash = initialHash.toLowerCase().startsWith("#pedagang");
+    const initialSnap = isMerchantHash ? resolveNavSnapshotFromHash(initialHash) : null;
+
     if (initialSnap) {
-      if (
-        (initialSnap.view === "view-merchant" && appState.currentMerchantId) ||
-        initialSnap.buyerTab === "stand-detail"
-      ) {
+      if (initialSnap.view === "view-merchant" && appState.currentMerchantId) {
         pendingInitialHash = initialHash;
       }
       if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
@@ -634,7 +661,13 @@
         commitNavHistory(true);
       }
     } else {
-      commitNavHistory(true);
+      switchMainView("view-landing", { skipHistory: true });
+      lastNonMerchantState = { view: "view-landing", buyerTab: "home", standId: null };
+      try {
+        window.history.replaceState(null, "", window.location.pathname);
+      } catch (_err) {
+        // abaikan
+      }
     }
 
     window.addEventListener("hashchange", () => {
@@ -675,8 +708,13 @@
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
-    if (viewId === "view-buyer") {
+    if (viewId === "view-landing") {
+      updateSafariThemeColor("landing");
+    } else if (viewId === "view-buyer") {
+      updateSafariThemeColor("buyer");
       syncCampusMapOnlineState();
+    } else if (viewId === "view-merchant" || viewId === "view-merchant-auth") {
+      updateSafariThemeColor("merchant");
     }
     if (!options.skipHistory) {
       commitNavHistory(false);
@@ -1572,6 +1610,10 @@
       document.getElementById("buyer-tab-orders")?.classList.add("active");
       renderBuyerOrders();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    if (currentMainViewId === "view-buyer") {
+      updateSafariThemeColor("buyer");
     }
 
     if (!options.skipHistory && currentMainViewId === "view-buyer") {
