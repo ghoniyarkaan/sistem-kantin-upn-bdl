@@ -402,32 +402,29 @@
     };
   }
 
-  let cachedThemeColorMeta = null;
-
   function updateSafariThemeColor(pageType) {
-    if (!cachedThemeColorMeta) {
-      cachedThemeColorMeta = document.getElementById("dynamic-theme-color");
-      if (!cachedThemeColorMeta && document.head) {
-        cachedThemeColorMeta = document.createElement("meta");
-        cachedThemeColorMeta.name = "theme-color";
-        cachedThemeColorMeta.id = "dynamic-theme-color";
-      }
-    }
-    if (!cachedThemeColorMeta || !document.head) return;
+    if (!document.head) return;
 
-    if (pageType === "merchant") {
-      cachedThemeColorMeta.removeAttribute("content");
-      if (cachedThemeColorMeta.parentNode) {
-        cachedThemeColorMeta.parentNode.removeChild(cachedThemeColorMeta);
-      }
+    // Hapus semua tag meta theme-color lama agar Safari macOS/iOS selalu memuat warna baru
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+
+    const normalized = pageType === "buyer" ? "customer" : pageType;
+
+    if (normalized === "merchant") {
+      document.documentElement.style.backgroundColor = "";
+      if (document.body) document.body.style.backgroundColor = "";
       return;
     }
 
-    const color = pageType === "buyer" ? "#C85827" : "#FEF6E6";
-    if (!cachedThemeColorMeta.parentNode) {
-      document.head.appendChild(cachedThemeColorMeta);
-    }
-    cachedThemeColorMeta.setAttribute("content", color);
+    const color = normalized === "customer" ? "#C85827" : "#FDF6E7";
+    const meta = document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    meta.setAttribute("id", "dynamic-theme-color");
+    meta.setAttribute("content", color);
+    document.head.appendChild(meta);
+
+    document.documentElement.style.backgroundColor = color;
+    if (document.body) document.body.style.backgroundColor = color;
   }
 
   function buildNavHash(snap) {
@@ -711,7 +708,7 @@
     if (viewId === "view-landing") {
       updateSafariThemeColor("landing");
     } else if (viewId === "view-buyer") {
-      updateSafariThemeColor("buyer");
+      updateSafariThemeColor("customer");
       syncCampusMapOnlineState();
     } else if (viewId === "view-merchant" || viewId === "view-merchant-auth") {
       updateSafariThemeColor("merchant");
@@ -1613,7 +1610,7 @@
     }
 
     if (currentMainViewId === "view-buyer") {
-      updateSafariThemeColor("buyer");
+      updateSafariThemeColor("customer");
     }
 
     if (!options.skipHistory && currentMainViewId === "view-buyer") {
@@ -4362,6 +4359,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
+    updateSafariThemeColor("landing");
     initSplashScreen();
     initFoodPlayground();
     initCampusMapEmbed();
