@@ -696,7 +696,8 @@ textarea {
 .buyer-header-ball-track {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   pointer-events: none;
   z-index: 1;
 }
@@ -705,24 +706,26 @@ textarea {
   position: absolute;
   top: 0;
   left: 0;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(
-    circle at 32% 30%,
-    var(--hb-hi, #FFF8EC) 0%,
-    var(--hb-bg, #FFD699) 34%,
-    var(--hb-shade, #E6A14A) 78%,
-    var(--hb-border, #C85224) 100%
-  );
-  border: 1.2px solid rgba(255, 255, 255, 0.52);
+  background:
+    radial-gradient(circle at 72% 76%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 42%),
+    radial-gradient(
+      circle at 30% 26%,
+      var(--hb-hi, #FFF8EC) 0%,
+      var(--hb-bg, #FFD699) 35%,
+      var(--hb-shade, #E6A14A) 75%,
+      var(--hb-border, #C85224) 100%
+    );
+  border: 1.3px solid rgba(255, 255, 255, 0.62);
   box-shadow:
-    0 4px 10px rgba(45, 18, 6, 0.28),
-    inset -2px -3px 5px rgba(0, 0, 0, 0.15),
-    inset 2px 2px 4px rgba(255, 255, 255, 0.48);
+    inset 0 2px 4px rgba(255, 255, 255, 0.78),
+    inset -3px -4px 7px rgba(0, 0, 0, 0.24),
+    inset 2px -2px 5px rgba(255, 255, 255, 0.28);
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
@@ -733,34 +736,58 @@ textarea {
   transform: translate3d(-60px, 0, 0);
 }
 
+/* Bayangan kontak tipis tepat di bawah bola yang menyentuh garis border header */
+.header-food-ball::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 28px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(42, 16, 5, 0.44) 0%, rgba(42, 16, 5, 0) 76%);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* Lapisan kilau spekular putih elips + glossy glass overlay di atas isi makanan */
 .header-food-ball::after {
   content: "";
   position: absolute;
-  top: 4px;
-  left: 7px;
-  width: 13px;
-  height: 7px;
+  inset: 0;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0) 75%);
-  transform: rotate(-28deg);
+  z-index: 3;
+  background:
+    radial-gradient(ellipse 42% 24% at 32% 22%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.35) 55%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%, rgba(255, 255, 255, 0.18) 100%);
   pointer-events: none;
 }
 
 .header-food-ball-emoji {
-  font-size: 19px;
+  position: relative;
+  z-index: 2;
+  font-size: 22px;
   line-height: 1;
   display: block;
   pointer-events: none;
-  filter: drop-shadow(0 1px 1.5px rgba(19, 60, 41, 0.22));
+  will-change: transform;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.28));
 }
 
 .header-food-ball.is-grabbed {
   cursor: grabbing;
   z-index: 3;
   box-shadow:
-    0 8px 18px rgba(45, 18, 6, 0.36),
-    inset -2px -3px 5px rgba(0, 0, 0, 0.15),
-    inset 2px 2px 5px rgba(255, 255, 255, 0.62);
+    0 10px 20px rgba(45, 18, 6, 0.34),
+    inset 0 2px 4px rgba(255, 255, 255, 0.85),
+    inset -3px -4px 7px rgba(0, 0, 0, 0.22),
+    inset 2px -2px 5px rgba(255, 255, 255, 0.34);
+}
+
+.header-food-ball.is-grabbed::before {
+  opacity: 0.25;
+  transform: translateX(-50%) scale(0.75);
 }
 
 .nav-inner {
@@ -7470,11 +7497,16 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   }
 
   .header-food-ball {
-    width: 34px;
-    height: 34px;
+    width: 35px;
+    height: 35px;
+  }
+
+  .header-food-ball::before {
+    width: 25px;
+    height: 6px;
   }
 
   .header-food-ball-emoji {
-    font-size: 18px;
+    font-size: 20px;
   }
 }
