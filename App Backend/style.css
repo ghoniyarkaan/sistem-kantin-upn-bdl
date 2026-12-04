@@ -693,7 +693,80 @@ textarea {
   box-shadow: 0 4px 14px rgba(92, 40, 18, 0.14);
 }
 
+.buyer-header-ball-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.header-food-ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 32% 30%,
+    var(--hb-hi, #FFF8EC) 0%,
+    var(--hb-bg, #FFD699) 34%,
+    var(--hb-shade, #E6A14A) 78%,
+    var(--hb-border, #C85224) 100%
+  );
+  border: 1.2px solid rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 4px 10px rgba(45, 18, 6, 0.28),
+    inset -2px -3px 5px rgba(0, 0, 0, 0.15),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.48);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  will-change: transform;
+  transform: translate3d(-60px, 0, 0);
+}
+
+.header-food-ball::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 7px;
+  width: 13px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0) 75%);
+  transform: rotate(-28deg);
+  pointer-events: none;
+}
+
+.header-food-ball-emoji {
+  font-size: 19px;
+  line-height: 1;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgba(19, 60, 41, 0.22));
+}
+
+.header-food-ball.is-grabbed {
+  cursor: grabbing;
+  z-index: 3;
+  box-shadow:
+    0 8px 18px rgba(45, 18, 6, 0.36),
+    inset -2px -3px 5px rgba(0, 0, 0, 0.15),
+    inset 2px 2px 5px rgba(255, 255, 255, 0.62);
+}
+
 .nav-inner {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
   max-width: 1180px;
   margin: 0 auto;
   padding: 12px 20px;
@@ -701,6 +774,15 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.buyer-navbar .brand-mini-btn,
+.buyer-navbar .buyer-nav-links,
+.buyer-navbar .b-nav-item,
+.buyer-navbar .b-nav-cart-btn {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
 }
 
 .brand-mini-btn {
@@ -7237,6 +7319,124 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 }
 
 /* =========================================================
+   SYARAT & KETENTUAN (ACCORDION KAPSUL LIQUID GLASS)
+========================================================= */
+.terms-section {
+  margin-top: 26px;
+  margin-bottom: 12px;
+}
+
+.terms-section-head {
+  margin-bottom: 14px;
+}
+
+.terms-section-title {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #163F2B;
+  letter-spacing: -0.015em;
+}
+
+.terms-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.terms-capsule-item {
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 251, 242, 0.58) 100%);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border: 1px solid rgba(22, 63, 43, 0.14);
+  box-shadow: 0 8px 24px rgba(22, 63, 43, 0.06), inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+  transform: translateZ(0);
+  overflow: hidden;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.terms-capsule-item:hover,
+.terms-capsule-item.is-open {
+  border-color: rgba(22, 63, 43, 0.26);
+  box-shadow: 0 10px 28px rgba(22, 63, 43, 0.09), inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
+}
+
+.terms-capsule-trigger {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  color: #163F2B;
+}
+
+.terms-capsule-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #163F2B;
+  line-height: 1.35;
+}
+
+.terms-capsule-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(22, 63, 43, 0.08);
+  color: #163F2B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+
+.terms-capsule-item.is-open .terms-capsule-arrow {
+  transform: rotate(180deg);
+  background: rgba(200, 88, 39, 0.14);
+  color: #C85827;
+}
+
+.terms-capsule-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.terms-capsule-item.is-open .terms-capsule-body {
+  grid-template-rows: 1fr;
+}
+
+.terms-capsule-body-inner {
+  overflow: hidden;
+}
+
+.terms-list {
+  margin: 0;
+  padding: 2px 24px 18px 40px;
+  border-top: 1px solid rgba(22, 63, 43, 0.08);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.87rem;
+  line-height: 1.58;
+  color: #26372E;
+}
+
+.terms-list li strong {
+  color: #163F2B;
+}
+
+/* =========================================================
    OPTIMASI PERFORMA LIQUID GLASS DI LAYAR HP (MAX-WIDTH: 768PX)
 ========================================================= */
 @media (max-width: 768px) {
@@ -7248,10 +7448,33 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
     -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
   }
 
+  .terms-capsule-item {
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+  }
+
+  .terms-capsule-trigger {
+    padding: 14px 18px;
+  }
+
+  .terms-list {
+    padding: 12px 18px 16px 34px;
+    font-size: 0.84rem;
+  }
+
   .toy-counter,
   .toy-actions {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 251, 242, 0.62) 100%);
     backdrop-filter: blur(8px) saturate(145%);
     -webkit-backdrop-filter: blur(8px) saturate(145%);
+  }
+
+  .header-food-ball {
+    width: 34px;
+    height: 34px;
+  }
+
+  .header-food-ball-emoji {
+    font-size: 18px;
   }
 }

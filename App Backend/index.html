@@ -131,6 +131,7 @@
   ========================================================== -->
   <section id="view-buyer" class="view">
     <header class="buyer-navbar">
+      <div id="buyer-header-ball-track" class="buyer-header-ball-track" aria-hidden="true"></div>
       <div class="nav-inner">
         <button type="button" id="btn-buyer-to-landing" class="brand-mini-btn" title="Kembali ke Dashboard Logo">
           <img src="YUPEND.png" alt="YUPIEN CLICK!" class="nav-logo-img" draggable="false"
@@ -289,6 +290,65 @@
             </div>
           </div>
         </div>
+
+        <!-- SYARAT & KETENTUAN (ACCORDION KAPSUL LIQUID GLASS) -->
+        <section id="buyer-terms-section" class="terms-section" aria-label="Syarat dan Ketentuan">
+          <div class="terms-section-head">
+            <h3 class="terms-section-title">Syarat &amp; Ketentuan</h3>
+          </div>
+
+          <div class="terms-accordion" id="buyer-terms-accordion">
+            <div class="terms-capsule-item">
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-order">
+                <span class="terms-capsule-title">Cara Memesan di YupienClick</span>
+                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+              </button>
+              <div id="terms-panel-order" class="terms-capsule-body" role="region">
+                <div class="terms-capsule-body-inner">
+                  <ol class="terms-list">
+                    <li>Pilih stand kantin berstatus <strong>Buka</strong> dan tentukan menu sesuai stok tersedia.</li>
+                    <li>Lengkapi data pemesan secara valid (Nama Lengkap, NPM 11 digit, No. WhatsApp aktif, dan Jam Pengambilan).</li>
+                    <li>Selesaikan pembayaran via QRIS stand tujuan lalu unggah bukti transfer yang jelas.</li>
+                    <li>Kirim konfirmasi melalui WhatsApp dan ambil pesanan di stand sesuai jam pilihan tanpa mengantre.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <div class="terms-capsule-item">
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-payment">
+                <span class="terms-capsule-title">Metode Pembayaran</span>
+                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+              </button>
+              <div id="terms-panel-payment" class="terms-capsule-body" role="region">
+                <div class="terms-capsule-body-inner">
+                  <ol class="terms-list">
+                    <li>Seluruh transaksi menggunakan pembayaran non-tunai (<em>cashless</em>) melalui QRIS resmi masing-masing stand pedagang.</li>
+                    <li>Dana ditransfer langsung ke pedagang tujuan; YupienClick tidak menampung dana maupun memungut biaya tambahan dari konsumen.</li>
+                    <li>Pesanan hanya diproses setelah bukti transfer yang sah diunggah dan terverifikasi.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <div class="terms-capsule-item">
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-agreement">
+                <span class="terms-capsule-title">Perjanjian Penggunaan YupienClick</span>
+                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+              </button>
+              <div id="terms-panel-agreement" class="terms-capsule-body" role="region">
+                <div class="terms-capsule-body-inner">
+                  <ol class="terms-list">
+                    <li><strong>Peran Perantara:</strong> YupienClick beroperasi murni sebagai perantara digital antara konsumen dan pedagang kantin UPN &ldquo;Veteran&rdquo; Jawa Timur agar pemesanan dapat dilakukan dari kelas atau kos dan langsung diambil sesuai jadwal tanpa mengantre.</li>
+                    <li><strong>Tanggung Jawab Produk:</strong> Kualitas, kebersihan, stok, dan penyajian makanan/minuman sepenuhnya merupakan tanggung jawab stand pedagang terkait.</li>
+                    <li><strong>Pengambilan &amp; Pembatalan:</strong> Konsumen wajib mengambil pesanan sesuai jam yang dipilih; pesanan yang sudah dibayar dan dikonfirmasi tidak dapat dibatalkan sepihak kecuali atas persetujuan pedagang.</li>
+                    <li><strong>Penyalahgunaan:</strong> Pengunggahan bukti transfer palsu atau pesanan fiktif akan ditolak dan dilaporkan ke pengelola kantin.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- TAB B: DETAIL STAND & MENU FULL-WIDTH (MAKANAN VS MINUMAN) -->

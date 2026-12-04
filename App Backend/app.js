@@ -6016,6 +6016,25 @@
     document.getElementById("btn-close-receipt-modal")?.addEventListener("click", () => {
       document.getElementById("modal-merchant-receipt").classList.remove("open");
     });
+
+    // Accordion Syarat & Ketentuan Halaman Pembeli (hanya 1 kapsul terbuka dalam satu waktu)
+    document.querySelectorAll("#buyer-terms-accordion .terms-capsule-trigger").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const item = trigger.closest(".terms-capsule-item");
+        if (!item) return;
+        const willOpen = !item.classList.contains("is-open");
+
+        document.querySelectorAll("#buyer-terms-accordion .terms-capsule-item.is-open").forEach((openItem) => {
+          openItem.classList.remove("is-open");
+          openItem.querySelector(".terms-capsule-trigger")?.setAttribute("aria-expanded", "false");
+        });
+
+        if (willOpen) {
+          item.classList.add("is-open");
+          trigger.setAttribute("aria-expanded", "true");
+        }
+      });
+    });
   }
 
   function initSplashScreen() {
@@ -6125,10 +6144,342 @@
     setTimeout(typeNext, 250);
   }
 
+  // =========================================================
+  // 11. ANIMASI BOLA MAKANAN 3D MENGGELINDING DI HEADER PEMBELI
+  // =========================================================
+  function initBuyerHeaderFoodBalls() {
+    const track = document.getElementById("buyer-header-ball-track");
+    const buyerView = document.getElementById("view-buyer");
+    if (!track || !buyerView) return;
+
+    const palette = [
+      { emoji: "🍛", highlight: "#FFF8EC", bg: "#FFD699", shade: "#E6A14A", border: "#C85224" },
+      { emoji: "🍗", highlight: "#FFF4F0", bg: "#FFC2B3", shade: "#E57F68", border: "#D94E34" },
+      { emoji: "🍜", highlight: "#FFFDF0", bg: "#FFEA85", shade: "#E4B83A", border: "#D99B26" },
+      { emoji: "🧋", highlight: "#F5FAEC", bg: "#CEE8A8", shade: "#92C66E", border: "#5E9648" },
+      { emoji: "🍔", highlight: "#FFF5ED", bg: "#FFC9A3", shade: "#E5905C", border: "#C85224" },
+      { emoji: "🍩", highlight: "#FFF2F7", bg: "#F7BBD2", shade: "#DC7FA5", border: "#C94A7C" },
+      { emoji: "🍟", highlight: "#FFFDF0", bg: "#FFE98A", shade: "#E4B63B", border: "#C98916" },
+      { emoji: "🍙", highlight: "#F0FBF3", bg: "#BDE8CA", shade: "#6EBA89", border: "#2D6A4F" },
+      { emoji: "🍕", highlight: "#FFF6F1", bg: "#FFD0BC", shade: "#E68D6A", border: "#D95D39" },
+      { emoji: "🥤", highlight: "#EFFCF5", bg: "#B5EDD0", shade: "#5CC0A5", border: "#2F8B8D" },
+      { emoji: "🌮", highlight: "#FFF7EF", bg: "#FAD3AF", shade: "#DF9A60", border: "#C85224" },
+      { emoji: "🍰", highlight: "#FDF5F7", bg: "#F2D0D9", shade: "#CF8A9C", border: "#B56576" }
+    ];
+
+    const balls = [];
+    let sessionTargetCount = 0;
+    let sessionSpawnedCount = 0;
+    let sessionQueuePalette = [];
+    let waitingNextSession = false;
+    let nextSpawnAt = 0;
+    let nextSessionAt = 0;
+    let lastTs = 0;
+
+    function getBallSize() {
+      return window.innerWidth <= 768 ? 34 : 36;
+    }
+
+    function pickShuffledSessionPalette(count) {
+      const copy = [...palette];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, count);
+    }
+
+    function beginNewSession(now) {
+      sessionTargetCount = 4 + Math.floor(Math.random() * 2); // 4–5 bola per sesi
+      sessionSpawnedCount = 0;
+      sessionQueuePalette = pickShuffledSessionPalette(sessionTargetCount);
+      waitingNextSession = false;
+      nextSpawnAt = now + 350;
+    }
+
+    function createBallElement(spec) {
+      const el = document.createElement("div");
+      el.className = "header-food-ball";
+      el.style.setProperty("--hb-hi", spec.highlight);
+      el.style.setProperty("--hb-bg", spec.bg);
+      el.style.setProperty("--hb-shade", spec.shade);
+      el.style.setProperty("--hb-border", spec.border);
+
+      const emojiSpan = document.createElement("span");
+      emojiSpan.className = "header-food-ball-emoji";
+      emojiSpan.textContent = spec.emoji;
+      el.appendChild(emojiSpan);
+      return el;
+    }
+
+    function spawnHeaderBall(now) {
+      const trackH = track.clientHeight || 66;
+      const size = getBallSize();
+      const baseY = Math.max(2, (trackH - size) / 2);
+      const spec = sessionQueuePalette[sessionSpawnedCount] || palette[sessionSpawnedCount % palette.length];
+      const el = createBallElement(spec);
+      track.appendChild(el);
+
+      const targetVx = 98 + Math.random() * 18;
+      const ball = {
+        el,
+        size,
+        x: -size - 4,
+        y: baseY,
+        vx: targetVx,
+        targetVx,
+        angle: Math.random() * 360,
+        held: false,
+        pointerId: null,
+        grabOffsetX: 0,
+        grabOffsetY: 0,
+        blocked: false,
+        bounceCount: 0,
+        squish: 0,
+        entered: false
+      };
+
+      el.addEventListener("contextmenu", (e) => e.preventDefault());
+      el.addEventListener("dragstart", (e) => e.preventDefault());
+
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const rect = track.getBoundingClientRect();
+        ball.held = true;
+        ball.pointerId = e.pointerId;
+        ball.vx = 0;
+        ball.blocked = false;
+        ball.bounceCount = 0;
+        ball.squish = 0;
+        ball.entered = true;
+        ball.grabOffsetX = e.clientX - rect.left - ball.x;
+        ball.grabOffsetY = e.clientY - rect.top - ball.y;
+        el.classList.add("is-grabbed");
+
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          // abaikan jika pointer capture tidak didukung
+        }
+      });
+
+      el.addEventListener("pointermove", (e) => {
+        if (!ball.held || e.pointerId !== ball.pointerId) return;
+        e.preventDefault();
+
+        const rect = track.getBoundingClientRect();
+        const curSize = getBallSize();
+        const maxX = Math.max(0, rect.width - curSize);
+        const maxY = Math.max(2, rect.height - curSize - 2);
+
+        const nextX = Math.max(0, Math.min(maxX, e.clientX - rect.left - ball.grabOffsetX));
+        const nextY = Math.max(2, Math.min(maxY, e.clientY - rect.top - ball.grabOffsetY));
+
+        const dx = nextX - ball.x;
+        ball.angle += (dx / (curSize / 2)) * (180 / Math.PI);
+        ball.x = nextX;
+        ball.y = nextY;
+
+        // Dorong lembut bola lain jika bersentuhan saat digeser agar tidak bertumpuk
+        const minDist = curSize + 2;
+        for (let i = 0; i < balls.length; i++) {
+          const other = balls[i];
+          if (other === ball || other.held) continue;
+          if (Math.abs(other.y - ball.y) >= curSize * 0.85) continue;
+          const diff = other.x - ball.x;
+          if (Math.abs(diff) < minDist) {
+            const dir = diff >= 0 ? 1 : -1;
+            other.x = Math.max(0, Math.min(maxX, ball.x + dir * minDist));
+          }
+        }
+      });
+
+      function releaseBall(e) {
+        if (!ball.held) return;
+        if (e && ball.pointerId !== null && e.pointerId !== ball.pointerId) return;
+        ball.held = false;
+        const pid = ball.pointerId;
+        ball.pointerId = null;
+        ball.blocked = false;
+        ball.bounceCount = 0;
+        ball.vx = Math.max(30, ball.targetVx * 0.45);
+        el.classList.remove("is-grabbed");
+        if (pid !== null) {
+          try {
+            if (el.hasPointerCapture(pid)) el.releasePointerCapture(pid);
+          } catch (_err) {
+            // abaikan
+          }
+        }
+      }
+
+      el.addEventListener("pointerup", releaseBall);
+      el.addEventListener("pointercancel", releaseBall);
+      el.addEventListener("lostpointercapture", () => releaseBall(null));
+
+      balls.push(ball);
+      sessionSpawnedCount += 1;
+      nextSpawnAt = now + 1550 + Math.random() * 650;
+    }
+
+    function step(now) {
+      requestAnimationFrame(step);
+
+      if (!buyerView.classList.contains("active") || document.visibilityState !== "visible") {
+        lastTs = 0;
+        return;
+      }
+
+      const trackW = track.clientWidth;
+      const trackH = track.clientHeight;
+      if (trackW <= 0 || trackH <= 0) {
+        lastTs = 0;
+        return;
+      }
+
+      if (!lastTs) {
+        lastTs = now;
+        if (sessionTargetCount === 0) beginNewSession(now);
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+
+      const size = getBallSize();
+      const radius = size / 2;
+      const baseY = Math.max(2, (trackH - size) / 2);
+      const minDist = size + 2;
+
+      // 1. Kelola jadwal sesi & antrean pengeluaran bola
+      if (sessionSpawnedCount < sessionTargetCount) {
+        const isLeftFull = balls.some((b) => b.x < size * 1.45);
+        if (!isLeftFull && now >= nextSpawnAt) {
+          spawnHeaderBall(now);
+        }
+      } else if (balls.length === 0) {
+        if (!waitingNextSession) {
+          waitingNextSession = true;
+          nextSessionAt = now + 1500;
+        } else if (now >= nextSessionAt) {
+          beginNewSession(now);
+        }
+      }
+
+      // 2. Integrasi gerak & rotasi bola bebas
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        b.size = size;
+        if (b.held) continue;
+
+        if (!b.blocked) {
+          const acc = b.vx < 0 ? 270 : 185;
+          if (b.vx < b.targetVx) {
+            b.vx = Math.min(b.targetVx, b.vx + acc * dt);
+          }
+          b.y += (baseY - b.y) * Math.min(1, dt * 6);
+        }
+
+        const dx = b.vx * dt;
+        b.x += dx;
+        if (b.x >= 2) b.entered = true;
+        if (b.entered && b.x < 0) {
+          b.x = 0;
+          if (b.vx < 0) b.vx = 0;
+        }
+
+        const maxY = Math.max(2, trackH - size - 2);
+        b.y = Math.max(2, Math.min(maxY, b.y));
+        b.angle += (dx / radius) * (180 / Math.PI);
+        b.squish *= Math.pow(0.0008, dt);
+        if (b.squish < 0.002) b.squish = 0;
+      }
+
+      // 3. Resolusi tabrakan beruntun & efek pantulan elastis 'twing-twing' (kanan ke kiri)
+      const sorted = [...balls].sort((a, b) => b.x - a.x);
+      if (sorted.length > 0 && !sorted[0].held) {
+        sorted[0].blocked = false;
+        sorted[0].bounceCount = 0;
+      }
+
+      for (let i = 1; i < sorted.length; i++) {
+        const behind = sorted[i];
+        if (behind.held) continue;
+
+        let front = null;
+        let smallestGap = Infinity;
+        for (let j = 0; j < i; j++) {
+          const candidate = sorted[j];
+          if (Math.abs(candidate.y - behind.y) >= size * 0.84) continue;
+          const gap = candidate.x - behind.x;
+          if (gap < smallestGap) {
+            smallestGap = gap;
+            front = candidate;
+          }
+        }
+
+        if (!front) {
+          behind.blocked = false;
+          behind.bounceCount = 0;
+          continue;
+        }
+
+        if (smallestGap <= minDist) {
+          behind.x = Math.max(0, front.x - minDist);
+          const isFrontStopped = front.held || front.blocked || front.vx <= 10;
+
+          if (isFrontStopped) {
+            if (behind.vx > 16 && behind.bounceCount < 2) {
+              behind.bounceCount += 1;
+              const bounceFactor = behind.bounceCount === 1 ? 0.52 : 0.28;
+              behind.vx = -Math.max(24, behind.vx * bounceFactor);
+              behind.squish = behind.bounceCount === 1 ? 0.14 : 0.07;
+              behind.blocked = false;
+            } else if (behind.vx >= 0) {
+              behind.vx = 0;
+              behind.blocked = true;
+            }
+          } else {
+            if (behind.vx > front.vx) behind.vx = front.vx;
+            behind.blocked = false;
+          }
+        } else if (smallestGap > minDist + 3) {
+          behind.blocked = false;
+          if (smallestGap > minDist + 10) {
+            behind.bounceCount = 0;
+          }
+        }
+      }
+
+      // 4. Render GPU translate3d + rotate & bersihkan bola yang sudah keluar kanan
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        if (!b.held && b.x > trackW + size + 10) {
+          b.el.remove();
+          balls.splice(i, 1);
+          continue;
+        }
+
+        const scalePart = b.held
+          ? " scale(1.1)"
+          : b.squish > 0.002
+            ? ` scale(${(1 - b.squish).toFixed(3)}, ${(1 + b.squish * 0.85).toFixed(3)})`
+            : "";
+
+        b.el.style.transform = `translate3d(${b.x.toFixed(2)}px, ${b.y.toFixed(2)}px, 0) rotate(${b.angle.toFixed(1)}deg)${scalePart}`;
+      }
+    }
+
+    requestAnimationFrame(step);
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     updateSafariThemeColor("landing");
     initSplashScreen();
     initFoodPlayground();
+    initBuyerHeaderFoodBalls();
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
     initMerchantDateClock();
