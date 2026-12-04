@@ -4417,13 +4417,9 @@
     });
   }
 
-  function renderMerchantHistoryAndOlap() {
-    const merchant = getActiveMerchant();
-    if (!merchant) return;
-
-    const validOrders = appState.merchantOrders.filter(
-      (o) => o.merchantId === merchant.id && o.status !== "Ditolak"
-    );
+  function computeMerchantAnalytics(merchant) {
+    const allOrders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
+    const validOrders = allOrders.filter((o) => o.status !== "Ditolak");
 
     const byDate = {};
     let grandCount = 0;
@@ -4432,14 +4428,38 @@
       const key = o.dateKey || "Hari Ini";
       if (!byDate[key]) byDate[key] = { count: 0, sum: 0 };
       byDate[key].count += 1;
-      byDate[key].sum += o.total;
+      byDate[key].sum += Number(o.total) || 0;
       grandCount += 1;
-      grandTotal += o.total;
+      grandTotal += Number(o.total) || 0;
     });
+
+    const productSales = {};
+    validOrders.forEach((o) => {
+      (o.items || []).forEach((it) => {
+        productSales[it.name] = (productSales[it.name] || 0) + (Number(it.qty) || 0);
+      });
+    });
+
+    return {
+      allOrders,
+      validOrders,
+      rollupEntries: Object.entries(byDate),
+      grandCount,
+      grandTotal,
+      rankedMenus: Object.entries(productSales).sort((a, b) => b[1] - a[1])
+    };
+  }
+
+  function renderMerchantHistoryAndOlap() {
+    const merchant = getActiveMerchant();
+    if (!merchant) return;
+
+    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+      computeMerchantAnalytics(merchant);
 
     const rollupBody = document.getElementById("olap-rollup-tbody");
     if (rollupBody) {
-      const rows = Object.entries(byDate)
+      const rows = rollupEntries
         .map(
           ([tgl, info]) => `
           <tr>
@@ -4462,19 +4482,12 @@
       `;
     }
 
-    const productSales = {};
-    validOrders.forEach((o) => {
-      o.items.forEach((it) => {
-        productSales[it.name] = (productSales[it.name] || 0) + it.qty;
-      });
-    });
-    const ranked = Object.entries(productSales).sort((a, b) => b[1] - a[1]);
     const rankList = document.getElementById("olap-rank-list");
     if (rankList) {
-      if (ranked.length === 0) {
+      if (rankedMenus.length === 0) {
         rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan untuk peringkat menu.</p>`;
       } else {
-        rankList.innerHTML = ranked
+        rankList.innerHTML = rankedMenus
           .map(
             ([name, qty], i) => `
             <div class="rank-row-item">
@@ -4488,7 +4501,6 @@
     }
 
     const histBody = document.getElementById("history-transactions-tbody");
-    const allOrders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
     if (histBody) {
       if (allOrders.length === 0) {
         histBody.innerHTML = `<tr><td colspan="6" class="empty-muted">Belum ada riwayat transaksi.</td></tr>`;
@@ -4511,54 +4523,242 @@
     }
   }
 
-  function exportMerchantOrders(format) {
+  function getExportTimestampInfo(merchant) {
+    const safeShopName = String(merchant.shopName || "Stand")
+      .trim()
+      .replace(/[^\w\s-]/g, "")
+      .replace(/\s+/g, "_");
+    const printedAt =
+      new Intl.DateTimeFormat("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date()) + " WIB";
+    return { safeShopName: safeShopName || "Stand", printedAt };
+  }
+
+  function exportMerchantReportPdf() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
-    const orders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
-    if (orders.length === 0) {
-      showToast("Belum ada data transaksi untuk diekspor.", "warning");
+
+    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+      computeMerchantAnalytics(merchant);
+
+    if (allOrders.length === 0) {
+      showToast("Belum ada data transaksi untuk diekspor ke PDF.", "warning");
       return;
     }
 
-    let content = "";
-    let mime = "text/plain";
-    let ext = "txt";
-
-    if (format === "csv") {
-      const header = "ID_Transaksi,Waktu,Mahasiswa,NPM,Jam_Ambil,Total,Status\n";
-      const lines = orders
-        .map(
-          (o) =>
-            `"${o.id}","${o.createdAt}","${o.buyerName}","${o.npm}","${o.pickupTime}",${o.total},"${o.status}"`
-        )
-        .join("\n");
-      content = header + lines;
-      mime = "text/csv;charset=utf-8;";
-      ext = "csv";
-    } else {
-      const xmlItems = orders
-        .map(
-          (o) => `  <transaksi id="${escapeHtml(o.id)}">
-    <mahasiswa npm="${escapeHtml(o.npm)}">${escapeHtml(o.buyerName)}</mahasiswa>
-    <jam_ambil>${escapeHtml(o.pickupTime)}</jam_ambil>
-    <total>${o.total}</total>
-    <status>${escapeHtml(o.status)}</status>
-  </transaksi>`
-        )
-        .join("\n");
-      content = `<?xml version="1.0" encoding="UTF-8"?>\n<arsip_penjualan stand="${escapeHtml(merchant.shopName)}">\n${xmlItems}\n</arsip_penjualan>`;
-      mime = "application/xml;charset=utf-8;";
-      ext = "xml";
+    const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
+    if (!JsPdfCtor) {
+      showToast("Library jsPDF belum termuat. Periksa koneksi internet Anda lalu muat ulang.", "error");
+      return;
     }
 
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Laporan_${merchant.shopName.replace(/\s+/g, "_")}.${ext}`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast(`Arsip laporan berhasil diunduh (${ext.toUpperCase()}).`);
+    const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
+    const doc = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+
+    // Header Laporan PDF
+    doc.setFillColor(22, 63, 43);
+    doc.rect(0, 0, 210, 28, "F");
+    doc.setFillColor(212, 160, 55);
+    doc.rect(0, 28, 210, 1.5, "F");
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 13);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.text(
+      `Pemilik: ${merchant.ownerName || "-"}  |  Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`,
+      14,
+      19.5
+    );
+    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 24.5);
+
+    if (typeof doc.autoTable !== "function") {
+      showToast("Plugin jsPDF-AutoTable belum termuat. Periksa koneksi internet Anda.", "error");
+      return;
+    }
+
+    let cursorY = 37;
+
+    // 1. Tabel Rekap Omzet Harian (ROLLUP)
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("1. Rekap Omzet Harian (ROLLUP)", 14, cursorY);
+
+    const rollupBodyRows = rollupEntries.map(([tgl, info]) => [
+      tgl,
+      `${info.count} pesanan`,
+      formatRupiah(info.sum)
+    ]);
+    rollupBodyRows.push([
+      { content: "Total Keseluruhan (ROLLUP)", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: `${grandCount} pesanan`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: formatRupiah(grandTotal), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
+    ]);
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["Tanggal", "Jumlah Pesanan", "Subtotal Omzet"]],
+      body: rollupBodyRows,
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
+      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      margin: { left: 14, right: 14 }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 9;
+
+    // 2. Tabel Peringkat Menu Terlaris
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("2. Peringkat Menu Terlaris (RANK)", 14, cursorY);
+
+    const rankBodyRows =
+      rankedMenus.length > 0
+        ? rankedMenus.map(([name, qty], idx) => [`#${idx + 1}`, name, `${qty} porsi terjual`])
+        : [["-", "Belum ada penjualan menu valid", "0 porsi"]];
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["Peringkat", "Nama Menu", "Total Terjual"]],
+      body: rankBodyRows,
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
+      headStyles: { fillColor: [200, 82, 36], textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: { 0: { cellWidth: 24 }, 2: { cellWidth: 42 } },
+      margin: { left: 14, right: 14 }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 9;
+    if (cursorY > 250) {
+      doc.addPage();
+      cursorY = 18;
+    }
+
+    // 3. Tabel Semua Riwayat Transaksi Stand
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("3. Semua Riwayat Transaksi Stand", 14, cursorY);
+
+    const txBodyRows = allOrders.map((o) => [
+      `#${o.id}`,
+      o.createdAt || "-",
+      `${o.buyerName || "-"}\n(${o.npm || "-"})`,
+      o.pickupTime || "-",
+      (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
+      formatRupiah(o.total),
+      o.status || "-"
+    ]);
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["ID", "Waktu", "Mahasiswa", "Ambil", "Item Pesanan", "Total", "Status"]],
+      body: txBodyRows,
+      theme: "grid",
+      styles: { fontSize: 8.2, cellPadding: 2.6, textColor: [24, 38, 30], valign: "top" },
+      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 22 },
+        1: { cellWidth: 26 },
+        2: { cellWidth: 32 },
+        3: { cellWidth: 16 },
+        5: { cellWidth: 24 },
+        6: { cellWidth: 22 }
+      },
+      margin: { left: 14, right: 14 }
+    });
+
+    const filename = `Laporan_${safeShopName}.pdf`;
+    doc.save(filename);
+    showToast(`Laporan PDF "${filename}" berhasil diunduh.`);
+  }
+
+  function exportMerchantReportExcel() {
+    const merchant = getActiveMerchant();
+    if (!merchant) return;
+
+    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+      computeMerchantAnalytics(merchant);
+
+    if (allOrders.length === 0) {
+      showToast("Belum ada data transaksi untuk diekspor ke Excel (.xlsx).", "warning");
+      return;
+    }
+
+    if (!window.XLSX || !window.XLSX.utils) {
+      showToast("Library SheetJS (XLSX) belum termuat. Periksa koneksi internet Anda lalu muat ulang.", "error");
+      return;
+    }
+
+    const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Riwayat Transaksi
+    const txAoa = [
+      [`LAPORAN RIWAYAT TRANSAKSI — ${merchant.shopName}`],
+      [`Pemilik: ${merchant.ownerName || "-"} | Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`],
+      [`Tanggal Cetak: ${printedAt}`],
+      [],
+      ["No. Transaksi", "Waktu Pesan", "Nama Mahasiswa", "NPM", "Jam Ambil", "Item Pesanan", "Total (Rp)", "Status"],
+      ...allOrders.map((o) => [
+        `#${o.id}`,
+        o.createdAt || "-",
+        o.buyerName || "-",
+        o.npm || "-",
+        o.pickupTime || "-",
+        (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
+        Number(o.total) || 0,
+        o.status || "-"
+      ])
+    ];
+    const wsTx = XLSX.utils.aoa_to_sheet(txAoa);
+    wsTx["!cols"] = [
+      { wch: 18 },
+      { wch: 22 },
+      { wch: 24 },
+      { wch: 15 },
+      { wch: 12 },
+      { wch: 42 },
+      { wch: 16 },
+      { wch: 18 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsTx, "Riwayat Transaksi");
+
+    // Sheet 2: Rekap Omzet (ROLLUP & Peringkat Menu)
+    const rekapAoa = [
+      [`REKAP OMZET & MENU TERLARIS — ${merchant.shopName}`],
+      [`Tanggal Cetak: ${printedAt}`],
+      [],
+      ["REKAP OMZET HARIAN (ROLLUP)"],
+      ["Tanggal", "Jumlah Pesanan", "Subtotal Omzet (Rp)"],
+      ...rollupEntries.map(([tgl, info]) => [tgl, info.count, info.sum]),
+      ["Total Keseluruhan (ROLLUP)", grandCount, grandTotal],
+      [],
+      ["PERINGKAT MENU TERLARIS (RANK)"],
+      ["Peringkat", "Nama Menu", "Jumlah Terjual (Porsi)"],
+      ...(rankedMenus.length > 0
+        ? rankedMenus.map(([name, qty], idx) => [`#${idx + 1}`, name, qty])
+        : [["-", "Belum ada data penjualan menu", 0]])
+    ];
+    const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
+    wsRekap["!cols"] = [{ wch: 28 }, { wch: 28 }, { wch: 24 }];
+    XLSX.utils.book_append_sheet(wb, wsRekap, "Rekap Omzet");
+
+    const filename = `Laporan_${safeShopName}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    showToast(`File Excel "${filename}" berhasil diunduh.`);
   }
 
   function populateMerchantProfileForm() {
@@ -5803,8 +6003,8 @@
     document.getElementById("form-merchant-menu")?.addEventListener("submit", handleSaveMerchantMenu);
     document.getElementById("btn-reset-menu-form")?.addEventListener("click", resetMenuForm);
 
-    document.getElementById("btn-export-csv")?.addEventListener("click", () => exportMerchantOrders("csv"));
-    document.getElementById("btn-export-xml")?.addEventListener("click", () => exportMerchantOrders("xml"));
+    document.getElementById("btn-export-pdf")?.addEventListener("click", exportMerchantReportPdf);
+    document.getElementById("btn-export-xlsx")?.addEventListener("click", exportMerchantReportExcel);
 
     document.getElementById("form-merchant-profile")?.addEventListener("submit", handleSaveMerchantProfile);
     bindMediaSlotUpload("file-prof-owner", "prev-prof-owner", "owner_photo", "Foto pedagang");

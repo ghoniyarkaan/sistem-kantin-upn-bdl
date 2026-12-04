@@ -13,6 +13,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <!-- Library Ekspor PDF & Excel (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
 </head>
 
 <body class="splash-active">
@@ -1446,11 +1450,11 @@
               <p>Ringkasan omzet harian khusus stand Anda (OLAP ROLLUP), peringkat menu terlaris, dan ekspor data.</p>
             </div>
             <div class="export-btn-group">
-              <button type="button" id="btn-export-csv" class="btn-primary btn-sm">
-                &darr; Unduh CSV / Excel
+              <button type="button" id="btn-export-pdf" class="btn-primary btn-sm">
+                &darr; Unduh Laporan PDF
               </button>
-              <button type="button" id="btn-export-xml" class="btn-soft btn-sm">
-                &darr; Unduh Arsip XML
+              <button type="button" id="btn-export-xlsx" class="btn-soft btn-sm">
+                &darr; Unduh Excel (.xlsx)
               </button>
             </div>
           </div>
