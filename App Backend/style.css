@@ -357,16 +357,18 @@ textarea {
 
 .toy-counter,
 .toy-actions {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(8px);
-  border: 1.5px solid var(--border-light);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 251, 242, 0.48) 100%);
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   border-radius: 999px;
   padding: 7px 14px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 0.83rem;
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 8px 24px rgba(22, 63, 43, 0.08), inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+  transform: translateZ(0);
 }
 
 .toy-counter {
@@ -487,14 +489,14 @@ textarea {
 .landing-welcome-glass {
   padding: 20px 30px 22px;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.35);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 251, 242, 0.48) 100%);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.85),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.35),
-    0 14px 38px rgba(19, 60, 41, 0.14);
+    0 12px 32px rgba(19, 60, 41, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+  transform: translateZ(0);
 }
 
 .landing-welcome-title {
@@ -528,16 +530,17 @@ textarea {
 .landing-center-card {
   position: relative;
   z-index: 3;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.42) 100%) !important;
-  backdrop-filter: blur(18px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.75) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 251, 242, 0.48) 100%) !important;
+  backdrop-filter: blur(14px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
   border-radius: 28px;
   padding: 26px 32px;
   text-align: center;
   width: 100%;
   max-width: 440px;
-  box-shadow: 0 12px 32px rgba(22, 63, 43, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 14px 36px rgba(22, 63, 43, 0.10), inset 0 1.5px 1px rgba(255, 255, 255, 0.9) !important;
+  transform: translateZ(0);
   pointer-events: auto;
 }
 
@@ -652,9 +655,7 @@ textarea {
 }
 
 .landing-cta-group .btn-secondary {
-  background: rgba(255, 255, 255, 0.65);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.78);
   border: 1.5px solid rgba(22, 63, 43, 0.28);
   color: #163F2B;
   transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.2s ease, box-shadow 0.22s ease;
@@ -4438,11 +4439,12 @@ textarea {
 }
 
 .merchant-main .white-panel-card {
-  background: rgba(255, 255, 255, 0.32) !important;
-  backdrop-filter: blur(22px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.65) !important;
-  box-shadow: 0 12px 32px rgba(15, 45, 30, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 251, 242, 0.48) 100%) !important;
+  backdrop-filter: blur(14px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 12px 32px rgba(15, 45, 30, 0.09), inset 0 1.5px 1px rgba(255, 255, 255, 0.9) !important;
+  transform: translateZ(0);
 }
 
 .recent-orders-panel {
