@@ -7235,3 +7235,23 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
     padding: 20px 18px;
   }
 }
+
+/* =========================================================
+   OPTIMASI PERFORMA LIQUID GLASS DI LAYAR HP (MAX-WIDTH: 768PX)
+========================================================= */
+@media (max-width: 768px) {
+  .landing-center-card,
+  .landing-welcome-glass,
+  .merchant-main .white-panel-card {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 251, 242, 0.62) 100%) !important;
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+  }
+
+  .toy-counter,
+  .toy-actions {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 251, 242, 0.62) 100%);
+    backdrop-filter: blur(8px) saturate(145%);
+    -webkit-backdrop-filter: blur(8px) saturate(145%);
+  }
+}
