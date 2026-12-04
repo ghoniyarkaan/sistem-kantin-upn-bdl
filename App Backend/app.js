@@ -16,6 +16,7 @@
   const SUPABASE_ANON_KEY = "sb_publishable_uiyMX7ENFmTZRQ_MRv424A_4lM512up";
 
   const SESSION_MERCHANT_KEY = "yupien_active_merchant_id";
+  const SESSION_MERCHANT_DATA_KEY = "yupien_merchant_session";
 
   const isSupabaseReady =
     SUPABASE_URL.startsWith("https://") &&
@@ -78,8 +79,30 @@
   // =========================================================
   // 3. STATE MEMORI LOKAL (TERISOLASI PER TOKO & PER NPM)
   // =========================================================
+  function readSavedMerchantSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_MERCHANT_DATA_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.id) return parsed;
+      }
+    } catch (_err) {
+      // abaikan jika JSON tidak valid
+    }
+    return null;
+  }
+
+  const initialSavedSession = readSavedMerchantSession();
+  const initialMerchantId =
+    (initialSavedSession && initialSavedSession.id) ||
+    localStorage.getItem(SESSION_MERCHANT_KEY) ||
+    null;
+
+  let hasSyncedMerchantsFromSupabase = false;
+
   let appState = {
-    currentMerchantId: localStorage.getItem(SESSION_MERCHANT_KEY) || null,
+    currentMerchantId: initialMerchantId,
+    cachedMerchant: initialSavedSession,
     merchants: [],
     products: [],
     merchantOrders: [], // Hanya pesanan milik stand yang sedang login
@@ -298,13 +321,53 @@
     }, 300);
   }
 
-  function setActiveMerchantSession(merchantId) {
+  function persistMerchantSessionData(merchantObj) {
+    if (!merchantObj || !merchantObj.id) return;
+    appState.cachedMerchant = merchantObj;
+    try {
+      localStorage.setItem(SESSION_MERCHANT_DATA_KEY, JSON.stringify(merchantObj));
+    } catch (_err) {
+      // Fallback ringan tanpa data URL gambar jika melebihi kuota localStorage
+      try {
+        const lite = {
+          id: merchantObj.id,
+          email: merchantObj.email || "",
+          ownerName: merchantObj.ownerName || "",
+          shopName: merchantObj.shopName || "",
+          shopType: merchantObj.shopType || "Makanan",
+          area: merchantObj.area || "Kantin UPN",
+          lapak: merchantObj.lapak || "",
+          phone: merchantObj.phone || "",
+          coord: merchantObj.coord || "-7.3337, 112.7883",
+          sosmed: merchantObj.sosmed || "",
+          desc: merchantObj.desc || "",
+          isOpen: Boolean(merchantObj.isOpen)
+        };
+        localStorage.setItem(SESSION_MERCHANT_DATA_KEY, JSON.stringify(lite));
+      } catch (_err2) {
+        // abaikan jika storage dibatasi
+      }
+    }
+  }
+
+  function setActiveMerchantSession(merchantId, merchantData = null) {
     appState.currentMerchantId = merchantId;
     if (merchantId) {
       localStorage.setItem(SESSION_MERCHANT_KEY, merchantId);
+      document.documentElement.classList.add("merchant-authenticated");
+      const resolvedData =
+        merchantData ||
+        appState.merchants.find((m) => m.id === merchantId) ||
+        (appState.cachedMerchant && appState.cachedMerchant.id === merchantId
+          ? appState.cachedMerchant
+          : { id: merchantId });
+      persistMerchantSessionData(resolvedData);
     } else {
       localStorage.removeItem(SESSION_MERCHANT_KEY);
+      localStorage.removeItem(SESSION_MERCHANT_DATA_KEY);
+      appState.cachedMerchant = null;
       appState.merchantOrders = [];
+      document.documentElement.classList.remove("merchant-authenticated");
     }
   }
 
@@ -384,6 +447,26 @@
 
       appState.merchants = (mRes.data || []).map(mapMerchantFromDb);
       appState.products = (pRes.data || []).map(mapProductFromDb);
+      hasSyncedMerchantsFromSupabase = true;
+
+      if (appState.currentMerchantId) {
+        const verifiedMerchant = appState.merchants.find((m) => m.id === appState.currentMerchantId);
+        if (verifiedMerchant) {
+          persistMerchantSessionData(verifiedMerchant);
+        } else {
+          // Akun sudah tidak terdaftar/valid di database Supabase
+          clearMerchantAwaySecurity();
+          setMerchantProfileMenuOpen(false);
+          setMerchantSidebarOpen(false);
+          setActiveMerchantSession(null);
+          showToast("Sesi akun pedagang tidak valid di database. Silakan login kembali.", "error");
+          if (currentMainViewId === "view-merchant") {
+            openMerchantAuthView("login");
+          }
+          refreshActiveUi();
+          return;
+        }
+      }
 
       // PRIVASI PEDAGANG: Tarik pesanan HANYA untuk stand yang sedang login
       if (appState.currentMerchantId) {
@@ -450,7 +533,15 @@
       renderMerchantDashboard();
       renderMerchantOrders();
       renderMerchantMenuTable();
+      renderAtTheStockTable();
       renderMerchantHistoryAndOlap();
+      const profileForm = document.getElementById("form-merchant-profile");
+      if (
+        document.getElementById("m-tab-profile")?.classList.contains("active") &&
+        (!profileForm || !profileForm.contains(document.activeElement))
+      ) {
+        populateMerchantProfileForm();
+      }
     }
     if (isAdminPanelUnlocked && document.getElementById("view-admin")?.classList.contains("active")) {
       loadAdminPanelData({ silent: true });
@@ -810,7 +901,14 @@
     }
 
     if (clean.startsWith("pedagang-")) {
-      const mTab = clean.slice("pedagang-".length) || "dashboard";
+      const rawTab = clean.slice("pedagang-".length) || "dashboard";
+      const aliasMap = {
+        pesanan: "orders",
+        riwayat: "history",
+        analitik: "history",
+        profil: "profile"
+      };
+      const mTab = aliasMap[rawTab] || rawTab;
       const validMerchantTabs = ["dashboard", "orders", "menu", "history", "profile", "change-password"];
       return {
         yupien: true,
@@ -890,9 +988,6 @@
     const initialSnap = isPreservedHash ? resolveNavSnapshotFromHash(initialHash) : null;
 
     if (initialSnap) {
-      if (initialSnap.view === "view-merchant" && appState.currentMerchantId) {
-        pendingInitialHash = initialHash;
-      }
       if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
         const noticeText = merchantExpiredNoticePending ? MERCHANT_EXPIRED_MSG : "";
         merchantExpiredNoticePending = false;
@@ -955,6 +1050,9 @@
     }
 
     currentMainViewId = viewId;
+    const isLanding = viewId === "view-landing";
+    document.documentElement.classList.toggle("landing-locked", isLanding);
+    document.body?.classList.toggle("landing-locked", isLanding);
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
@@ -3203,7 +3301,7 @@
       }
 
       clearMerchantAwaySecurity();
-      setActiveMerchantSession(data.id);
+      setActiveMerchantSession(data.id, mapMerchantFromDb(data));
       document.getElementById("form-merchant-login").reset();
       await syncAllFromSupabase();
 
@@ -3493,7 +3591,54 @@
   }
 
   function getActiveMerchant() {
-    return appState.merchants.find((m) => m.id === appState.currentMerchantId) || null;
+    if (!appState.currentMerchantId) return null;
+    const live = appState.merchants.find((m) => m.id === appState.currentMerchantId);
+    if (live) return live;
+    if (hasSyncedMerchantsFromSupabase) return null;
+
+    if (appState.cachedMerchant && appState.cachedMerchant.id === appState.currentMerchantId) {
+      return {
+        id: appState.cachedMerchant.id,
+        email: appState.cachedMerchant.email || "",
+        password: "",
+        ownerName: appState.cachedMerchant.ownerName || "Tenant",
+        shopName: appState.cachedMerchant.shopName || "Stand Anda",
+        shopType: appState.cachedMerchant.shopType || "Makanan",
+        area: appState.cachedMerchant.area || "Kantin UPN",
+        lapak: appState.cachedMerchant.lapak || "-",
+        phone: appState.cachedMerchant.phone || "-",
+        coord: appState.cachedMerchant.coord || "-7.3337, 112.7883",
+        sosmed: appState.cachedMerchant.sosmed || "",
+        desc: appState.cachedMerchant.desc || "",
+        isOpen: appState.cachedMerchant.isOpen !== undefined ? Boolean(appState.cachedMerchant.isOpen) : true,
+        ownerPhoto:
+          appState.cachedMerchant.ownerPhoto ||
+          createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", appState.cachedMerchant.ownerName || "Tenant"),
+        shopPhoto:
+          appState.cachedMerchant.shopPhoto ||
+          createIllustrationSvg("#F3EFE2", "#C85224", "🏪", appState.cachedMerchant.shopName || "Stand"),
+        qrisPhoto: appState.cachedMerchant.qrisPhoto || ""
+      };
+    }
+
+    return {
+      id: appState.currentMerchantId,
+      email: "",
+      password: "",
+      ownerName: "Tenant",
+      shopName: "Stand Anda",
+      shopType: "Makanan",
+      area: "Kantin UPN",
+      lapak: "-",
+      phone: "-",
+      coord: "-7.3337, 112.7883",
+      sosmed: "",
+      desc: "",
+      isOpen: true,
+      ownerPhoto: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", "Tenant"),
+      shopPhoto: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", "Stand"),
+      qrisPhoto: ""
+    };
   }
 
   // =========================================================
@@ -6017,24 +6162,99 @@
       document.getElementById("modal-merchant-receipt").classList.remove("open");
     });
 
-    // Accordion Syarat & Ketentuan Halaman Pembeli (hanya 1 kapsul terbuka dalam satu waktu)
-    document.querySelectorAll("#buyer-terms-accordion .terms-capsule-trigger").forEach((trigger) => {
-      trigger.addEventListener("click", () => {
-        const item = trigger.closest(".terms-capsule-item");
-        if (!item) return;
-        const willOpen = !item.classList.contains("is-open");
+    // Accordion Syarat & Ketentuan Halaman Pembeli (hover otomatis di desktop + anti-flicker 60ms, tetap mendukung tap/klik di HP)
+    const termsAccordion = document.getElementById("buyer-terms-accordion");
+    if (termsAccordion) {
+      const termItems = Array.from(termsAccordion.querySelectorAll(".terms-capsule-item"));
+      const hoverCapableMQ = window.matchMedia("(hover: hover) and (pointer: fine)");
+      let hoverOpenTimer = null;
+      let hoverCloseTimer = null;
+      let lastHoverOpenedAt = 0;
 
-        document.querySelectorAll("#buyer-terms-accordion .terms-capsule-item.is-open").forEach((openItem) => {
-          openItem.classList.remove("is-open");
-          openItem.querySelector(".terms-capsule-trigger")?.setAttribute("aria-expanded", "false");
+      function closeAllTermsCapsules(exceptItem = null) {
+        termItems.forEach((other) => {
+          if (other === exceptItem) return;
+          other.classList.remove("is-open");
+          other.querySelector(".terms-capsule-trigger")?.setAttribute("aria-expanded", "false");
+        });
+      }
+
+      function openTermsCapsule(item, fromHover = false) {
+        if (!item) return;
+        closeAllTermsCapsules(item);
+        if (!item.classList.contains("is-open")) {
+          item.classList.add("is-open");
+          item.querySelector(".terms-capsule-trigger")?.setAttribute("aria-expanded", "true");
+          if (fromHover) lastHoverOpenedAt = performance.now();
+        }
+      }
+
+      termItems.forEach((item) => {
+        const trigger = item.querySelector(".terms-capsule-trigger");
+
+        item.addEventListener("mouseenter", () => {
+          if (!hoverCapableMQ.matches) return;
+          if (hoverCloseTimer) {
+            clearTimeout(hoverCloseTimer);
+            hoverCloseTimer = null;
+          }
+          if (hoverOpenTimer) {
+            clearTimeout(hoverOpenTimer);
+            hoverOpenTimer = null;
+          }
+          hoverOpenTimer = setTimeout(() => {
+            hoverOpenTimer = null;
+            openTermsCapsule(item, true);
+          }, 60);
         });
 
-        if (willOpen) {
-          item.classList.add("is-open");
-          trigger.setAttribute("aria-expanded", "true");
-        }
+        item.addEventListener("mouseleave", () => {
+          if (!hoverCapableMQ.matches) return;
+          if (hoverOpenTimer) {
+            clearTimeout(hoverOpenTimer);
+            hoverOpenTimer = null;
+          }
+          if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
+          hoverCloseTimer = setTimeout(() => {
+            hoverCloseTimer = null;
+            closeAllTermsCapsules(null);
+          }, 60);
+        });
+
+        trigger?.addEventListener("click", () => {
+          if (hoverOpenTimer) {
+            clearTimeout(hoverOpenTimer);
+            hoverOpenTimer = null;
+          }
+          if (hoverCloseTimer) {
+            clearTimeout(hoverCloseTimer);
+            hoverCloseTimer = null;
+          }
+          const isOpen = item.classList.contains("is-open");
+          if (isOpen && hoverCapableMQ.matches && performance.now() - lastHoverOpenedAt < 320) {
+            return;
+          }
+          if (isOpen) {
+            closeAllTermsCapsules(null);
+          } else {
+            openTermsCapsule(item, false);
+          }
+        });
       });
-    });
+
+      termsAccordion.addEventListener("mouseleave", () => {
+        if (!hoverCapableMQ.matches) return;
+        if (hoverOpenTimer) {
+          clearTimeout(hoverOpenTimer);
+          hoverOpenTimer = null;
+        }
+        if (hoverCloseTimer) clearTimeout(hoverCloseTimer);
+        hoverCloseTimer = setTimeout(() => {
+          hoverCloseTimer = null;
+          closeAllTermsCapsules(null);
+        }, 60);
+      });
+    }
   }
 
   function initSplashScreen() {
@@ -6484,20 +6704,182 @@
     requestAnimationFrame(step);
   }
 
-  document.addEventListener("DOMContentLoaded", async () => {
-    updateSafariThemeColor("landing");
-    initSplashScreen();
-    initFoodPlayground();
-    initBuyerHeaderFoodBalls();
-    initCampusMapEmbed();
-    initNavLogoBubbleEffect();
-    initMerchantDateClock();
-    initMerchantSidebarTheme();
-    initMerchantSecurityListeners();
-    bindAllEvents();
+  // =========================================================
+  // 12. FITUR PULL-TO-REFRESH OTOMATIS (TOUCH & TRACKPAD)
+  // =========================================================
+  function initPullToRefresh() {
+    const indicator = document.getElementById("ptr-indicator");
+    const labelEl = document.getElementById("ptr-label");
+    if (!indicator || !labelEl) return;
 
+    const THRESHOLD_PX = 70;
+    const MAX_PULL_PX = 108;
+
+    let touchPulling = false;
+    let touchStartY = 0;
+    let touchPullDist = 0;
+    let wheelPullDist = 0;
+    let wheelResetTimer = null;
+    let isReloading = false;
+
+    function isPullRefreshBlocked(targetEl) {
+      if (isReloading) return true;
+      if (currentMainViewId === "view-landing") return true;
+      if (document.querySelector(".modal-backdrop.open, #buyer-cart-drawer.open, #auth-status-overlay.open")) {
+        return true;
+      }
+      if (document.querySelector(".header-food-ball.is-grabbed")) return true;
+      if (targetEl && targetEl.closest && targetEl.closest("input, textarea, select, canvas, .clock-popover.open")) {
+        return true;
+      }
+      return false;
+    }
+
+    function updateIndicator(dist, dragging) {
+      if (dist <= 6) {
+        indicator.classList.remove("is-visible", "is-dragging", "is-ready");
+        indicator.style.transform = "translate3d(-50%, -76px, 0)";
+        indicator.setAttribute("aria-hidden", "true");
+        return;
+      }
+
+      const clamped = Math.min(MAX_PULL_PX, dist);
+      const yOffset = Math.min(18, -54 + clamped * 0.85);
+      const ready = clamped >= THRESHOLD_PX;
+
+      indicator.classList.add("is-visible");
+      indicator.classList.toggle("is-dragging", Boolean(dragging));
+      indicator.classList.toggle("is-ready", ready);
+      indicator.style.transform = `translate3d(-50%, ${yOffset.toFixed(1)}px, 0)`;
+      indicator.setAttribute("aria-hidden", "false");
+      labelEl.textContent = ready
+        ? "Melepaskan untuk memuat ulang..."
+        : "Tarik ke bawah untuk muat ulang";
+    }
+
+    function triggerReloadNow() {
+      if (isReloading) return;
+      isReloading = true;
+      indicator.classList.remove("is-dragging");
+      indicator.classList.add("is-visible", "is-ready", "is-refreshing");
+      indicator.style.transform = "translate3d(-50%, 10px, 0)";
+      indicator.setAttribute("aria-hidden", "false");
+      labelEl.textContent = "Melepaskan untuk memuat ulang...";
+      setTimeout(() => {
+        window.location.reload();
+      }, 140);
+    }
+
+    window.addEventListener(
+      "touchstart",
+      (evt) => {
+        if (evt.touches.length !== 1) return;
+        if (window.scrollY > 0 || isPullRefreshBlocked(evt.target)) {
+          touchPulling = false;
+          touchPullDist = 0;
+          return;
+        }
+        touchPulling = true;
+        touchStartY = evt.touches[0].clientY;
+        touchPullDist = 0;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "touchmove",
+      (evt) => {
+        if (!touchPulling || evt.touches.length !== 1) return;
+        if (window.scrollY > 1 || isPullRefreshBlocked(evt.target)) {
+          touchPulling = false;
+          touchPullDist = 0;
+          updateIndicator(0, false);
+          return;
+        }
+        const dy = evt.touches[0].clientY - touchStartY;
+        if (dy <= 0) {
+          touchPullDist = 0;
+          updateIndicator(0, false);
+          return;
+        }
+        touchPullDist = Math.min(MAX_PULL_PX, dy * 0.56);
+        if (touchPullDist > 8) {
+          updateIndicator(touchPullDist, true);
+        }
+      },
+      { passive: true }
+    );
+
+    function finishTouchPull() {
+      if (!touchPulling) return;
+      touchPulling = false;
+      if (touchPullDist >= THRESHOLD_PX && window.scrollY === 0) {
+        touchPullDist = 0;
+        triggerReloadNow();
+      } else {
+        touchPullDist = 0;
+        updateIndicator(0, false);
+      }
+    }
+
+    window.addEventListener("touchend", finishTouchPull, { passive: true });
+    window.addEventListener("touchcancel", () => {
+      touchPulling = false;
+      touchPullDist = 0;
+      if (!isReloading) updateIndicator(0, false);
+    }, { passive: true });
+
+    // Dukungan trackpad overscroll (saat scrollY === 0 dan swipe ke bawah/tarik ke atas)
+    window.addEventListener(
+      "wheel",
+      (evt) => {
+        if (evt.ctrlKey || isPullRefreshBlocked(evt.target)) {
+          wheelPullDist = 0;
+          return;
+        }
+        if (window.scrollY > 0 || evt.deltaY >= 0) {
+          if (wheelPullDist > 0) {
+            wheelPullDist = 0;
+            if (wheelResetTimer) clearTimeout(wheelResetTimer);
+            updateIndicator(0, false);
+          }
+          return;
+        }
+
+        wheelPullDist = Math.min(MAX_PULL_PX, wheelPullDist + Math.abs(evt.deltaY) * 0.55);
+        if (wheelPullDist > 14) {
+          updateIndicator(wheelPullDist, true);
+        }
+
+        if (wheelResetTimer) clearTimeout(wheelResetTimer);
+        wheelResetTimer = setTimeout(() => {
+          wheelResetTimer = null;
+          if (wheelPullDist >= THRESHOLD_PX && window.scrollY === 0) {
+            wheelPullDist = 0;
+            triggerReloadNow();
+          } else {
+            wheelPullDist = 0;
+            if (!isReloading) updateIndicator(0, false);
+          }
+        }, 170);
+      },
+      { passive: true }
+    );
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
     const startupHash = (window.location.hash || "").toLowerCase();
     const isMerchantStartup = startupHash.startsWith("#pedagang");
+    const isAuthHashOnStartup =
+      startupHash === "#pedagang" ||
+      startupHash === "#pedagang-login" ||
+      startupHash === "#pedagang-gerbang" ||
+      startupHash === "#pedagang-daftar" ||
+      startupHash === "#pedagang-masuk" ||
+      startupHash === "#pedagang-lupa-password";
+    const isMerchantPortalStartup = isMerchantStartup && !isAuthHashOnStartup;
+    const isAdminStartup = startupHash === "#admin-pengelola";
+
     const expiredOnLoad = checkMerchantAwayExpiration({
       redirectToGateway: false,
       skipHistory: true
@@ -6505,20 +6887,43 @@
     if (expiredOnLoad && isMerchantStartup) {
       merchantExpiredNoticePending = true;
     } else if (!expiredOnLoad && appState.currentMerchantId) {
-      const isAuthHash =
-        startupHash === "#pedagang" ||
-        startupHash === "#pedagang-login" ||
-        startupHash === "#pedagang-daftar" ||
-        startupHash === "#pedagang-masuk" ||
-        startupHash === "#pedagang-lupa-password";
-      if (isMerchantStartup && !isAuthHash) {
+      if (isMerchantPortalStartup) {
         clearMerchantAwaySecurity();
       } else if (localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
         startMerchantAwayCountdown();
       }
     }
 
+    const skipSplashForDirectPortal =
+      (isMerchantPortalStartup && Boolean(appState.currentMerchantId) && !expiredOnLoad) ||
+      isAdminStartup;
+
+    if (skipSplashForDirectPortal) {
+      document.body.classList.remove("splash-active");
+      document.getElementById("splash-screen")?.remove();
+      document.documentElement.classList.remove("landing-locked");
+      document.body?.classList.remove("landing-locked");
+    } else {
+      document.documentElement.classList.add("landing-locked");
+      document.body?.classList.add("landing-locked");
+      updateSafariThemeColor("landing");
+      initSplashScreen();
+    }
+
+    initFoodPlayground();
+    initBuyerHeaderFoodBalls();
+    initPullToRefresh();
+    initCampusMapEmbed();
+    initNavLogoBubbleEffect();
+    initMerchantDateClock();
+    initMerchantSidebarTheme();
+    initMerchantSecurityListeners();
+    bindAllEvents();
+
     initHistoryNavigation();
+    document.documentElement.classList.add("views-hydrated");
+
+    // Sinkronisasi data terbaru Supabase di background tanpa memblokir tampilan awal
     await syncAllFromSupabase();
     if (pendingInitialHash) {
       const hashToApply = pendingInitialHash;

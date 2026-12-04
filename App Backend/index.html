@@ -12,6 +12,35 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var h = (window.location.hash || "").toLowerCase();
+        var isAuthRoute =
+          h === "#pedagang" ||
+          h === "#pedagang-login" ||
+          h === "#pedagang-gerbang" ||
+          h === "#pedagang-masuk" ||
+          h === "#pedagang-daftar" ||
+          h === "#pedagang-lupa-password" ||
+          h === "#portal-masuk" ||
+          h === "#portal-daftar";
+        var isMerchantPortalHash = h.indexOf("#pedagang-") === 0 && !isAuthRoute;
+        var hasSession = Boolean(
+          localStorage.getItem("yupien_merchant_session") ||
+          localStorage.getItem("yupien_active_merchant_id")
+        );
+        var leftAt = Number(localStorage.getItem("merchant_left_at") || 0);
+        var isExpired = leftAt > 0 && Date.now() - leftAt > 10000;
+
+        if (isMerchantPortalHash && hasSession && !isExpired) {
+          document.documentElement.classList.add("merchant-authenticated");
+          var meta = document.getElementById("dynamic-theme-color");
+          if (meta) meta.setAttribute("content", "#FFFFFF");
+        }
+      } catch (_e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
   <!-- Library Ekspor PDF & Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
@@ -54,6 +83,12 @@
 
   <!-- Toast Notifikasi Global -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Indikator Pill Pull-to-Refresh -->
+  <div id="ptr-indicator" class="ptr-indicator" role="status" aria-live="polite" aria-hidden="true">
+    <span class="ptr-spinner" aria-hidden="true"></span>
+    <span id="ptr-label" class="ptr-label">Tarik ke bawah untuk muat ulang</span>
+  </div>
 
   <!-- =========================================================
        1. DASHBOARD AWAL: PORTAL KIRI + GEDUNG KANAN
@@ -262,33 +297,6 @@
           </div>
 
           <div id="buyer-stand-grid" class="stand-cards-grid"></div>
-        </div>
-
-        <div class="steps-banner-card">
-          <div class="steps-title">Istirahatmu, bukan waktu antremu.</div>
-          <div class="steps-grid">
-            <div class="step-item">
-              <span class="step-num">01</span>
-              <div>
-                <strong>Pilih stand & menu</strong>
-                <p>Pilih stand yang buka, lalu masukkan jumlah pesanan sesuai batas maksimal.</p>
-              </div>
-            </div>
-            <div class="step-item">
-              <span class="step-num">02</span>
-              <div>
-                <strong>Isi data diri & scan QRIS</strong>
-                <p>Isi Nama Lengkap, NPM (11 angka), No. WA, jam ambil, lalu unggah bukti TF.</p>
-              </div>
-            </div>
-            <div class="step-item">
-              <span class="step-num">03</span>
-              <div>
-                <strong>Konfirmasi WhatsApp & ambil</strong>
-                <p>Klik langsung ke WhatsApp untuk mengirim konfirmasi dan ambil saat jam istirahat.</p>
-              </div>
-            </div>
-          </div>
         </div>
 
         <!-- SYARAT & KETENTUAN (ACCORDION KAPSUL LIQUID GLASS) -->
