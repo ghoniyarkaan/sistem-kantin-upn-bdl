@@ -10,6 +10,37 @@
   "use strict";
 
   // =========================================================
+  // 0. PROTEKSI GLOBAL ANTI-SELEKSI, ANTI-SALIN & ANTI-DRAG
+  // =========================================================
+  function isEditableTarget(target) {
+    if (!target || typeof target.closest !== "function") return false;
+    return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+  }
+
+  ["copy", "cut", "selectstart", "dragstart", "contextmenu"].forEach((evtName) => {
+    document.addEventListener(
+      evtName,
+      (e) => {
+        if (evtName !== "dragstart" && isEditableTarget(e.target)) return;
+        e.preventDefault();
+      },
+      { capture: true }
+    );
+  });
+
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = String(e.key || "").toLowerCase();
+      if (!["a", "c", "x", "s", "u"].includes(key)) return;
+      if (isEditableTarget(e.target) && ["a", "c", "x"].includes(key)) return;
+      e.preventDefault();
+    },
+    { capture: true }
+  );
+
+  // =========================================================
   // 1. KONFIGURASI SUPABASE (ISI DARI PROJECT SUPABASE TEMANMU)
   // =========================================================
   const SUPABASE_URL = "https://devidxqnirdmwdtufbqc.supabase.co";
