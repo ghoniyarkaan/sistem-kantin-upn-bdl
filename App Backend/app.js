@@ -7090,22 +7090,25 @@
   }
 
   // =========================================================
-  // 12. FITUR PULL-TO-REFRESH OTOMATIS (TOUCH & TRACKPAD)
+  // 12. FITUR PULL-TO-REFRESH OTOMATIS (KHUSUS TOUCH + ANTI-SALAH PICU)
   // =========================================================
   function initPullToRefresh() {
     const indicator = document.getElementById("ptr-indicator");
     const labelEl = document.getElementById("ptr-label");
     if (!indicator || !labelEl) return;
 
-    const THRESHOLD_PX = 70;
-    const MAX_PULL_PX = 108;
+    const DEADZONE_PX = 25;
+    const THRESHOLD_PX = 100;
+    const MAX_PULL_PX = 132;
+    const SCROLL_COOLDOWN_MS = 400;
 
-    let touchPulling = false;
+    let canPullToRefresh = false;
     let touchStartY = 0;
     let touchPullDist = 0;
-    let wheelPullDist = 0;
-    let wheelResetTimer = null;
     let isReloading = false;
+    let lastScrollTime = 0;
+    let scrollStopTimer = null;
+    let scrollReadyAt = 0;
 
     function isPullRefreshBlocked(targetEl) {
       if (isReloading) return true;
@@ -7120,18 +7123,24 @@
       return false;
     }
 
+    function hideIndicator() {
+      indicator.classList.remove("is-visible", "is-dragging", "is-ready");
+      indicator.style.opacity = "0";
+      indicator.style.transform = "translate3d(-50%, -76px, 0)";
+      indicator.setAttribute("aria-hidden", "true");
+    }
+
     function updateIndicator(dist, dragging) {
-      if (dist <= 6) {
-        indicator.classList.remove("is-visible", "is-dragging", "is-ready");
-        indicator.style.transform = "translate3d(-50%, -76px, 0)";
-        indicator.setAttribute("aria-hidden", "true");
+      if (dist <= 0) {
+        hideIndicator();
         return;
       }
 
       const clamped = Math.min(MAX_PULL_PX, dist);
-      const yOffset = Math.min(18, -54 + clamped * 0.85);
+      const yOffset = Math.min(18, -54 + clamped * 0.62);
       const ready = clamped >= THRESHOLD_PX;
 
+      indicator.style.opacity = "";
       indicator.classList.add("is-visible");
       indicator.classList.toggle("is-dragging", Boolean(dragging));
       indicator.classList.toggle("is-ready", ready);
@@ -7145,6 +7154,7 @@
     function triggerReloadNow() {
       if (isReloading) return;
       isReloading = true;
+      indicator.style.opacity = "";
       indicator.classList.remove("is-dragging");
       indicator.classList.add("is-visible", "is-ready", "is-refreshing");
       indicator.style.transform = "translate3d(-50%, 10px, 0)";
@@ -7155,18 +7165,44 @@
       }, 140);
     }
 
+    // Catat jeda cooldown 400ms setelah scroll berhenti di scrollY === 0
+    window.addEventListener(
+      "scroll",
+      () => {
+        lastScrollTime = Date.now();
+        if (window.scrollY > 0) {
+          canPullToRefresh = false;
+          touchPullDist = 0;
+          if (!isReloading) hideIndicator();
+        }
+        clearTimeout(scrollStopTimer);
+        scrollStopTimer = setTimeout(() => {
+          if (window.scrollY <= 0) {
+            scrollReadyAt = Date.now() + SCROLL_COOLDOWN_MS;
+          }
+        }, 60);
+      },
+      { passive: true }
+    );
+
     window.addEventListener(
       "touchstart",
       (evt) => {
-        if (evt.touches.length !== 1) return;
-        if (window.scrollY > 0 || isPullRefreshBlocked(evt.target)) {
-          touchPulling = false;
+        if (evt.touches.length !== 1) {
+          canPullToRefresh = false;
           touchPullDist = 0;
           return;
         }
-        touchPulling = true;
+        const now = Date.now();
+        const inScrollCooldown = now - lastScrollTime < SCROLL_COOLDOWN_MS || now < scrollReadyAt;
+        // Kunci status awal gestur: jika touchstart saat scrollY > 0 atau masih masa cooldown, paksa false
+        const startsAtTop = window.scrollY <= 0;
+        canPullToRefresh = startsAtTop && !inScrollCooldown && !isPullRefreshBlocked(evt.target);
         touchStartY = evt.touches[0].clientY;
         touchPullDist = 0;
+        if (!canPullToRefresh && !isReloading) {
+          hideIndicator();
+        }
       },
       { passive: true }
     );
@@ -7174,79 +7210,51 @@
     window.addEventListener(
       "touchmove",
       (evt) => {
-        if (!touchPulling || evt.touches.length !== 1) return;
-        if (window.scrollY > 1 || isPullRefreshBlocked(evt.target)) {
-          touchPulling = false;
+        if (!canPullToRefresh || evt.touches.length !== 1) return;
+        if (window.scrollY > 0 || isPullRefreshBlocked(evt.target)) {
+          canPullToRefresh = false;
           touchPullDist = 0;
-          updateIndicator(0, false);
+          hideIndicator();
           return;
         }
+
         const dy = evt.touches[0].clientY - touchStartY;
-        if (dy <= 0) {
+        if (dy <= DEADZONE_PX) {
           touchPullDist = 0;
-          updateIndicator(0, false);
+          hideIndicator();
           return;
         }
-        touchPullDist = Math.min(MAX_PULL_PX, dy * 0.56);
-        if (touchPullDist > 8) {
-          updateIndicator(touchPullDist, true);
-        }
+
+        // Terapkan peredaman halus setelah melewati deadzone 25px
+        const effectivePull = dy - DEADZONE_PX;
+        touchPullDist = Math.min(MAX_PULL_PX, effectivePull * 0.58);
+        updateIndicator(touchPullDist, true);
       },
       { passive: true }
     );
 
     function finishTouchPull() {
-      if (!touchPulling) return;
-      touchPulling = false;
-      if (touchPullDist >= THRESHOLD_PX && window.scrollY === 0) {
+      if (!canPullToRefresh) {
+        touchPullDist = 0;
+        return;
+      }
+      canPullToRefresh = false;
+      if (touchPullDist >= THRESHOLD_PX && window.scrollY <= 0) {
         touchPullDist = 0;
         triggerReloadNow();
       } else {
         touchPullDist = 0;
-        updateIndicator(0, false);
+        hideIndicator();
       }
     }
 
     window.addEventListener("touchend", finishTouchPull, { passive: true });
-    window.addEventListener("touchcancel", () => {
-      touchPulling = false;
-      touchPullDist = 0;
-      if (!isReloading) updateIndicator(0, false);
-    }, { passive: true });
-
-    // Dukungan trackpad overscroll (saat scrollY === 0 dan swipe ke bawah/tarik ke atas)
     window.addEventListener(
-      "wheel",
-      (evt) => {
-        if (evt.ctrlKey || isPullRefreshBlocked(evt.target)) {
-          wheelPullDist = 0;
-          return;
-        }
-        if (window.scrollY > 0 || evt.deltaY >= 0) {
-          if (wheelPullDist > 0) {
-            wheelPullDist = 0;
-            if (wheelResetTimer) clearTimeout(wheelResetTimer);
-            updateIndicator(0, false);
-          }
-          return;
-        }
-
-        wheelPullDist = Math.min(MAX_PULL_PX, wheelPullDist + Math.abs(evt.deltaY) * 0.55);
-        if (wheelPullDist > 14) {
-          updateIndicator(wheelPullDist, true);
-        }
-
-        if (wheelResetTimer) clearTimeout(wheelResetTimer);
-        wheelResetTimer = setTimeout(() => {
-          wheelResetTimer = null;
-          if (wheelPullDist >= THRESHOLD_PX && window.scrollY === 0) {
-            wheelPullDist = 0;
-            triggerReloadNow();
-          } else {
-            wheelPullDist = 0;
-            if (!isReloading) updateIndicator(0, false);
-          }
-        }, 170);
+      "touchcancel",
+      () => {
+        canPullToRefresh = false;
+        touchPullDist = 0;
+        if (!isReloading) hideIndicator();
       },
       { passive: true }
     );
