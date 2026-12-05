@@ -579,15 +579,109 @@
   function showToast(message, type = "success") {
     const container = document.getElementById("toast-container");
     if (!container) return;
+
     const toast = document.createElement("div");
     toast.className = `toast-item ${type}`;
-    toast.textContent = message;
+    toast.setAttribute("role", "status");
+    toast.title = "Geser ke kanan atau ke atas untuk menutup";
+
+    const iconEl = document.createElement("span");
+    iconEl.className = "toast-icon";
+    iconEl.setAttribute("aria-hidden", "true");
+    iconEl.textContent = type === "error" ? "!" : type === "warning" ? "⚠" : "✓";
+
+    const msgEl = document.createElement("span");
+    msgEl.className = "toast-msg";
+    msgEl.textContent = message;
+
+    toast.append(iconEl, msgEl);
     container.appendChild(toast);
-    setTimeout(() => {
+
+    let dismissed = false;
+    let dismissTimer = null;
+    let activePointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let dragDx = 0;
+    let dragDy = 0;
+
+    function removeToast(exitX = 0, exitY = -14) {
+      if (dismissed) return;
+      dismissed = true;
+      clearTimeout(dismissTimer);
+      toast.classList.remove("is-swiping");
+      toast.style.pointerEvents = "none";
       toast.style.opacity = "0";
-      toast.style.transform = "translateY(-8px)";
-      setTimeout(() => toast.remove(), 220);
-    }, 3600);
+      toast.style.transform =
+        typeof exitX === "string"
+          ? `translate3d(${exitX}, ${exitY}px, 0)`
+          : `translate3d(${exitX}px, ${exitY}px, 0)`;
+      setTimeout(() => toast.remove(), 240);
+    }
+
+    function scheduleAutoDismiss(delay = 3600) {
+      clearTimeout(dismissTimer);
+      dismissTimer = setTimeout(() => removeToast(0, -12), delay);
+    }
+
+    toast.addEventListener("pointerdown", (e) => {
+      if (dismissed) return;
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      dragDx = 0;
+      dragDy = 0;
+      clearTimeout(dismissTimer);
+      toast.classList.add("is-swiping");
+      try {
+        toast.setPointerCapture(e.pointerId);
+      } catch (_err) {
+        // abaikan jika pointer capture tidak didukung
+      }
+    });
+
+    toast.addEventListener("pointermove", (e) => {
+      if (dismissed || activePointerId === null || e.pointerId !== activePointerId) return;
+      const rawDx = e.clientX - startX;
+      const rawDy = e.clientY - startY;
+      dragDx = rawDx >= 0 ? rawDx : rawDx * 0.22;
+      dragDy = rawDy <= 0 ? rawDy : rawDy * 0.18;
+
+      const progress = Math.max(dragDx / 140, -dragDy / 85, 0);
+      toast.style.transform = `translate3d(${dragDx.toFixed(1)}px, ${dragDy.toFixed(1)}px, 0)`;
+      toast.style.opacity = String(Math.max(0.18, 1 - progress * 0.82).toFixed(2));
+    });
+
+    function finishSwipe(e) {
+      if (dismissed || activePointerId === null) return;
+      if (e && e.pointerId !== activePointerId) return;
+      const pid = activePointerId;
+      activePointerId = null;
+      toast.classList.remove("is-swiping");
+
+      try {
+        if (toast.hasPointerCapture(pid)) toast.releasePointerCapture(pid);
+      } catch (_err) {
+        // abaikan
+      }
+
+      if (dragDx > 64) {
+        removeToast("125%", dragDy);
+      } else if (dragDy < -36) {
+        removeToast(dragDx, -52);
+      } else {
+        toast.style.transform = "translate3d(0, 0, 0)";
+        toast.style.opacity = "1";
+        scheduleAutoDismiss(2400);
+      }
+    }
+
+    toast.addEventListener("pointerup", finishSwipe);
+    toast.addEventListener("pointercancel", finishSwipe);
+    toast.addEventListener("lostpointercapture", () => finishSwipe(null));
+
+    scheduleAutoDismiss(3600);
   }
 
   function setFieldError(inputId, errorId, message) {
@@ -1039,6 +1133,9 @@
     });
   }
 
+  let syncLandingPlaygroundLoop = () => {};
+  let syncHeaderBallsLoop = () => {};
+
   function switchMainView(viewId, options = {}) {
     const prevViewId = currentMainViewId;
 
@@ -1056,6 +1153,8 @@
     document.querySelectorAll(".view").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById(viewId);
     if (target) target.classList.add("active");
+    syncLandingPlaygroundLoop();
+    syncHeaderBallsLoop();
     const buyerFooter = document.getElementById("buyer-footer");
     if (buyerFooter) buyerFooter.hidden = viewId !== "view-buyer";
     if (viewId === "view-landing") {
@@ -1113,6 +1212,8 @@
     let lastPointer = { x: 0, y: 0 };
     let viewWidth = window.innerWidth;
     let viewHeight = window.innerHeight;
+    let canvasRect = null;
+    let rafId = null;
 
     // State untuk fitur Goyang Otomatis (Desktop Mouse Shake & Mobile DeviceMotion)
     let lastAutoShakeAt = 0;
@@ -1129,6 +1230,10 @@
       return !landingView || landingView.classList.contains("active");
     }
 
+    function updateCanvasRect() {
+      canvasRect = canvas.getBoundingClientRect();
+    }
+
     function resizeCanvas() {
       const stageW = landingView ? landingView.clientWidth : window.innerWidth;
       const stageH = landingView ? landingView.clientHeight : window.innerHeight;
@@ -1139,6 +1244,7 @@
       canvas.width = Math.round(viewWidth * dpr);
       canvas.height = Math.round(viewHeight * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      updateCanvasRect();
     }
 
     // Loader gambar opsional: otomatis fallback ke ikon emoji jika gagal dimuat (onerror)
@@ -1236,7 +1342,8 @@
     }
 
     function getPointerPos(evt) {
-      const rect = canvas.getBoundingClientRect();
+      if (!canvasRect) updateCanvasRect();
+      const rect = canvasRect;
       const touch = evt.touches && evt.touches[0];
       const clientX = touch ? touch.clientX : evt.clientX;
       const clientY = touch ? touch.clientY : evt.clientY;
@@ -1248,6 +1355,7 @@
 
     function handlePointerDown(evt) {
       if (!isLandingActive()) return;
+      updateCanvasRect();
       const pos = getPointerPos(evt);
       lastPointer = pos;
       for (let i = toys.length - 1; i >= 0; i--) {
@@ -1266,9 +1374,6 @@
 
     function handlePointerMove(evt) {
       if (!draggedToy) return;
-      if (evt.touches && evt.cancelable) {
-        evt.preventDefault();
-      }
       const pos = getPointerPos(evt);
       draggedToy.vx = (pos.x - lastPointer.x) * 0.45;
       draggedToy.vy = (pos.y - lastPointer.y) * 0.45;
@@ -1382,8 +1487,8 @@
       ensureDeviceMotionPermission(false);
       handlePointerDown(evt);
     }, { passive: true });
-    window.addEventListener("touchmove", handlePointerMove, { passive: false });
-    window.addEventListener("touchend", handlePointerUp);
+    window.addEventListener("touchmove", handlePointerMove, { passive: true });
+    window.addEventListener("touchend", handlePointerUp, { passive: true });
 
     // Tangkap sentuhan pertama di area landing untuk memicu izin sensor gerak iOS Safari
     landingView?.addEventListener("touchstart", () => {
@@ -1509,7 +1614,25 @@
       ctx.restore();
     }
 
+    function stopPlaygroundLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function startPlaygroundLoop() {
+      if (rafId !== null) return;
+      if (!isLandingActive() || document.visibilityState !== "visible") return;
+      rafId = requestAnimationFrame(animate);
+    }
+
     function animate() {
+      if (!isLandingActive() || document.visibilityState !== "visible") {
+        rafId = null;
+        return;
+      }
+
       ctx.clearRect(0, 0, viewWidth, viewHeight);
 
       for (let i = 0; i < toys.length; i++) {
@@ -1561,16 +1684,26 @@
         ctx.globalAlpha = 1;
       }
 
-      requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
     }
 
-    window.addEventListener("resize", resizeCanvas);
+    syncLandingPlaygroundLoop = function () {
+      if (isLandingActive() && document.visibilityState === "visible") {
+        resizeCanvas();
+        startPlaygroundLoop();
+      } else {
+        stopPlaygroundLoop();
+      }
+    };
+
+    window.addEventListener("resize", resizeCanvas, { passive: true });
+    document.addEventListener("visibilitychange", syncLandingPlaygroundLoop);
     if (typeof ResizeObserver !== "undefined" && landingView) {
       new ResizeObserver(resizeCanvas).observe(landingView);
     }
     resizeCanvas();
     resetToys(20);
-    animate();
+    syncLandingPlaygroundLoop();
   }
 
   // =========================================================
@@ -2073,7 +2206,7 @@
         const menuCount = appState.products.filter((p) => p.merchantId === m.id).length;
         return `
           <article class="stand-card" style="--card-idx: ${Math.min(idx, 8)};">
-            <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover" />
+            <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover" loading="lazy" decoding="async" />
             <div class="stand-card-body">
               <div class="stand-card-top">
                 <h3>${escapeHtml(m.shopName)}</h3>
@@ -2122,7 +2255,7 @@
     const banner = document.getElementById("selected-stand-banner");
     if (banner) {
       banner.innerHTML = `
-        <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo" />
+        <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo" loading="lazy" decoding="async" />
         <div style="flex: 1;">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
             <h2 style="font-size:1.45rem; color:#133C29;">${escapeHtml(merchant.shopName)}</h2>
@@ -2183,7 +2316,7 @@
       const outOfStock = p.stock <= 0 || !merchant?.isOpen;
       return `
         <div class="menu-item-card">
-          <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img" />
+          <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img" loading="lazy" decoding="async" />
           <div class="menu-item-body">
             <h4>${escapeHtml(p.name)}</h4>
             <p class="menu-note-txt">${escapeHtml(p.note || "Siap disajikan hangat.")}</p>
@@ -4196,7 +4329,7 @@
         <strong style="font-size:1.4rem; color:#133C29;">${formatRupiah(order.total)}</strong>
       </div>
       <div class="proof-preview-box" style="max-height:260px;">
-        <img src="${order.proofPhoto}" alt="Bukti Transfer QRIS" style="max-height:260px;" />
+        <img src="${order.proofPhoto}" alt="Bukti Transfer QRIS" style="max-height:260px;" loading="lazy" decoding="async" />
       </div>
       <div class="modal-footer-actions">
         <button type="button" class="btn-soft" id="btn-receipt-close-inner">Tutup</button>
@@ -4425,7 +4558,7 @@
         <tr>
           <td>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img src="${p.photo}" alt="${escapeHtml(p.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover;" />
+              <img src="${p.photo}" alt="${escapeHtml(p.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover;" loading="lazy" decoding="async" />
               <div>
                 <strong>${escapeHtml(p.name)}</strong>
                 <small style="display:block; color:#5C6B62;">${escapeHtml(p.category)}</small>
@@ -5428,7 +5561,7 @@
           <article class="admin-merchant-card">
             <div class="admin-merchant-head">
               <div class="admin-merchant-identity">
-                <img src="${escapeHtml(ownerImgSrc)}" alt="Foto ${escapeHtml(m.owner_name || "Pemilik")}" class="admin-owner-photo" />
+                <img src="${escapeHtml(ownerImgSrc)}" alt="Foto ${escapeHtml(m.owner_name || "Pemilik")}" class="admin-owner-photo" loading="lazy" decoding="async" />
                 <div class="admin-merchant-title-wrap">
                   <h4 class="admin-merchant-name">${escapeHtml(m.shop_name || "-")}</h4>
                   <div class="admin-merchant-submeta">
@@ -5474,7 +5607,7 @@
                   ${qrisValid ? "QRIS Valid" : "Perlu Audit"}
                 </span>
                 <button type="button" class="admin-qris-thumb-btn" data-admin-zoom-qris="${escapeHtml(m.id)}" title="Klik untuk memperbesar QRIS">
-                  <img src="${escapeHtml(qrisImgSrc)}" alt="QRIS ${escapeHtml(m.shop_name || "Stand")}" class="admin-qris-thumb-img" />
+                  <img src="${escapeHtml(qrisImgSrc)}" alt="QRIS ${escapeHtml(m.shop_name || "Stand")}" class="admin-qris-thumb-img" loading="lazy" decoding="async" />
                 </button>
                 <button type="button" class="btn-admin-zoom-qris" data-admin-zoom-qris="${escapeHtml(m.id)}">
                   Perbesar QRIS
@@ -6395,9 +6528,24 @@
     let nextSpawnAt = 0;
     let nextSessionAt = 0;
     let lastTs = 0;
+    let rafId = null;
+    let cachedTrackW = 0;
+    let cachedTrackH = 0;
+    let cachedTrackLeft = 0;
+    let cachedTrackTop = 0;
+    let cachedBallSize = window.innerWidth <= 768 ? 35 : 38;
+
+    function updateTrackMetrics() {
+      const rect = track.getBoundingClientRect();
+      cachedTrackW = rect.width;
+      cachedTrackH = rect.height;
+      cachedTrackLeft = rect.left;
+      cachedTrackTop = rect.top;
+      cachedBallSize = window.innerWidth <= 768 ? 35 : 38;
+    }
 
     function getBallSize() {
-      return window.innerWidth <= 768 ? 35 : 38;
+      return cachedBallSize;
     }
 
     function pickShuffledSessionPalette(count) {
@@ -6437,7 +6585,7 @@
     }
 
     function spawnHeaderBall(now) {
-      const trackH = track.clientHeight || 66;
+      const trackH = cachedTrackH || 66;
       const size = getBallSize();
       const baseY = Math.max(0, trackH - size);
       const spec = sessionQueuePalette[sessionSpawnedCount] || palette[sessionSpawnedCount % palette.length];
@@ -6472,7 +6620,7 @@
         e.preventDefault();
         e.stopPropagation();
 
-        const rect = track.getBoundingClientRect();
+        updateTrackMetrics();
         ball.held = true;
         ball.pointerId = e.pointerId;
         ball.vx = 0;
@@ -6480,8 +6628,8 @@
         ball.bounceCount = 0;
         ball.squish = 0;
         ball.entered = true;
-        ball.grabOffsetX = e.clientX - rect.left - ball.x;
-        ball.grabOffsetY = e.clientY - rect.top - ball.y;
+        ball.grabOffsetX = e.clientX - cachedTrackLeft - ball.x;
+        ball.grabOffsetY = e.clientY - cachedTrackTop - ball.y;
         el.classList.add("is-grabbed");
 
         try {
@@ -6495,13 +6643,12 @@
         if (!ball.held || e.pointerId !== ball.pointerId) return;
         e.preventDefault();
 
-        const rect = track.getBoundingClientRect();
         const curSize = getBallSize();
-        const maxX = Math.max(0, rect.width - curSize);
-        const maxY = Math.max(0, rect.height - curSize);
+        const maxX = Math.max(0, cachedTrackW - curSize);
+        const maxY = Math.max(0, cachedTrackH - curSize);
 
-        const nextX = Math.max(0, Math.min(maxX, e.clientX - rect.left - ball.grabOffsetX));
-        const nextY = Math.max(0, Math.min(maxY, e.clientY - rect.top - ball.grabOffsetY));
+        const nextX = Math.max(0, Math.min(maxX, e.clientX - cachedTrackLeft - ball.grabOffsetX));
+        const nextY = Math.max(0, Math.min(maxY, e.clientY - cachedTrackTop - ball.grabOffsetY));
 
         const dx = nextX - ball.x;
         ball.angle += (dx / (curSize / 2)) * (180 / Math.PI);
@@ -6551,18 +6698,35 @@
       nextSpawnAt = now + 980 + Math.random() * 380;
     }
 
-    function step(now) {
-      requestAnimationFrame(step);
+    function stopHeaderLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      lastTs = 0;
+    }
 
+    function startHeaderLoop() {
+      if (rafId !== null) return;
+      if (!buyerView.classList.contains("active") || document.visibilityState !== "visible") return;
+      updateTrackMetrics();
+      lastTs = 0;
+      rafId = requestAnimationFrame(step);
+    }
+
+    function step(now) {
       if (!buyerView.classList.contains("active") || document.visibilityState !== "visible") {
+        rafId = null;
         lastTs = 0;
         return;
       }
 
-      const trackW = track.clientWidth;
-      const trackH = track.clientHeight;
+      const trackW = cachedTrackW;
+      const trackH = cachedTrackH;
       if (trackW <= 0 || trackH <= 0) {
+        updateTrackMetrics();
         lastTs = 0;
+        rafId = requestAnimationFrame(step);
         return;
       }
 
@@ -6699,9 +6863,25 @@
         b.el.style.transform = `translate3d(${b.x.toFixed(2)}px, ${b.y.toFixed(2)}px, 0)${scalePart}`;
         b.emojiEl.style.transform = `rotate(${b.angle.toFixed(1)}deg) translateZ(0)`;
       }
+
+      rafId = requestAnimationFrame(step);
     }
 
-    requestAnimationFrame(step);
+    syncHeaderBallsLoop = function () {
+      if (buyerView.classList.contains("active") && document.visibilityState === "visible") {
+        startHeaderLoop();
+      } else {
+        stopHeaderLoop();
+      }
+    };
+
+    window.addEventListener("resize", updateTrackMetrics, { passive: true });
+    document.addEventListener("visibilitychange", syncHeaderBallsLoop);
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(updateTrackMetrics).observe(track);
+    }
+
+    syncHeaderBallsLoop();
   }
 
   // =========================================================
