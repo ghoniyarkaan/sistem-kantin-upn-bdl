@@ -1135,6 +1135,47 @@
 
   let syncLandingPlaygroundLoop = () => {};
   let syncHeaderBallsLoop = () => {};
+  let isSplashFinished = false;
+  let foodPlaygroundInitialized = false;
+
+  function startLandingPlaygroundAfterSplash() {
+    if (!isSplashFinished) return;
+    if (!foodPlaygroundInitialized) {
+      foodPlaygroundInitialized = true;
+      initFoodPlayground();
+    } else {
+      syncLandingPlaygroundLoop();
+    }
+  }
+
+  // Transisi opacity: 0 -> 1 (0.2s) setelah gambar selesai terunduh/decode penuh
+  function initSmoothImageReveal(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    const imgs = root.querySelectorAll("img.img-smooth-load");
+    imgs.forEach((img) => {
+      if (img.dataset.smoothRevealBound === "1") return;
+      img.dataset.smoothRevealBound = "1";
+
+      const markLoaded = () => {
+        img.classList.add("is-loaded");
+      };
+
+      const decodeAndReveal = () => {
+        if (typeof img.decode === "function") {
+          img.decode().catch(() => {}).finally(markLoaded);
+        } else {
+          markLoaded();
+        }
+      };
+
+      if (img.complete && img.naturalWidth > 0) {
+        decodeAndReveal();
+      } else {
+        img.addEventListener("load", decodeAndReveal, { once: true });
+        img.addEventListener("error", markLoaded, { once: true });
+      }
+    });
+  }
 
   function switchMainView(viewId, options = {}) {
     const prevViewId = currentMainViewId;
@@ -1161,7 +1202,7 @@
       updateSafariThemeColor("landing");
     } else if (viewId === "view-buyer") {
       updateSafariThemeColor("customer");
-      syncCampusMapOnlineState();
+      scheduleCampusMapInjection();
     } else if (viewId === "view-merchant" || viewId === "view-merchant-auth" || viewId === "view-admin") {
       updateSafariThemeColor("merchant");
     }
@@ -1227,7 +1268,7 @@
     let lastAccel = null;
 
     function isLandingActive() {
-      return !landingView || landingView.classList.contains("active");
+      return isSplashFinished && (!landingView || landingView.classList.contains("active"));
     }
 
     function updateCanvasRect() {
@@ -1778,11 +1819,23 @@
   let mapFadeInTimer = null;
   let metaUpdateTimer = null;
   let standFilterAnimTimer = null;
+  let campusMapInjected = false;
+  let campusMapDeferTimer = null;
 
   function showCampusMapFallback(show) {
     const fallbackEl = document.getElementById("campus-map-fallback");
     if (fallbackEl) {
       fallbackEl.style.display = show ? "flex" : "none";
+    }
+    if (show) {
+      hideCampusMapPlaceholder(true);
+    }
+  }
+
+  function hideCampusMapPlaceholder(hide) {
+    const placeholderEl = document.getElementById("campus-map-placeholder");
+    if (placeholderEl) {
+      placeholderEl.classList.toggle("is-hidden", Boolean(hide));
     }
   }
 
@@ -1791,7 +1844,60 @@
     const iframe = document.getElementById("campus-gmaps-iframe");
     if (iframe) {
       iframe.classList.remove("is-switching");
+      if (campusMapInjected) {
+        iframe.classList.remove("is-deferred");
+      }
     }
+  }
+
+  function injectCampusMapNow(area) {
+    const iframe = document.getElementById("campus-gmaps-iframe");
+    if (!iframe) return;
+
+    if (navigator.onLine === false) {
+      showCampusMapFallback(true);
+      return;
+    }
+
+    const targetSrc = buildGoogleMapsEmbedUrl(area || selectedAreaFilter);
+    iframe.dataset.src = targetSrc;
+    showCampusMapFallback(false);
+
+    if (campusMapInjected && iframe.getAttribute("src") === targetSrc) {
+      hideCampusMapPlaceholder(true);
+      iframe.classList.remove("is-deferred");
+      finishCampusMapFadeIn();
+      return;
+    }
+
+    campusMapInjected = true;
+    iframe.setAttribute("src", targetSrc);
+    clearTimeout(mapFadeInTimer);
+    mapFadeInTimer = setTimeout(() => {
+      hideCampusMapPlaceholder(true);
+      finishCampusMapFadeIn();
+    }, 1800);
+  }
+
+  function scheduleCampusMapInjection() {
+    if (navigator.onLine === false) {
+      showCampusMapFallback(true);
+      return;
+    }
+    showCampusMapFallback(false);
+
+    if (campusMapInjected) {
+      hideCampusMapPlaceholder(true);
+      finishCampusMapFadeIn();
+      return;
+    }
+
+    hideCampusMapPlaceholder(false);
+    clearTimeout(campusMapDeferTimer);
+    campusMapDeferTimer = setTimeout(() => {
+      if (currentMainViewId !== "view-buyer") return;
+      injectCampusMapNow(selectedAreaFilter);
+    }, 200);
   }
 
   function updateCampusMapEmbed(area, options = { animate: false }) {
@@ -1833,6 +1939,14 @@
     const iframe = document.getElementById("campus-gmaps-iframe");
     if (!iframe) return;
 
+    const nextSrc = buildGoogleMapsEmbedUrl(area);
+    iframe.dataset.src = nextSrc;
+
+    // Tahan injeksi src iframe jika pengguna belum membuka Halaman Pembeli
+    if (!campusMapInjected && currentMainViewId !== "view-buyer") {
+      return;
+    }
+
     if (navigator.onLine === false) {
       clearTimeout(mapFadeOutTimer);
       finishCampusMapFadeIn();
@@ -1840,16 +1954,18 @@
       return;
     }
 
-    const nextSrc = buildGoogleMapsEmbedUrl(area);
+    clearTimeout(campusMapDeferTimer);
     showCampusMapFallback(false);
 
-    if (iframe.getAttribute("src") === nextSrc) {
+    if (campusMapInjected && iframe.getAttribute("src") === nextSrc) {
+      hideCampusMapPlaceholder(true);
       finishCampusMapFadeIn();
       return;
     }
 
     clearTimeout(mapFadeOutTimer);
     clearTimeout(mapFadeInTimer);
+    campusMapInjected = true;
 
     if (!options.animate) {
       iframe.classList.remove("is-switching");
@@ -1860,7 +1976,10 @@
     iframe.classList.add("is-switching");
     mapFadeOutTimer = setTimeout(() => {
       iframe.setAttribute("src", nextSrc);
-      mapFadeInTimer = setTimeout(finishCampusMapFadeIn, 520);
+      mapFadeInTimer = setTimeout(() => {
+        hideCampusMapPlaceholder(true);
+        finishCampusMapFadeIn();
+      }, 520);
     }, 135);
   }
 
@@ -1876,16 +1995,24 @@
     const iframe = document.getElementById("campus-gmaps-iframe");
     if (iframe) {
       iframe.addEventListener("error", () => {
+        hideCampusMapPlaceholder(true);
         finishCampusMapFadeIn();
         showCampusMapFallback(true);
       });
       iframe.addEventListener("load", () => {
+        if (!iframe.getAttribute("src")) return;
         if (navigator.onLine !== false) showCampusMapFallback(false);
+        hideCampusMapPlaceholder(true);
         requestAnimationFrame(finishCampusMapFadeIn);
       });
     }
-    window.addEventListener("online", () => updateCampusMapEmbed(selectedAreaFilter, { animate: false }));
+    window.addEventListener("online", () => {
+      if (currentMainViewId === "view-buyer") {
+        injectCampusMapNow(selectedAreaFilter);
+      }
+    });
     window.addEventListener("offline", () => showCampusMapFallback(true));
+    // Hanya perbarui koordinat & link tanpa memuat iframe saat masih di #landing
     updateCampusMapEmbed(selectedAreaFilter, { animate: false });
   }
 
@@ -2206,7 +2333,7 @@
         const menuCount = appState.products.filter((p) => p.merchantId === m.id).length;
         return `
           <article class="stand-card" style="--card-idx: ${Math.min(idx, 8)};">
-            <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover" loading="lazy" decoding="async" />
+            <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover img-smooth-load" loading="lazy" decoding="async" />
             <div class="stand-card-body">
               <div class="stand-card-top">
                 <h3>${escapeHtml(m.shopName)}</h3>
@@ -2234,6 +2361,7 @@
     grid.querySelectorAll(".btn-open-stand").forEach((btn) => {
       btn.addEventListener("click", () => openStandDetail(btn.dataset.standId));
     });
+    initSmoothImageReveal(grid);
     triggerGridEnterAnimation();
   }
 
@@ -2255,7 +2383,7 @@
     const banner = document.getElementById("selected-stand-banner");
     if (banner) {
       banner.innerHTML = `
-        <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo" loading="lazy" decoding="async" />
+        <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo img-smooth-load" loading="lazy" decoding="async" />
         <div style="flex: 1;">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
             <h2 style="font-size:1.45rem; color:#133C29;">${escapeHtml(merchant.shopName)}</h2>
@@ -2271,6 +2399,7 @@
           <p style="font-size:0.85rem;">${escapeHtml(merchant.desc || "")}</p>
         </div>
       `;
+      initSmoothImageReveal(banner);
     }
 
     document.getElementById("form-buyer-checkout")?.reset();
@@ -2316,7 +2445,7 @@
       const outOfStock = p.stock <= 0 || !merchant?.isOpen;
       return `
         <div class="menu-item-card">
-          <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img" loading="lazy" decoding="async" />
+          <img src="${p.photo}" alt="${escapeHtml(p.name)}" class="menu-item-img img-smooth-load" loading="lazy" decoding="async" />
           <div class="menu-item-body">
             <h4>${escapeHtml(p.name)}</h4>
             <p class="menu-note-txt">${escapeHtml(p.note || "Siap disajikan hangat.")}</p>
@@ -2373,6 +2502,7 @@
     grid.querySelectorAll(".btn-add-cart").forEach((btn) => {
       btn.addEventListener("click", () => addToBuyerCart(btn.dataset.productId));
     });
+    initSmoothImageReveal(grid);
   }
 
   function addToBuyerCart(productId) {
@@ -6392,77 +6522,136 @@
 
   function initSplashScreen() {
     const splash = document.getElementById("splash-screen");
-    if (!splash) return;
+    if (!splash) {
+      isSplashFinished = true;
+      startLandingPlaygroundAfterSplash();
+      return;
+    }
 
-    const yupienEl = document.getElementById("splash-typed-yupien");
-    const clickEl = document.getElementById("splash-typed-click");
-    const word = "YupienClick";
-    const SPLIT_AT = 6;
-    const TYPE_MS = 80;
-    const HOLD_MS = 250;
-    const LEAVE_MS = 600;
-    const FLY_MS = 650;
-    let index = 0;
+    const REVEAL_HOLD_MS = 1080;
+    const LEAVE_MS = 480;
+    const FLY_MS = 550;
+    const CROSSFADE_MS = 100;
     let finished = false;
-    let flyingLogo = null;
+    let flyingBgLayer = null;
+    let flyingImgLayer = null;
 
     function revealTargetLogo() {
       document.body.classList.remove("splash-active");
     }
 
+    function releaseFlyingLayers() {
+      if (flyingBgLayer) {
+        flyingBgLayer.style.willChange = "auto";
+        flyingBgLayer.remove();
+        flyingBgLayer = null;
+      }
+      if (flyingImgLayer) {
+        flyingImgLayer.style.willChange = "auto";
+        flyingImgLayer.remove();
+        flyingImgLayer = null;
+      }
+      const targetBox = document.querySelector("#view-landing .landing-center-card .logo-showcase");
+      if (targetBox) {
+        targetBox.style.willChange = "auto";
+      }
+    }
+
     function removeSplash() {
       if (finished) return;
       finished = true;
-      // Tampilkan logo asli lebih dulu, lalu buang logo terbang & overlay pada tick yang sama
+      // Sembunyikan splash sepenuhnya (display: none) dan bebaskan memori GPU sebelum memulai bola 3D
+      splash.style.display = "none";
+      splash.style.willChange = "auto";
       revealTargetLogo();
-      if (flyingLogo) {
-        flyingLogo.remove();
-        flyingLogo = null;
-      }
+      releaseFlyingLayers();
       splash.remove();
+      isSplashFinished = true;
+      requestAnimationFrame(() => startLandingPlaygroundAfterSplash());
     }
 
-    // Shared element transition: logo intro meluncur ke posisi logo di kartu landing
+    // Shared element transition 2-layer (100% GPU, nol layout reflow):
+    // Layer 1 (kotak krem): translate3d + scaleX(sx) scaleY(sy)
+    // Layer 2 (gambar logo): translate3d + skala seragam tunggal scale(s) + clip-path
     function flyLogoToTarget() {
       const frame = splash.querySelector(".splash-logo-frame");
-      const target = document.querySelector("#view-landing .landing-center-card .logo-showcase");
-      if (!frame || !target) return false;
+      const logoImg = frame?.querySelector(".splash-logo");
+      const targetBox = document.querySelector("#view-landing .landing-center-card .logo-showcase");
+      if (!frame || !logoImg || !targetBox) return false;
 
       const from = frame.getBoundingClientRect();
-      const to = target.getBoundingClientRect();
-      if (!to.width || !to.height || !from.width) return false;
+      const to = targetBox.getBoundingClientRect();
+      if (!to.width || !to.height || !from.width || !from.height) return false;
 
-      const targetRadius = getComputedStyle(target).borderRadius || "24px";
+      const fromCx = from.left + from.width / 2;
+      const fromCy = from.top + from.height / 2;
+      const toCx = to.left + to.width / 2;
+      const toCy = to.top + to.height / 2;
+      const dx = toCx - fromCx;
+      const dy = toCy - fromCy;
 
-      // Pindahkan ke body agar tidak ikut transform/fade overlay
-      frame.style.position = "fixed";
-      frame.style.margin = "0";
-      frame.style.zIndex = "10000";
-      frame.style.left = `${from.left}px`;
-      frame.style.top = `${from.top}px`;
-      frame.style.width = `${from.width}px`;
-      frame.style.height = `${from.height}px`;
-      document.body.appendChild(frame);
-      flyingLogo = frame;
+      // Layer 1: kotak latar krem berubah bentuk mulus ke ukuran wadah tujuan
+      const sx = to.width / from.width;
+      const sy = to.height / from.height;
 
-      void frame.offsetWidth; // paksa reflow sebelum transisi
-      frame.classList.add("is-flying");
-      frame.style.left = `${to.left}px`;
-      frame.style.top = `${to.top}px`;
-      frame.style.width = `${to.width}px`;
-      frame.style.height = `${to.height}px`;
-      frame.style.borderRadius = targetRadius;
+      // Layer 2: gambar logo skala seragam tunggal agar proporsi YUPIEN CLICK! 100% utuh
+      const targetVisualSize = Math.max(to.width, to.height) * 1.05;
+      const uniformScale = targetVisualSize / from.width;
+      const cropY = Math.max(0, ((targetVisualSize - to.height) / (2 * targetVisualSize)) * 100);
+      const cropX = Math.max(0, ((targetVisualSize - to.width) / (2 * targetVisualSize)) * 100);
+      const cropTop = cropY * 0.98;
+      const cropBottom = cropY * 1.02;
+      const clipRadius = Math.max(8, 28 / uniformScale);
+
+      // Buat Layer 1 (Kotak Latar Krem)
+      const bgLayer = document.createElement("div");
+      bgLayer.className = "splash-fly-bg";
+      bgLayer.style.left = `${from.left.toFixed(1)}px`;
+      bgLayer.style.top = `${from.top.toFixed(1)}px`;
+      bgLayer.style.width = `${from.width.toFixed(1)}px`;
+      bgLayer.style.height = `${from.height.toFixed(1)}px`;
+      bgLayer.style.transform = "translate3d(0, 0, 0) scaleX(1) scaleY(1)";
+
+      // Pindahkan Layer 2 (Gambar Logo <img>) secara terpisah di atas Layer 1
+      logoImg.classList.add("splash-fly-img");
+      logoImg.style.left = `${from.left.toFixed(1)}px`;
+      logoImg.style.top = `${from.top.toFixed(1)}px`;
+      logoImg.style.width = `${from.width.toFixed(1)}px`;
+      logoImg.style.height = `${from.height.toFixed(1)}px`;
+      logoImg.style.transform = "translate3d(0, 0, 0) scale(1)";
+
+      frame.style.visibility = "hidden";
+      document.body.appendChild(bgLayer);
+      document.body.appendChild(logoImg);
+      flyingBgLayer = bgLayer;
+      flyingImgLayer = logoImg;
+
+      requestAnimationFrame(() => {
+        bgLayer.classList.add("is-flying");
+        logoImg.classList.add("is-flying");
+        requestAnimationFrame(() => {
+          bgLayer.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scaleX(${sx.toFixed(4)}) scaleY(${sy.toFixed(4)})`;
+          logoImg.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${uniformScale.toFixed(4)})`;
+          const clipVal = `inset(${cropTop.toFixed(2)}% ${cropX.toFixed(2)}% ${cropBottom.toFixed(2)}% ${cropX.toFixed(2)}% round ${clipRadius.toFixed(1)}px)`;
+          logoImg.style.clipPath = clipVal;
+          logoImg.style.webkitClipPath = clipVal;
+        });
+      });
 
       let landed = false;
       const land = () => {
         if (landed) return;
         landed = true;
-        removeSplash();
+        // Crossfade instan (100ms) saat kedua layer mendarat tepat di logo kartu #landing
+        revealTargetLogo();
+        bgLayer.classList.add("is-fading-out");
+        logoImg.classList.add("is-fading-out");
+        setTimeout(removeSplash, CROSSFADE_MS + 15);
       };
-      frame.addEventListener("transitionend", (e) => {
-        if (e.target === frame && e.propertyName === "width") land();
+      bgLayer.addEventListener("transitionend", (e) => {
+        if (e.target === bgLayer && e.propertyName === "transform") land();
       });
-      setTimeout(land, FLY_MS + 150);
+      setTimeout(land, FLY_MS + 90);
       return true;
     }
 
@@ -6470,31 +6659,16 @@
       const flying = flyLogoToTarget();
       splash.classList.add("is-leaving");
       if (flying) {
-        // overlay dibersihkan oleh callback pendaratan logo
         return;
       }
       splash.addEventListener("transitionend", (e) => {
         if (e.target === splash && e.propertyName === "opacity") removeSplash();
       });
-      setTimeout(removeSplash, LEAVE_MS + 150);
+      setTimeout(removeSplash, LEAVE_MS + 140);
     }
 
-    function typeNext() {
-      if (!yupienEl || !clickEl) {
-        leave();
-        return;
-      }
-      index += 1;
-      yupienEl.textContent = word.slice(0, Math.min(index, SPLIT_AT));
-      clickEl.textContent = index > SPLIT_AT ? word.slice(SPLIT_AT, index) : "";
-      if (index < word.length) {
-        setTimeout(typeNext, TYPE_MS);
-      } else {
-        setTimeout(leave, HOLD_MS);
-      }
-    }
-
-    setTimeout(typeNext, 250);
+    // Teks YupienClick dibuka halus lewat CSS clip-path tanpa manipulasi DOM per karakter
+    setTimeout(leave, REVEAL_HOLD_MS);
   }
 
   // =========================================================
@@ -7080,17 +7254,24 @@
 
     if (skipSplashForDirectPortal) {
       document.body.classList.remove("splash-active");
-      document.getElementById("splash-screen")?.remove();
+      const splashEl = document.getElementById("splash-screen");
+      if (splashEl) {
+        splashEl.style.display = "none";
+        splashEl.remove();
+      }
       document.documentElement.classList.remove("landing-locked");
       document.body?.classList.remove("landing-locked");
+      isSplashFinished = true;
+      startLandingPlaygroundAfterSplash();
     } else {
       document.documentElement.classList.add("landing-locked");
       document.body?.classList.add("landing-locked");
       updateSafariThemeColor("landing");
+      // Tahan inisialisasi loop bola 3D sampai animasi splash selesai 100% & display:none
       initSplashScreen();
     }
 
-    initFoodPlayground();
+    initSmoothImageReveal(document);
     initBuyerHeaderFoodBalls();
     initPullToRefresh();
     initCampusMapEmbed();

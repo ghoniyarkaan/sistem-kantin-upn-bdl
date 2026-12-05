@@ -514,10 +514,21 @@ body.landing-locked {
   width: 100%;
   height: 100%;
   z-index: 0;
+  background-color: #FDF6E7;
   pointer-events: none;
   user-select: none;
   overflow: hidden;
   transform: translateZ(0);
+}
+
+.img-smooth-load {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+  will-change: opacity;
+}
+
+.img-smooth-load.is-loaded {
+  opacity: 1;
 }
 
 .landing-building-img {
@@ -1139,7 +1150,7 @@ body.landing-locked {
       rgba(255, 255, 255, 0.62) 48%,
       rgba(244, 249, 245, 0.42) 100%
     ),
-    url("gedung%20kantin%20versi2.png");
+    url("gedung-kantin-versi2.webp");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1318,7 +1329,7 @@ body.landing-locked {
   position: relative;
   height: 255px;
   border-radius: var(--radius-md);
-  background: #e8eef2;
+  background: #F4F2EC;
   border: 1.5px solid #d5e2ce;
   overflow: hidden;
   margin-bottom: 12px;
@@ -1330,16 +1341,70 @@ body.landing-locked {
   border: 0;
   display: block;
   opacity: 1;
-  transform: scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
   transition:
     opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 
+.campus-gmaps-iframe.is-deferred {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .campus-gmaps-iframe.is-switching {
   opacity: 0.32;
-  transform: scale(0.985);
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+.campus-map-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #F6F3EB 0%, #ECEAE2 100%);
+  color: #6B7870;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.22s ease;
+}
+
+.campus-map-placeholder.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.campus-map-placeholder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #C85827;
+  opacity: 0.65;
+  animation: mapPlaceholderPulse 1.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.campus-map-placeholder-text {
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #5C6B62;
+}
+
+@keyframes mapPlaceholderPulse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.88);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.18);
+    opacity: 0.92;
+  }
 }
 
 .campus-map-fallback {
@@ -1904,6 +1969,7 @@ body.landing-locked {
   height: 110px;
   border-radius: var(--radius-md);
   object-fit: cover;
+  background: var(--bg-muted);
   flex-shrink: 0;
 }
 
@@ -2875,6 +2941,7 @@ body.landing-locked {
   display: block;
   border-radius: 16px;
   object-fit: cover;
+  background-color: #F5F2EB;
   margin-bottom: 12px;
 }
 
@@ -4176,7 +4243,7 @@ body.landing-locked {
   padding: 0 28px 48px;
   background-image:
     linear-gradient(180deg, rgba(248, 250, 249, 0.45) 0%, rgba(242, 246, 244, 0.55) 100%),
-    url("gedung-kantin.jpeg");
+    url("gedung-kantin.webp");
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -5687,7 +5754,7 @@ body.landing-locked {
 
 
 /* =========================================================
-   SPLASH SCREEN LIQUID GLASS (animasi pembuka)
+   SPLASH SCREEN GPU-ACCELERATED (ringan & mulus di HP entry-level)
 ========================================================= */
 .splash-screen {
   position: fixed;
@@ -5696,19 +5763,19 @@ body.landing-locked {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 237, 213, 0.86);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: radial-gradient(circle at 50% 38%, #FFFDF8 0%, #FDF6E9 58%, #FCEBD2 100%);
   opacity: 1;
-  transition: opacity 0.6s ease, backdrop-filter 0.6s ease, -webkit-backdrop-filter 0.6s ease, transform 0.6s ease;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
+  contain: layout paint style;
 }
 
 .splash-screen.is-leaving {
   opacity: 0;
-  transform: scale(1.03);
-  -webkit-backdrop-filter: blur(0px);
-  backdrop-filter: blur(0px);
+  transform: translate3d(0, 0, 0) scale(1.03);
   pointer-events: none;
 }
 
@@ -5718,6 +5785,8 @@ body.landing-locked {
   align-items: center;
   gap: 18px;
   padding: 20px;
+  transform: translate3d(0, 0, 0);
+  will-change: opacity;
 }
 
 .splash-logo-wrap {
@@ -5733,8 +5802,10 @@ body.landing-locked {
   height: 100%;
   border-radius: 28px;
   overflow: hidden;
-  box-shadow: 0 14px 34px rgba(200, 88, 39, 0.22);
-  animation: splashWobble 1.3s ease-in-out infinite;
+  background: #FFE7C4;
+  box-shadow: 0 12px 26px rgba(200, 88, 39, 0.18);
+  animation: splashWobble 1.25s ease-in-out infinite;
+  transform: translate3d(0, 0, 0);
   will-change: transform;
 }
 
@@ -5745,11 +5816,11 @@ body.landing-locked {
   left: -60%;
   width: 40%;
   height: 120%;
-  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.72) 50%, rgba(255, 255, 255, 0) 100%);
   transform: translate3d(0, 0, 0) skewX(-18deg);
   pointer-events: none;
   will-change: transform;
-  animation: splashShine 1.3s ease-in-out infinite;
+  animation: splashShine 1.25s ease-in-out infinite;
 }
 
 @keyframes splashShine {
@@ -5761,7 +5832,7 @@ body.landing-locked {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
@@ -5770,10 +5841,10 @@ body.landing-locked {
 }
 
 @keyframes splashWobble {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(-4deg) scale(1.04); }
-  50% { transform: rotate(0deg) scale(1.07); }
-  75% { transform: rotate(4deg) scale(1.04); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  25% { transform: translate3d(0, 0, 0) rotate(-3.5deg) scale(1.035); }
+  50% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
+  75% { transform: translate3d(0, 0, 0) rotate(3.5deg) scale(1.035); }
 }
 
 .splash-bubble {
@@ -5788,7 +5859,7 @@ body.landing-locked {
   pointer-events: none;
   opacity: 0;
   will-change: transform, opacity;
-  animation: splashBubble 1.5s cubic-bezier(0.22, 1, 0.36, 1) var(--sd, 0ms) infinite;
+  animation: splashBubble 1.45s cubic-bezier(0.22, 1, 0.36, 1) var(--sd, 0ms) infinite;
 }
 
 @keyframes splashBubble {
@@ -5807,26 +5878,35 @@ body.landing-locked {
   color: #C85827;
 }
 
+.splash-typing-reveal {
+  display: inline-block;
+  white-space: nowrap;
+  clip-path: inset(0 100% 0 0);
+  -webkit-clip-path: inset(0 100% 0 0);
+  opacity: 0.9;
+  will-change: clip-path, opacity;
+  animation: splashTextReveal 0.85s cubic-bezier(0.25, 0.46, 0.45, 0.94) 0.08s forwards;
+}
+
+@keyframes splashTextReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    -webkit-clip-path: inset(0 100% 0 0);
+    opacity: 0.7;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    -webkit-clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
 .splash-word-yupien {
   color: #C85827;
 }
 
 .splash-word-click {
   color: #2E8B57;
-}
-
-.splash-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1.5rem;
-  margin-left: 3px;
-  background: #2E8B57;
-  animation: splashCaretBlink 0.8s steps(1) infinite;
-}
-
-@keyframes splashCaretBlink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
 }
 
 @media (max-width: 768px) {
@@ -5846,32 +5926,74 @@ body.landing-locked {
 @media (prefers-reduced-motion: reduce) {
   .splash-logo-frame,
   .splash-logo-frame::after,
-  .splash-bubble {
+  .splash-bubble,
+  .splash-typing-reveal {
     animation: none;
+    clip-path: inset(0 0 0 0);
+    -webkit-clip-path: inset(0 0 0 0);
+    opacity: 1;
   }
 }
 
-/* Shared element transition: logo intro mendarat ke logo kartu landing */
+/* Shared element transition (2-layer GPU FLIP: kotak latar scaleX/scaleY + gambar logo skala seragam scale(s), nol reflow) */
+#view-landing .landing-center-card .logo-showcase {
+  transition: opacity 0.1s ease;
+}
+
 body.splash-active #view-landing .landing-center-card .logo-showcase {
   opacity: 0;
+  will-change: opacity;
 }
 
-.splash-logo-frame.is-flying {
-  animation: none;
-  transform: none;
-  transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1), top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.65s cubic-bezier(0.22, 1, 0.36, 1), height 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.65s ease;
-  box-shadow: 0 6px 16px rgba(200, 88, 39, 0.08);
+.splash-fly-bg,
+.splash-fly-img {
+  position: fixed;
+  margin: 0;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-.splash-logo-frame.is-flying .splash-logo {
-  object-position: center 49%;
+.splash-fly-bg {
+  z-index: 10000;
+  background: #FFE7C4;
+  border-radius: 28px;
+  box-shadow: 0 10px 24px rgba(200, 88, 39, 0.14);
+}
+
+.splash-fly-img {
+  z-index: 10001;
+  display: block;
+  object-fit: contain;
+  object-position: center center;
+  clip-path: inset(0% 0% 0% 0% round 28px);
+  -webkit-clip-path: inset(0% 0% 0% 0% round 28px);
+}
+
+.splash-fly-bg.is-flying {
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.1s ease;
+}
+
+.splash-fly-img.is-flying {
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    -webkit-clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.1s ease;
+}
+
+.splash-fly-bg.is-fading-out,
+.splash-fly-img.is-fading-out {
+  opacity: 0;
 }
 
 .splash-screen.is-leaving .splash-content {
   opacity: 0;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.32s ease;
 }
 
 /* =========================================================

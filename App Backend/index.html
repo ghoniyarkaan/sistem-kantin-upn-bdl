@@ -8,6 +8,10 @@
   <title>YUPIEN CLICK! — Pemesanan Kantin UPN "Veteran" Jawa Timur</title>
   <link rel="icon" type="image/png" href="favicon.png?v=6" />
   <link rel="apple-touch-icon" href="favicon.png?v=6" />
+  <link rel="preload" as="image" href="YUPEND.webp" type="image/webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="gedung-kantin.webp" type="image/webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="ilustrasi.webp" type="image/webp" />
+  <link rel="preload" as="image" href="gedung-kantin-versi2.webp" type="image/webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -49,12 +53,13 @@
 </head>
 
 <body class="splash-active">
-  <!-- Splash Screen Liquid Glass -->
+  <!-- Splash Screen GPU-Accelerated (Anti-Lag Mobile) -->
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-content">
       <div class="splash-logo-wrap">
         <div class="splash-logo-frame">
-          <img src="YUPEND.png" alt="" class="splash-logo" draggable="false" />
+          <img src="YUPEND.webp" alt="" class="splash-logo" draggable="false" decoding="async"
+            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND.png';}" />
         </div>
         <span class="splash-bubble" style="--sx:-120px;--sy:-80px;--sd:0ms;--ss:22px;--sc:#E8721F"></span>
         <span class="splash-bubble" style="--sx:-80px;--sy:-128px;--sd:140ms;--ss:12px;--sc:#8BBF77"></span>
@@ -76,8 +81,10 @@
         <span class="splash-bubble" style="--sx:-44px;--sy:-110px;--sd:420ms;--ss:18px;--sc:#E8721F"></span>
         <span class="splash-bubble" style="--sx:96px;--sy:40px;--sd:460ms;--ss:15px;--sc:#8BBF77"></span>
       </div>
-      <div class="splash-typing"><span id="splash-typed-yupien" class="splash-word-yupien"></span><span
-          id="splash-typed-click" class="splash-word-click"></span><span class="splash-caret"></span></div>
+      <div class="splash-typing" aria-label="YupienClick">
+        <span class="splash-typing-reveal"><span class="splash-word-yupien">Yupien</span><span
+            class="splash-word-click">Click</span></span>
+      </div>
     </div>
   </div>
 
@@ -110,8 +117,9 @@
 
     <!-- LATAR BESAR: Gedung & Taman (di belakang bola 3D dan kartu portal) -->
     <div class="landing-bg-building" aria-hidden="true">
-      <img src="gedung-kantin.jpeg" alt="" class="landing-building-img"
-        onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpg';}else{this.style.display='none';}" />
+      <img src="gedung-kantin.webp" alt="" class="landing-building-img img-smooth-load" decoding="async"
+        fetchpriority="high"
+        onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpeg';}else{this.style.display='none';}" />
     </div>
 
     <div class="landing-portal-layout">
@@ -121,8 +129,8 @@
           <div class="portal-badge">PORTAL KANTIN DIGITAL UPNVJT</div>
 
           <div class="logo-showcase">
-            <img src="YUPEND.png" alt="Logo YUPIEN CLICK!" class="main-brand-logo" draggable="false"
-              onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';" />
+            <img src="YUPEND.webp" alt="Logo YUPIEN CLICK!" class="main-brand-logo" draggable="false" decoding="async"
+              onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND.png';}else{this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';}" />
             <div id="logo-fallback" class="logo-fallback" style="display: none;">
               <span class="lf-top">YUPIEN!</span>
               <span class="lf-bottom">CLICK</span>
@@ -174,8 +182,8 @@
       <div id="buyer-header-ball-track" class="buyer-header-ball-track" aria-hidden="true"></div>
       <div class="nav-inner">
         <button type="button" id="btn-buyer-to-landing" class="brand-mini-btn" title="Kembali ke Dashboard Logo">
-          <img src="YUPEND.png" alt="YUPIEN CLICK!" class="nav-logo-img" draggable="false"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';" />
+          <img src="YUPEND.webp" alt="YUPIEN CLICK!" class="nav-logo-img" draggable="false" decoding="async"
+            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND.png';}else{this.style.display='none'; this.nextElementSibling.style.display='inline-flex';}" />
           <span class="nav-logo-text" style="display: none;">yupien <strong>click!</strong></span>
         </button>
 
@@ -250,10 +258,14 @@
 
             <div class="interactive-campus-map" id="campus-map-canvas"
               aria-label="Peta Google Maps Area Kantin UPN Veteran Jawa Timur">
-              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe"
+              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe is-deferred"
                 title="Peta Google Maps Area Kantin UPN Veteran Jawa Timur"
-                src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
+                data-src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
                 loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+              <div id="campus-map-placeholder" class="campus-map-placeholder" aria-live="polite">
+                <span class="campus-map-placeholder-dot" aria-hidden="true"></span>
+                <span class="campus-map-placeholder-text">Memuat Peta UPN...</span>
+              </div>
               <div id="campus-map-fallback" class="campus-map-fallback" style="display: none;">
                 <strong>Peta Kampus UPN "Veteran" Jawa Timur</strong>
                 <span>Koneksi internet sedang offline sehingga Google Maps belum dapat dimuat. Pilih tombol area di
@@ -666,8 +678,8 @@
       <div class="auth-left-panel">
         <div class="auth-brand-top">
           <button type="button" id="btn-auth-logo-back" class="brand-logo-btn" title="Kembali ke halaman sebelumnya">
-            <img src="YUPEND-2.png" alt="YUPIEN CLICK!" class="auth-logo-img" draggable="false"
-              onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';" />
+            <img src="YUPEND-2.webp" alt="YUPIEN CLICK!" class="auth-logo-img" draggable="false" decoding="async"
+              onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND-2.png';}else{this.style.display='none'; this.nextElementSibling.style.display='inline-block';}" />
             <span class="auth-logo-fallback" style="display: none;">yupien click!</span>
           </button>
         </div>
@@ -682,7 +694,8 @@
         </div>
 
         <div class="auth-illustration-box">
-          <img src="ilustrasi.png" alt="Ilustrasi Portal Tenant" class="auth-illus-img" loading="lazy" decoding="async" />
+          <img src="ilustrasi.webp" alt="Ilustrasi Portal Tenant" class="auth-illus-img img-smooth-load" decoding="async"
+            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='ilustrasi.png';}" />
           <div class="illus-check-pill">
             <span>&#10003;</span> Data Pesanan Terisolasi Per Stand
           </div>
@@ -1086,7 +1099,8 @@
             </button>
             <button type="button" id="btn-merchant-logo-back" class="brand-logo-btn sidebar-logo-btn"
               aria-label="Logo YupienClick">
-              <img src="YUPEND-2.png" alt="Logo YupienClick" class="merchant-portal-logo-img" draggable="false" />
+              <img src="YUPEND-2.webp" alt="Logo YupienClick" class="merchant-portal-logo-img" draggable="false"
+                decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND-2.png';}" />
             </button>
             <span class="sidebar-brand-title">Yupien Click</span>
           </div>
@@ -1197,7 +1211,8 @@
               </button>
               <button type="button" id="btn-merchant-topbar-logo-back" class="brand-logo-btn topbar-logo-btn"
                 aria-label="Logo YupienClick">
-                <img src="YUPEND-2.png" alt="Logo YupienClick" class="merchant-portal-logo-img" draggable="false" />
+                <img src="YUPEND-2.webp" alt="Logo YupienClick" class="merchant-portal-logo-img" draggable="false"
+                  decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='YUPEND-2.png';}" />
               </button>
             </div>
             <div class="topbar-portal-label">
