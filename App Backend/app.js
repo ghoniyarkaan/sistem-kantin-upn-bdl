@@ -1166,6 +1166,7 @@
 
   let syncLandingPlaygroundLoop = () => {};
   let syncHeaderBallsLoop = () => {};
+  let holdBuyerScrollspy = () => {};
   let isSplashFinished = false;
   let foodPlaygroundInitialized = false;
 
@@ -1234,6 +1235,7 @@
     } else if (viewId === "view-buyer") {
       updateSafariThemeColor("customer");
       scheduleCampusMapInjection();
+      requestAnimationFrame(() => updateNavGlassPill(null, { instant: true }));
     } else if (viewId === "view-merchant" || viewId === "view-merchant-auth" || viewId === "view-admin") {
       updateSafariThemeColor("merchant");
     }
@@ -2246,12 +2248,61 @@
     backdrop?.setAttribute("aria-hidden", open ? "false" : "true");
   }
 
+  function updateNavGlassPill(activeBtn, options = {}) {
+    const pill = document.querySelector(".buyer-nav-links .nav-glass-pill");
+    if (!pill) return;
+
+    const btn = activeBtn || document.querySelector(".buyer-nav-links .b-nav-item.active");
+    if (!btn) {
+      pill.style.opacity = "0";
+      pill.dataset.ready = "0";
+      return;
+    }
+
+    if (currentMainViewId !== "view-buyer") return;
+
+    const left = btn.offsetLeft;
+    const top = btn.offsetTop;
+    const width = btn.offsetWidth;
+    const height = btn.offsetHeight;
+    if (width <= 0 || height <= 0) return;
+
+    const isInstant = Boolean(options.instant) || pill.dataset.ready !== "1";
+    if (isInstant) {
+      pill.classList.add("is-instant");
+      pill.style.width = `${width}px`;
+      pill.style.height = `${height}px`;
+      pill.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      pill.style.opacity = "1";
+      pill.dataset.ready = "1";
+      void pill.offsetWidth;
+      pill.classList.remove("is-instant");
+      return;
+    }
+
+    pill.style.width = `${width}px`;
+    pill.style.height = `${height}px`;
+    pill.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    pill.style.opacity = "1";
+  }
+
+  function setActiveBuyerNavPill(tabName, options = {}) {
+    let matchedBtn = null;
+    document.querySelectorAll(".b-nav-item").forEach((btn) => {
+      const isMatch = btn.dataset.btab === tabName;
+      btn.classList.toggle("active", isMatch);
+      if (isMatch) matchedBtn = btn;
+    });
+    updateNavGlassPill(matchedBtn, options);
+  }
+
   function switchBuyerSubtab(tabName, options = {}) {
     currentBuyerSubtab = tabName || "home";
     setCartDrawerOpen(false);
-    document.querySelectorAll(".b-nav-item").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.btab === tabName);
-    });
+    if (tabName === "home" || tabName === "stands") {
+      holdBuyerScrollspy(650);
+    }
+    setActiveBuyerNavPill(tabName, { instant: options.instant });
     document.querySelectorAll(".buyer-subview").forEach((el) => el.classList.remove("active"));
 
     if (tabName === "home" || tabName === "stands") {
@@ -2995,7 +3046,12 @@
 
   function updateBuyerOrderBadge() {
     const badge = document.getElementById("buyer-order-count");
-    if (badge) badge.textContent = String(appState.buyerOrders.length);
+    if (badge) {
+      badge.textContent = String(appState.buyerOrders.length);
+      if (currentMainViewId === "view-buyer" && currentBuyerSubtab === "orders") {
+        updateNavGlassPill(null, { instant: true });
+      }
+    }
   }
 
   // Render Pesanan Pembeli (Privat 11 Digit NPM + Input Nomor WA Sendiri + Klik Langsung)
@@ -6055,6 +6111,8 @@
     });
 
     document.getElementById("btn-scroll-stands")?.addEventListener("click", () => {
+      holdBuyerScrollspy(650);
+      setActiveBuyerNavPill("stands");
       document.getElementById("stands-section")?.scrollIntoView({ behavior: "smooth" });
     });
 
@@ -7260,6 +7318,121 @@
     );
   }
 
+  // =========================================================
+  // 13. SCROLLSPY HEADER PEMBELI (IntersectionObserver ZERO-LAG)
+  // =========================================================
+  function initBuyerNavScrollspy() {
+    const standsSection = document.getElementById("stands-section");
+    const buyerView = document.getElementById("view-buyer");
+    const buyerHomeTab = document.getElementById("buyer-tab-home");
+    if (!standsSection || !buyerView || !buyerHomeTab || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    let holdUntil = 0;
+    let releaseTimer = null;
+    let pendingObservedTab = null;
+    let lastAppliedTab = null;
+
+    function isScrollspyEligible() {
+      return (
+        currentMainViewId === "view-buyer" &&
+        buyerView.classList.contains("active") &&
+        buyerHomeTab.classList.contains("active") &&
+        (currentBuyerSubtab === "home" || currentBuyerSubtab === "stands")
+      );
+    }
+
+    function applyObservedTab(tabName) {
+      if (!isScrollspyEligible()) return;
+      if (lastAppliedTab === tabName) {
+        const currentActive = document.querySelector(".buyer-nav-links .b-nav-item.active");
+        if (currentActive?.dataset.btab === tabName) return;
+      }
+      lastAppliedTab = tabName;
+      setActiveBuyerNavPill(tabName);
+    }
+
+    holdBuyerScrollspy = function (durationMs = 600) {
+      holdUntil = Date.now() + durationMs;
+      pendingObservedTab = null;
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(() => {
+        holdUntil = 0;
+        if (pendingObservedTab) {
+          const nextTab = pendingObservedTab;
+          pendingObservedTab = null;
+          applyObservedTab(nextTab);
+        }
+      }, durationMs);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!isScrollspyEligible()) return;
+
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
+          if (entry.target !== standsSection) continue;
+
+          let nextTab = null;
+          if (entry.isIntersecting) {
+            nextTab = "stands";
+          } else if (!entry.rootBounds || entry.boundingClientRect.top >= entry.rootBounds.bottom) {
+            // Pengguna scroll naik kembali ke atas ke area Hero/Peta UPN
+            nextTab = "home";
+          }
+
+          if (!nextTab) continue;
+
+          if (Date.now() < holdUntil) {
+            pendingObservedTab = nextTab;
+            return;
+          }
+
+          applyObservedTab(nextTab);
+        }
+      },
+      {
+        root: null,
+        rootMargin: "-25% 0px -55% 0px",
+        threshold: 0
+      }
+    );
+
+    observer.observe(standsSection);
+  }
+
+  function initBuyerNavGlassPill() {
+    const nav = document.querySelector(".buyer-nav-links");
+    if (!nav) return;
+
+    let resizeTimer = null;
+    window.addEventListener(
+      "resize",
+      () => {
+        if (currentMainViewId !== "view-buyer") return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          updateNavGlassPill(null, { instant: true });
+        }, 150);
+      },
+      { passive: true }
+    );
+
+    if (document.fonts && typeof document.fonts.ready?.then === "function") {
+      document.fonts.ready.then(() => {
+        if (currentMainViewId === "view-buyer") {
+          updateNavGlassPill(null, { instant: true });
+        }
+      });
+    }
+
+    if (currentMainViewId === "view-buyer") {
+      updateNavGlassPill(null, { instant: true });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     const startupHash = (window.location.hash || "").toLowerCase();
     const isMerchantStartup = startupHash.startsWith("#pedagang");
@@ -7313,6 +7486,8 @@
     initSmoothImageReveal(document);
     initBuyerHeaderFoodBalls();
     initPullToRefresh();
+    initBuyerNavScrollspy();
+    initBuyerNavGlassPill();
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
     initMerchantDateClock();

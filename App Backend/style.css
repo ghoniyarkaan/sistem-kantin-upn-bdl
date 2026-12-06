@@ -1002,9 +1002,37 @@ body.landing-locked {
 }
 
 .buyer-nav-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.nav-glass-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(255, 237, 213, 0.85);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  will-change: transform, width;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.nav-glass-pill.is-instant {
+  transition: none !important;
 }
 
 .nav-label-desktop {
@@ -1016,31 +1044,33 @@ body.landing-locked {
 }
 
 .b-nav-item {
+  position: relative;
+  z-index: 1;
   background: transparent;
   border: 1px solid transparent;
   padding: 8px 14px;
   border-radius: 999px;
   font-weight: 600;
   font-size: 0.88rem;
-  color: #FFFFFF;
+  color: rgba(255, 255, 255, 0.90);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: color 0.2s ease, background-color 0.2s ease;
 }
 
-.b-nav-item:hover {
-  background: rgba(255, 255, 255, 0.16);
+.b-nav-item:not(.active):hover {
+  background: rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
 }
 
-.b-nav-item.active {
-  background: rgba(255, 255, 255, 0.22);
+.b-nav-item.active,
+.b-nav-item.active:hover {
+  background: transparent;
+  border-color: transparent;
   color: #FFFFFF;
   font-weight: 700;
-  border-color: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), inset 0 -2px 0 #FFEDD5;
 }
 
 .pill-count {
@@ -5504,7 +5534,7 @@ body.landing-locked {
     flex-shrink: 0;
   }
 
-  .buyer-navbar .b-nav-item:first-child {
+  .buyer-navbar .b-nav-item:first-of-type {
     margin-left: auto;
   }
 
