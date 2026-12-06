@@ -1178,6 +1178,7 @@
     } else {
       syncLandingPlaygroundLoop();
     }
+    scheduleCampusMapIdlePreload();
   }
 
   // Transisi opacity: 0 -> 1 (0.2s) setelah gambar selesai terunduh/decode penuh
@@ -1788,48 +1789,52 @@
       lat: -7.3337,
       lng: 112.7883,
       zoom: 17,
+      coordLabel: "-7.3337, 112.7883",
       label: 'UPN "Veteran" Jawa Timur, Jl. Raya Rungkut Madya'
     },
-    "Kantin Fasilkom": {
-      lat: -7.334476339356028,
-      lng: 112.78810671719823,
-      zoom: 18,
-      label: "Kantin FIK UPN Veteran Jawa Timur",
-      useExactCoords: true
-    },
-    "Kantin FIK": {
-      lat: -7.334476339356028,
-      lng: 112.78810671719823,
-      zoom: 18,
-      label: "Kantin FIK UPN Veteran Jawa Timur",
-      useExactCoords: true
-    },
     "Kantin Pusat": {
-      lat: -7.33461132117403,
-      lng: 112.78874370525678,
+      lat: -7.334640,
+      lng: 112.788737,
       zoom: 18,
+      coordLabel: "-7.334640, 112.788737",
+      coordQuery: "-7.334640,112.788737",
       label: 'Kantin Pusat UPN "Veteran" Jawa Timur',
       useExactCoords: true
     },
     "Central Canteen": {
-      lat: -7.33461132117403,
-      lng: 112.78874370525678,
+      lat: -7.334640,
+      lng: 112.788737,
       zoom: 18,
+      coordLabel: "-7.334640, 112.788737",
+      coordQuery: "-7.334640,112.788737",
       label: 'Kantin Pusat UPN "Veteran" Jawa Timur',
       useExactCoords: true
     },
-    "Kantin FEB": {
-      lat: -7.3343,
-      lng: 112.7878,
+    "Kantin FP": {
+      lat: -7.333945,
+      lng: 112.790905,
       zoom: 18,
-      label: "Kantin FEB UPN Veteran Jawa Timur"
+      coordLabel: "-7.333945, 112.790905",
+      coordQuery: "-7.333945,112.790905",
+      label: 'Kantin FP UPN "Veteran" Jawa Timur',
+      useExactCoords: true
+    },
+    "Kantin Asrama": {
+      lat: -7.334977,
+      lng: 112.786951,
+      zoom: 18,
+      coordLabel: "-7.334977, 112.786951",
+      coordQuery: "-7.334977,112.786951",
+      label: 'Kantin Asrama UPN "Veteran" Jawa Timur',
+      useExactCoords: true
     }
   };
 
   function buildGoogleMapsEmbedUrl(area) {
     const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
     if (info.useExactCoords) {
-      return `https://maps.google.com/maps?q=${info.lat},${info.lng}&t=&z=${info.zoom}&ie=UTF8&iwloc=&output=embed`;
+      const exactCoords = info.coordQuery || `${info.lat},${info.lng}`;
+      return `https://maps.google.com/maps?q=${exactCoords}&t=&z=${info.zoom}&ie=UTF8&iwloc=&output=embed`;
     }
     const query = encodeURIComponent(`${info.lat},${info.lng} (${info.label})`);
     return `https://maps.google.com/maps?q=${query}&t=&z=${info.zoom}&ie=UTF8&iwloc=&output=embed`;
@@ -1838,14 +1843,15 @@
   function buildGoogleMapsOpenUrl(area) {
     const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
     const query = info.useExactCoords
-      ? `${info.lat},${info.lng}`
+      ? info.coordQuery || `${info.lat},${info.lng}`
       : encodeURIComponent(`${info.lat},${info.lng} (${info.label})`);
     return `https://www.google.com/maps/search/?api=1&query=${query}`;
   }
 
   function buildStreetViewUrl(area) {
     const info = CAMPUS_AREA_COORDS[area] || CAMPUS_AREA_COORDS.ALL;
-    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${info.lat},${info.lng}`;
+    const exactCoords = info.coordQuery || `${info.lat},${info.lng}`;
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${exactCoords}`;
   }
 
   let mapFadeOutTimer = null;
@@ -1854,21 +1860,12 @@
   let standFilterAnimTimer = null;
   let campusMapInjected = false;
   let campusMapDeferTimer = null;
+  let campusMapIdleScheduled = false;
 
   function showCampusMapFallback(show) {
     const fallbackEl = document.getElementById("campus-map-fallback");
     if (fallbackEl) {
       fallbackEl.style.display = show ? "flex" : "none";
-    }
-    if (show) {
-      hideCampusMapPlaceholder(true);
-    }
-  }
-
-  function hideCampusMapPlaceholder(hide) {
-    const placeholderEl = document.getElementById("campus-map-placeholder");
-    if (placeholderEl) {
-      placeholderEl.classList.toggle("is-hidden", Boolean(hide));
     }
   }
 
@@ -1877,9 +1874,6 @@
     const iframe = document.getElementById("campus-gmaps-iframe");
     if (iframe) {
       iframe.classList.remove("is-switching");
-      if (campusMapInjected) {
-        iframe.classList.remove("is-deferred");
-      }
     }
   }
 
@@ -1897,19 +1891,34 @@
     showCampusMapFallback(false);
 
     if (campusMapInjected && iframe.getAttribute("src") === targetSrc) {
-      hideCampusMapPlaceholder(true);
-      iframe.classList.remove("is-deferred");
       finishCampusMapFadeIn();
       return;
     }
 
     campusMapInjected = true;
+    iframe.loading = "eager";
     iframe.setAttribute("src", targetSrc);
     clearTimeout(mapFadeInTimer);
     mapFadeInTimer = setTimeout(() => {
-      hideCampusMapPlaceholder(true);
+      iframe.classList.add("is-loaded");
       finishCampusMapFadeIn();
     }, 1800);
+  }
+
+  function scheduleCampusMapIdlePreload() {
+    if (campusMapIdleScheduled || campusMapInjected) return;
+    campusMapIdleScheduled = true;
+
+    const triggerIdlePreload = () => {
+      if (campusMapInjected || navigator.onLine === false) return;
+      injectCampusMapNow(selectedAreaFilter);
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(triggerIdlePreload, { timeout: 1400 });
+    } else {
+      setTimeout(triggerIdlePreload, 1200);
+    }
   }
 
   function scheduleCampusMapInjection() {
@@ -1920,12 +1929,10 @@
     showCampusMapFallback(false);
 
     if (campusMapInjected) {
-      hideCampusMapPlaceholder(true);
       finishCampusMapFadeIn();
       return;
     }
 
-    hideCampusMapPlaceholder(false);
     clearTimeout(campusMapDeferTimer);
     campusMapDeferTimer = setTimeout(() => {
       if (currentMainViewId !== "view-buyer") return;
@@ -1942,7 +1949,7 @@
 
     const applyMetaUpdates = () => {
       if (coordChip) {
-        coordChip.textContent = `${info.lat.toFixed(4)}, ${info.lng.toFixed(4)}`;
+        coordChip.textContent = info.coordLabel || `${info.lat.toFixed(4)}, ${info.lng.toFixed(4)}`;
       }
       if (openMapsBtn) {
         openMapsBtn.setAttribute("href", buildGoogleMapsOpenUrl(area));
@@ -1975,7 +1982,7 @@
     const nextSrc = buildGoogleMapsEmbedUrl(area);
     iframe.dataset.src = nextSrc;
 
-    // Tahan injeksi src iframe jika pengguna belum membuka Halaman Pembeli
+    // Tahan injeksi src iframe jika pengguna belum membuka Halaman Pembeli dan idle preload belum jalan
     if (!campusMapInjected && currentMainViewId !== "view-buyer") {
       return;
     }
@@ -1991,7 +1998,6 @@
     showCampusMapFallback(false);
 
     if (campusMapInjected && iframe.getAttribute("src") === nextSrc) {
-      hideCampusMapPlaceholder(true);
       finishCampusMapFadeIn();
       return;
     }
@@ -1999,6 +2005,7 @@
     clearTimeout(mapFadeOutTimer);
     clearTimeout(mapFadeInTimer);
     campusMapInjected = true;
+    iframe.loading = "eager";
 
     if (!options.animate) {
       iframe.classList.remove("is-switching");
@@ -2010,7 +2017,7 @@
     mapFadeOutTimer = setTimeout(() => {
       iframe.setAttribute("src", nextSrc);
       mapFadeInTimer = setTimeout(() => {
-        hideCampusMapPlaceholder(true);
+        iframe.classList.add("is-loaded");
         finishCampusMapFadeIn();
       }, 520);
     }, 135);
@@ -2028,14 +2035,13 @@
     const iframe = document.getElementById("campus-gmaps-iframe");
     if (iframe) {
       iframe.addEventListener("error", () => {
-        hideCampusMapPlaceholder(true);
         finishCampusMapFadeIn();
         showCampusMapFallback(true);
       });
       iframe.addEventListener("load", () => {
         if (!iframe.getAttribute("src")) return;
         if (navigator.onLine !== false) showCampusMapFallback(false);
-        hideCampusMapPlaceholder(true);
+        iframe.classList.add("is-loaded");
         requestAnimationFrame(finishCampusMapFadeIn);
       });
     }
@@ -2049,19 +2055,14 @@
     updateCampusMapEmbed(selectedAreaFilter, { animate: false });
   }
 
-  function isFikArea(areaName) {
-    const norm = String(areaName || "").trim().toLowerCase();
-    return norm === "kantin fasilkom" || norm === "kantin fik" || norm === "fasilkom";
-  }
-
-  function formatCampusAreaLabel(areaName) {
-    if (isFikArea(areaName)) return "Kantin FIK";
-    return areaName || "";
-  }
-
   function isCentralCanteenArea(areaName) {
     const norm = String(areaName || "").trim().toLowerCase();
     return norm === "kantin pusat" || norm === "central canteen";
+  }
+
+  function formatCampusAreaLabel(areaName) {
+    if (isCentralCanteenArea(areaName)) return "Kantin Pusat";
+    return areaName || "";
   }
 
   function isMatchingCampusArea(merchantArea, filterArea) {
@@ -2069,10 +2070,7 @@
     if (isCentralCanteenArea(filterArea)) {
       return isCentralCanteenArea(merchantArea);
     }
-    if (isFikArea(filterArea)) {
-      return isFikArea(merchantArea);
-    }
-    return merchantArea === filterArea;
+    return String(merchantArea || "").trim().toLowerCase() === String(filterArea).trim().toLowerCase();
   }
 
   function setBuyerAreaFilter(area) {
@@ -2386,15 +2384,11 @@
       const matchCentralAlias =
         isCentralCanteenArea(m.area) &&
         ("central canteen".includes(search) || "kantin pusat".includes(search));
-      const matchFikAlias =
-        isFikArea(m.area) &&
-        ("kantin fik".includes(search) || "kantin fasilkom".includes(search));
       const matchSearch =
         !search ||
         m.shopName.toLowerCase().includes(search) ||
         m.area.toLowerCase().includes(search) ||
         matchCentralAlias ||
-        matchFikAlias ||
         standMenus.some((p) => p.name.toLowerCase().includes(search));
       return matchArea && matchType && matchSearch;
     });

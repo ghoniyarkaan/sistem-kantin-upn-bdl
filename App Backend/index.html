@@ -14,6 +14,8 @@
   <link rel="preload" as="image" href="gedung-kantin-versi2.webp" type="image/webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://maps.google.com" />
+  <link rel="preconnect" href="https://www.google.com" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <script>
@@ -224,7 +226,7 @@
             <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
             <h1>Makan Enak Di Kampus, Tanpa Antre Panjang.</h1>
             <p>
-              Pilih stand yang telah terdaftar di area Kantin FIK, FEB, atau Kantin Pusat. Bayar langsung lewat
+              Pilih stand yang telah terdaftar di area Kantin Pusat, Kantin FP, atau Kantin Asrama. Bayar langsung lewat
               <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
             </p>
             <div class="hero-quick-stats">
@@ -259,14 +261,10 @@
 
             <div class="interactive-campus-map" id="campus-map-canvas"
               aria-label="Peta Google Maps Area Kantin UPN Veteran Jawa Timur">
-              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe is-deferred"
+              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe"
                 title="Peta Google Maps Area Kantin UPN Veteran Jawa Timur"
                 data-src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
                 loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-              <div id="campus-map-placeholder" class="campus-map-placeholder" aria-live="polite">
-                <span class="campus-map-placeholder-dot" aria-hidden="true"></span>
-                <span class="campus-map-placeholder-text">Memuat Peta UPN...</span>
-              </div>
               <div id="campus-map-fallback" class="campus-map-fallback" style="display: none;">
                 <strong>Peta Kampus UPN "Veteran" Jawa Timur</strong>
                 <span>Koneksi internet sedang offline sehingga Google Maps belum dapat dimuat. Pilih tombol area di
@@ -288,9 +286,9 @@
 
             <div class="map-filter-pills">
               <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin FIK">Kantin FIK</button>
               <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin FEB">Kantin FEB</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin FP">Kantin FP</button>
+              <button type="button" class="area-filter-btn" data-area="Kantin Asrama">Kantin Asrama</button>
             </div>
           </div>
         </div>
@@ -824,9 +822,9 @@
                 <label for="reg-area">Area Kantin UPN <span class="req">*</span></label>
                 <select id="reg-area" class="input-control" required>
                   <option value="">-- Pilih Area Kantin --</option>
-                  <option value="Kantin Fasilkom">Kantin FIK</option>
                   <option value="Kantin Pusat">Kantin Pusat</option>
-                  <option value="Kantin FEB">Kantin FEB</option>
+                  <option value="Kantin FP">Kantin FP</option>
+                  <option value="Kantin Asrama">Kantin Asrama</option>
                 </select>
                 <small class="field-error" id="err-reg-area"></small>
               </div>
@@ -1633,9 +1631,9 @@
                 <div class="form-group">
                   <label for="prof-area">Area Kantin UPN <span class="req">*</span></label>
                   <select id="prof-area" class="input-control">
-                    <option value="Kantin Fasilkom">Kantin FIK</option>
                     <option value="Kantin Pusat">Kantin Pusat</option>
-                    <option value="Kantin FEB">Kantin FEB</option>
+                    <option value="Kantin FP">Kantin FP</option>
+                    <option value="Kantin Asrama">Kantin Asrama</option>
                   </select>
                 </div>
               </div>
