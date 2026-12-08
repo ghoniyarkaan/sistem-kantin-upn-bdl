@@ -5576,6 +5576,7 @@
     if (isAdminPanelUnlocked) {
       pinGate.classList.remove("active");
       shell.hidden = false;
+      requestAnimationFrame(() => updateAdminSubtabIndicator(null, { instant: true }));
     } else {
       pinGate.classList.add("active");
       shell.hidden = true;
@@ -5678,6 +5679,7 @@
       renderAdminMerchantList();
       renderAdminDailyAnalytics();
       renderAdminCustomerHistory();
+      requestAnimationFrame(() => updateAdminSubtabIndicator(null, { instant: true }));
     } catch (err) {
       console.error("Gagal memuat panel admin:", err);
       if (syncLabel) {
@@ -5835,15 +5837,55 @@
     return "is-waiting";
   }
 
-  function switchAdminSubtab(tabName) {
+  function updateAdminSubtabIndicator(activeBtn, options = {}) {
+    const indicator = document.getElementById("admin-subtab-indicator");
+    const shell = document.getElementById("admin-dashboard-shell");
+    if (!indicator || !shell || shell.hidden) return;
+
+    const btn = activeBtn || document.querySelector(".admin-subtabs-bar .admin-subtab-btn.active");
+    if (!btn) {
+      indicator.style.opacity = "0";
+      indicator.dataset.ready = "0";
+      return;
+    }
+
+    const left = btn.offsetLeft;
+    const top = btn.offsetTop;
+    const width = btn.offsetWidth;
+    const height = btn.offsetHeight;
+    if (width <= 0 || height <= 0) return;
+
+    const isInstant = Boolean(options.instant) || indicator.dataset.ready !== "1";
+    if (isInstant) {
+      indicator.classList.add("is-instant");
+      indicator.style.width = `${width}px`;
+      indicator.style.height = `${height}px`;
+      indicator.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+      indicator.style.opacity = "1";
+      indicator.dataset.ready = "1";
+      void indicator.offsetWidth;
+      indicator.classList.remove("is-instant");
+      return;
+    }
+
+    indicator.style.width = `${width}px`;
+    indicator.style.height = `${height}px`;
+    indicator.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    indicator.style.opacity = "1";
+  }
+
+  function switchAdminSubtab(tabName, options = {}) {
     const validTab = ["merchants", "analytics", "customers"].includes(tabName) ? tabName : "merchants";
     adminPanelState.activeTab = validTab;
 
+    let matchedBtn = null;
     document.querySelectorAll(".admin-subtab-btn").forEach((btn) => {
       const isMatch = btn.dataset.adminTab === validTab;
       btn.classList.toggle("active", isMatch);
       btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      if (isMatch) matchedBtn = btn;
     });
+    updateAdminSubtabIndicator(matchedBtn, { instant: options.instant });
 
     const panelMap = {
       merchants: document.getElementById("admin-panel-merchants"),
@@ -6549,6 +6591,18 @@
     document.querySelectorAll(".admin-subtab-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchAdminSubtab(btn.dataset.adminTab));
     });
+    let adminResizeTimer = null;
+    window.addEventListener(
+      "resize",
+      () => {
+        if (!isAdminPanelUnlocked || currentMainViewId !== "view-admin") return;
+        clearTimeout(adminResizeTimer);
+        adminResizeTimer = setTimeout(() => {
+          updateAdminSubtabIndicator(null, { instant: true });
+        }, 120);
+      },
+      { passive: true }
+    );
     document.getElementById("admin-analytics-date")?.addEventListener("change", renderAdminDailyAnalytics);
     document.getElementById("btn-admin-analytics-today")?.addEventListener("click", () => {
       const dateInput = document.getElementById("admin-analytics-date");
