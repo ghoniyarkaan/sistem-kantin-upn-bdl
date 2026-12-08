@@ -7520,6 +7520,113 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   font-variant-numeric: tabular-nums;
 }
 
+.admin-period-select {
+  width: 138px;
+  font-weight: 700;
+  color: #163F2B;
+}
+
+.admin-export-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-admin-export-pdf {
+  background: linear-gradient(135deg, #163F2B 0%, #1F573C 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(212, 160, 55, 0.55);
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.btn-admin-export-pdf:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.btn-admin-export-xlsx {
+  background: #FAF8F2;
+  color: #163F2B;
+  border: 1.5px solid rgba(22, 63, 43, 0.24);
+  padding: 8.5px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.btn-admin-export-xlsx:hover {
+  background: #DDF0C2;
+  border-color: #163F2B;
+  transform: translateY(-1px);
+}
+
+/* --- FILTER PERIODE RIWAYAT & ANALITIK PORTAL TENANT --- */
+.merchant-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px !important;
+  margin-bottom: 18px;
+}
+
+.merchant-period-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(22, 63, 43, 0.06);
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+
+.merchant-period-btn {
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #3E5247;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.merchant-period-btn:hover {
+  background: rgba(22, 63, 43, 0.08);
+  color: #163F2B;
+}
+
+.merchant-period-btn.active {
+  background: linear-gradient(135deg, #163F2B 0%, #1F573C 100%);
+  color: #FFFFFF;
+  border-color: rgba(212, 160, 55, 0.55);
+}
+
+.merchant-period-date-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.merchant-date-input {
+  width: 170px;
+  font-variant-numeric: tabular-nums;
+}
+
 .btn-admin-soft {
   background: rgba(22, 63, 43, 0.08);
   color: #163F2B;
@@ -7903,8 +8010,21 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 
   .admin-search-input,
   .admin-filter-select,
-  .admin-date-input {
+  .admin-date-input,
+  .admin-period-select,
+  .merchant-date-input {
     width: 100%;
+  }
+
+  .admin-export-btn-group,
+  .merchant-period-date-controls {
+    width: 100%;
+  }
+
+  .btn-admin-export-pdf,
+  .btn-admin-export-xlsx {
+    flex: 1 1 auto;
+    text-align: center;
   }
 
   .admin-toolbar-controls {

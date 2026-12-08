@@ -456,6 +456,7 @@
       status: row.status,
       waConfirmed: Boolean(row.wa_confirmed),
       createdAt: row.created_at_label,
+      createdAtIso: row.created_at || "",
       dateKey: row.date_key,
       proofPhoto: row.proof_photo
     };
@@ -4907,8 +4908,116 @@
     });
   }
 
-  function computeMerchantAnalytics(merchant) {
-    const allOrders = appState.merchantOrders.filter((o) => o.merchantId === merchant.id);
+  let merchantHistoryPeriod = "all";
+
+  function buildAnalyticsPeriodSpec(mode, refDateISO) {
+    const validMode = ["daily", "weekly", "monthly", "all"].includes(mode) ? mode : "daily";
+    const todayISO = getLocalDateKeyISO(new Date());
+    const safeRef = /^\d{4}-\d{2}-\d{2}$/.test(String(refDateISO || "")) ? String(refDateISO) : todayISO;
+
+    if (validMode === "all") {
+      return {
+        mode: "all",
+        refDateISO: safeRef,
+        periodTitle: "Semua Waktu",
+        rangeLabel: "Semua Waktu",
+        fullLabel: "Semua Waktu",
+        fileTag: "Semua",
+        matches: () => true
+      };
+    }
+
+    const [y, m, d] = safeRef.split("-").map(Number);
+
+    if (validMode === "weekly") {
+      const refObj = new Date(y, m - 1, d);
+      const diffToMonday = (refObj.getDay() + 6) % 7;
+      const monday = new Date(y, m - 1, d - diffToMonday);
+      const sunday = new Date(y, m - 1, d - diffToMonday + 6);
+      const startISO = getLocalDateKeyISO(monday);
+      const endISO = getLocalDateKeyISO(sunday);
+      const shortFmt = new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+      const rangeText = `${shortFmt.format(monday)} s.d. ${shortFmt.format(sunday)}`;
+      return {
+        mode: "weekly",
+        refDateISO: safeRef,
+        startISO,
+        endISO,
+        periodTitle: "Mingguan",
+        rangeLabel: `${rangeText} (Senin–Minggu)`,
+        fullLabel: `Mingguan (Senin–Minggu) — ${rangeText}`,
+        fileTag: `Mingguan-${startISO}_sd_${endISO}`,
+        matches: (order) => {
+          const oDate = getAdminOrderDateISO(order);
+          return Boolean(oDate && oDate >= startISO && oDate <= endISO);
+        }
+      };
+    }
+
+    if (validMode === "monthly") {
+      const monthPrefix = safeRef.slice(0, 7);
+      const monthObj = new Date(y, m - 1, 1);
+      const monthLabel = new Intl.DateTimeFormat("id-ID", {
+        month: "long",
+        year: "numeric"
+      }).format(monthObj);
+      return {
+        mode: "monthly",
+        refDateISO: safeRef,
+        monthPrefix,
+        periodTitle: "Bulanan",
+        rangeLabel: monthLabel,
+        fullLabel: `Bulanan — ${monthLabel}`,
+        fileTag: `Bulanan-${monthPrefix}`,
+        matches: (order) => {
+          const oDate = getAdminOrderDateISO(order);
+          return Boolean(oDate && oDate.startsWith(monthPrefix));
+        }
+      };
+    }
+
+    const dayLabel = formatAdminDateHeading(safeRef);
+    return {
+      mode: "daily",
+      refDateISO: safeRef,
+      periodTitle: "Harian",
+      rangeLabel: dayLabel,
+      fullLabel: `Harian — ${dayLabel}`,
+      fileTag: `Harian-${safeRef}`,
+      matches: (order) => getAdminOrderDateISO(order) === safeRef
+    };
+  }
+
+  function getMerchantHistoryFilterState() {
+    const dateInput = document.getElementById("merchant-history-date");
+    const todayISO = getLocalDateKeyISO(new Date());
+    if (dateInput && !dateInput.value) {
+      dateInput.value = todayISO;
+    }
+    const refDateISO = (dateInput?.value || "").trim() || todayISO;
+    return buildAnalyticsPeriodSpec(merchantHistoryPeriod, refDateISO);
+  }
+
+  function setMerchantHistoryPeriod(mode) {
+    const validMode = ["daily", "weekly", "monthly", "all"].includes(mode) ? mode : "all";
+    merchantHistoryPeriod = validMode;
+    document.querySelectorAll(".merchant-period-btn").forEach((btn) => {
+      const isMatch = btn.dataset.mperiod === validMode;
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+    });
+    renderMerchantHistoryAndOlap();
+  }
+
+  function computeMerchantAnalytics(merchant, periodSpecOverride = null) {
+    const periodSpec = periodSpecOverride || getMerchantHistoryFilterState();
+    const allOrders = appState.merchantOrders.filter(
+      (o) => o.merchantId === merchant.id && periodSpec.matches(o)
+    );
     const validOrders = allOrders.filter((o) => o.status !== "Ditolak");
 
     const byDate = {};
@@ -4936,7 +5045,8 @@
       rollupEntries: Object.entries(byDate),
       grandCount,
       grandTotal,
-      rankedMenus: Object.entries(productSales).sort((a, b) => b[1] - a[1])
+      rankedMenus: Object.entries(productSales).sort((a, b) => b[1] - a[1]),
+      periodSpec
     };
   }
 
@@ -4944,28 +5054,51 @@
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+    const { allOrders, validOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
       computeMerchantAnalytics(merchant);
+
+    const periodLabelEl = document.getElementById("merchant-history-period-label");
+    if (periodLabelEl) {
+      periodLabelEl.textContent = `Periode: ${periodSpec.fullLabel} • ${allOrders.length} transaksi (${validOrders.length} valid)`;
+    }
+    const rollupTitleEl = document.getElementById("merchant-rollup-title");
+    if (rollupTitleEl) {
+      rollupTitleEl.textContent = `Rekap Omzet ${periodSpec.periodTitle} & Total (ROLLUP)`;
+    }
+    const rankTitleEl = document.getElementById("merchant-rank-title");
+    if (rankTitleEl) {
+      rankTitleEl.textContent = `Peringkat Menu Terlaris — ${periodSpec.periodTitle} (RANK)`;
+    }
+    const historyTitleEl = document.getElementById("merchant-history-table-title");
+    if (historyTitleEl) {
+      historyTitleEl.textContent =
+        periodSpec.mode === "all"
+          ? "Semua Riwayat Transaksi Stand Anda"
+          : `Riwayat Transaksi Stand Anda (${periodSpec.periodTitle})`;
+    }
 
     const rollupBody = document.getElementById("olap-rollup-tbody");
     if (rollupBody) {
-      const rows = rollupEntries
-        .map(
-          ([tgl, info]) => `
+      const rows =
+        rollupEntries.length > 0
+          ? rollupEntries
+              .map(
+                ([tgl, info]) => `
           <tr>
             <td>${escapeHtml(tgl)}</td>
             <td>${info.count} pesanan</td>
             <td><strong>${formatRupiah(info.sum)}</strong></td>
           </tr>
         `
-        )
-        .join("");
+              )
+              .join("")
+          : `<tr><td colspan="3" class="empty-muted">Belum ada transaksi valid pada periode ${escapeHtml(periodSpec.rangeLabel)}.</td></tr>`;
 
       rollupBody.innerHTML =
         rows +
         `
         <tr style="background:#DDF0C2; font-weight:800;">
-          <td>Total Keseluruhan (ROLLUP)</td>
+          <td>Total ${escapeHtml(periodSpec.periodTitle)} (ROLLUP)</td>
           <td>${grandCount} pesanan</td>
           <td>${formatRupiah(grandTotal)}</td>
         </tr>
@@ -4975,7 +5108,7 @@
     const rankList = document.getElementById("olap-rank-list");
     if (rankList) {
       if (rankedMenus.length === 0) {
-        rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan untuk peringkat menu.</p>`;
+        rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan menu pada periode ${escapeHtml(periodSpec.rangeLabel)}.</p>`;
       } else {
         rankList.innerHTML = rankedMenus
           .map(
@@ -4993,7 +5126,7 @@
     const histBody = document.getElementById("history-transactions-tbody");
     if (histBody) {
       if (allOrders.length === 0) {
-        histBody.innerHTML = `<tr><td colspan="6" class="empty-muted">Belum ada riwayat transaksi.</td></tr>`;
+        histBody.innerHTML = `<tr><td colspan="6" class="empty-muted">Belum ada riwayat transaksi pada periode ${escapeHtml(periodSpec.rangeLabel)}.</td></tr>`;
       } else {
         histBody.innerHTML = allOrders
           .map(
@@ -5034,11 +5167,11 @@
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
       computeMerchantAnalytics(merchant);
 
     if (allOrders.length === 0) {
-      showToast("Belum ada data transaksi untuk diekspor ke PDF.", "warning");
+      showToast(`Belum ada data transaksi pada periode ${periodSpec.rangeLabel} untuk diekspor ke PDF.`, "warning");
       return;
     }
 
@@ -5053,36 +5186,37 @@
 
     // Header Laporan PDF
     doc.setFillColor(22, 63, 43);
-    doc.rect(0, 0, 210, 28, "F");
+    doc.rect(0, 0, 210, 32, "F");
     doc.setFillColor(212, 160, 55);
-    doc.rect(0, 28, 210, 1.5, "F");
+    doc.rect(0, 32, 210, 1.5, "F");
 
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(15);
-    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 13);
+    doc.setFontSize(14.5);
+    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 12);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.5);
+    doc.setFontSize(9.2);
     doc.text(
       `Pemilik: ${merchant.ownerName || "-"}  |  Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`,
       14,
-      19.5
+      18
     );
-    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 24.5);
+    doc.text(`Periode: ${periodSpec.fullLabel}`, 14, 23.2);
+    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 28.4);
 
     if (typeof doc.autoTable !== "function") {
       showToast("Plugin jsPDF-AutoTable belum termuat. Periksa koneksi internet Anda.", "error");
       return;
     }
 
-    let cursorY = 37;
+    let cursorY = 41;
 
-    // 1. Tabel Rekap Omzet Harian (ROLLUP)
+    // 1. Tabel Rekap Omzet (ROLLUP)
     doc.setTextColor(22, 63, 43);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text("1. Rekap Omzet Harian (ROLLUP)", 14, cursorY);
+    doc.text(`1. Rekap Omzet ${periodSpec.periodTitle} (ROLLUP)`, 14, cursorY);
 
     const rollupBodyRows = rollupEntries.map(([tgl, info]) => [
       tgl,
@@ -5090,7 +5224,7 @@
       formatRupiah(info.sum)
     ]);
     rollupBodyRows.push([
-      { content: "Total Keseluruhan (ROLLUP)", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: `Total ${periodSpec.periodTitle} (ROLLUP)`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
       { content: `${grandCount} pesanan`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
       { content: formatRupiah(grandTotal), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
     ]);
@@ -5111,7 +5245,7 @@
     doc.setTextColor(22, 63, 43);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text("2. Peringkat Menu Terlaris (RANK)", 14, cursorY);
+    doc.text(`2. Peringkat Menu Terlaris — ${periodSpec.periodTitle} (RANK)`, 14, cursorY);
 
     const rankBodyRows =
       rankedMenus.length > 0
@@ -5135,11 +5269,11 @@
       cursorY = 18;
     }
 
-    // 3. Tabel Semua Riwayat Transaksi Stand
+    // 3. Tabel Riwayat Transaksi Stand
     doc.setTextColor(22, 63, 43);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text("3. Semua Riwayat Transaksi Stand", 14, cursorY);
+    doc.text(`3. Riwayat Transaksi Stand (${periodSpec.periodTitle})`, 14, cursorY);
 
     const txBodyRows = allOrders.map((o) => [
       `#${o.id}`,
@@ -5169,7 +5303,7 @@
       margin: { left: 14, right: 14 }
     });
 
-    const filename = `Laporan_${safeShopName}.pdf`;
+    const filename = `Laporan_${safeShopName}_${periodSpec.fileTag}.pdf`;
     doc.save(filename);
     showToast(`Laporan PDF "${filename}" berhasil diunduh.`);
   }
@@ -5178,11 +5312,11 @@
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus } =
+    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
       computeMerchantAnalytics(merchant);
 
     if (allOrders.length === 0) {
-      showToast("Belum ada data transaksi untuk diekspor ke Excel (.xlsx).", "warning");
+      showToast(`Belum ada data transaksi pada periode ${periodSpec.rangeLabel} untuk diekspor ke Excel (.xlsx).`, "warning");
       return;
     }
 
@@ -5199,6 +5333,7 @@
     const txAoa = [
       [`LAPORAN RIWAYAT TRANSAKSI — ${merchant.shopName}`],
       [`Pemilik: ${merchant.ownerName || "-"} | Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`],
+      [`Periode: ${periodSpec.fullLabel}`],
       [`Tanggal Cetak: ${printedAt}`],
       [],
       ["No. Transaksi", "Waktu Pesan", "Nama Mahasiswa", "NPM", "Jam Ambil", "Item Pesanan", "Total (Rp)", "Status"],
@@ -5229,12 +5364,13 @@
     // Sheet 2: Rekap Omzet (ROLLUP & Peringkat Menu)
     const rekapAoa = [
       [`REKAP OMZET & MENU TERLARIS — ${merchant.shopName}`],
+      [`Periode: ${periodSpec.fullLabel}`],
       [`Tanggal Cetak: ${printedAt}`],
       [],
-      ["REKAP OMZET HARIAN (ROLLUP)"],
+      [`REKAP OMZET ${periodSpec.periodTitle.toUpperCase()} (ROLLUP)`],
       ["Tanggal", "Jumlah Pesanan", "Subtotal Omzet (Rp)"],
       ...rollupEntries.map(([tgl, info]) => [tgl, info.count, info.sum]),
-      ["Total Keseluruhan (ROLLUP)", grandCount, grandTotal],
+      [`Total ${periodSpec.periodTitle} (ROLLUP)`, grandCount, grandTotal],
       [],
       ["PERINGKAT MENU TERLARIS (RANK)"],
       ["Peringkat", "Nama Menu", "Jumlah Terjual (Porsi)"],
@@ -5246,7 +5382,7 @@
     wsRekap["!cols"] = [{ wch: 28 }, { wch: 28 }, { wch: 24 }];
     XLSX.utils.book_append_sheet(wb, wsRekap, "Rekap Omzet");
 
-    const filename = `Laporan_${safeShopName}.xlsx`;
+    const filename = `Laporan_${safeShopName}_${periodSpec.fileTag}.xlsx`;
     XLSX.writeFile(wb, filename);
     showToast(`File Excel "${filename}" berhasil diunduh.`);
   }
@@ -5754,11 +5890,12 @@
   }
 
   function getAdminOrderDateISO(order) {
-    if (order?.created_at) {
-      const iso = getLocalDateKeyISO(order.created_at);
+    const rawTs = order?.created_at || order?.createdAtIso;
+    if (rawTs) {
+      const iso = getLocalDateKeyISO(rawTs);
       if (iso) return iso;
     }
-    return parseIndonesianDateKeyToISO(order?.date_key);
+    return parseIndonesianDateKeyToISO(order?.date_key || order?.dateKey);
   }
 
   function formatAdminDateHeading(isoDate) {
@@ -5908,39 +6045,23 @@
     }
   }
 
-  function renderAdminDailyAnalytics() {
+  function computeAdminPeriodAnalytics() {
+    const periodEl = document.getElementById("admin-analytics-period");
     const dateInput = document.getElementById("admin-analytics-date");
-    const dateLabelEl = document.getElementById("admin-analytics-date-label");
-    const txCountEl = document.getElementById("admin-daily-tx-count");
-    const txMetaEl = document.getElementById("admin-daily-tx-meta");
-    const revenueEl = document.getElementById("admin-daily-revenue");
-    const revenueMetaEl = document.getElementById("admin-daily-revenue-meta");
-    const standsBadgeEl = document.getElementById("admin-daily-active-stands-badge");
-    const portionsBadgeEl = document.getElementById("admin-daily-portions-badge");
-    const merchantBreakdownEl = document.getElementById("admin-daily-merchant-breakdown");
-    const topMenusEl = document.getElementById("admin-daily-top-menus");
-    if (!merchantBreakdownEl || !topMenusEl) return;
-
     const todayISO = getLocalDateKeyISO(new Date());
     const selectedDate = (dateInput?.value || "").trim() || todayISO;
     if (dateInput && !dateInput.value) {
       dateInput.value = selectedDate;
     }
-
-    const formattedDate = formatAdminDateHeading(selectedDate);
-    if (dateLabelEl) {
-      dateLabelEl.textContent = `Laporan transaksi & menu terjual pada ${formattedDate}`;
-    }
+    const mode = periodEl?.value || "daily";
+    const periodSpec = buildAnalyticsPeriodSpec(mode, selectedDate);
 
     const merchantMap = getAdminMerchantMap();
-    const ordersOnDate = adminPanelState.orders.filter(
-      (o) => getAdminOrderDateISO(o) === selectedDate
-    );
-    const validOrders = ordersOnDate.filter(
+    const ordersInPeriod = adminPanelState.orders.filter((o) => periodSpec.matches(o));
+    const validOrders = ordersInPeriod.filter(
       (o) => String(o.status || "").trim().toLowerCase() !== "ditolak"
     );
-    const rejectedCount = ordersOnDate.length - validOrders.length;
-
+    const rejectedCount = ordersInPeriod.length - validOrders.length;
     const totalRevenue = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
 
     const perMerchantMap = new Map();
@@ -5990,14 +6111,88 @@
       });
     });
 
+    const merchantRows = Array.from(perMerchantMap.values()).sort(
+      (a, b) => b.revenue - a.revenue || b.txCount - a.txCount
+    );
+    const topMenuRows = Array.from(topMenuMap.values()).sort(
+      (a, b) => b.qty - a.qty || b.subtotal - a.subtotal
+    );
+
+    return {
+      periodSpec,
+      ordersInPeriod,
+      validOrders,
+      rejectedCount,
+      totalRevenue,
+      totalPortions,
+      merchantRows,
+      topMenuRows
+    };
+  }
+
+  function renderAdminDailyAnalytics() {
+    const headingEl = document.getElementById("admin-analytics-heading");
+    const dateLabelEl = document.getElementById("admin-analytics-date-label");
+    const txLabelEl = document.getElementById("admin-daily-tx-label");
+    const txCountEl = document.getElementById("admin-daily-tx-count");
+    const txMetaEl = document.getElementById("admin-daily-tx-meta");
+    const revenueLabelEl = document.getElementById("admin-daily-revenue-label");
+    const revenueEl = document.getElementById("admin-daily-revenue");
+    const revenueMetaEl = document.getElementById("admin-daily-revenue-meta");
+    const merchantTitleEl = document.getElementById("admin-merchant-breakdown-title");
+    const merchantSubEl = document.getElementById("admin-merchant-breakdown-sub");
+    const topMenusTitleEl = document.getElementById("admin-top-menus-title");
+    const topMenusSubEl = document.getElementById("admin-top-menus-sub");
+    const standsBadgeEl = document.getElementById("admin-daily-active-stands-badge");
+    const portionsBadgeEl = document.getElementById("admin-daily-portions-badge");
+    const merchantBreakdownEl = document.getElementById("admin-daily-merchant-breakdown");
+    const topMenusEl = document.getElementById("admin-daily-top-menus");
+    if (!merchantBreakdownEl || !topMenusEl) return;
+
+    const {
+      periodSpec,
+      ordersInPeriod,
+      validOrders,
+      rejectedCount,
+      totalRevenue,
+      totalPortions,
+      merchantRows,
+      topMenuRows
+    } = computeAdminPeriodAnalytics();
+
+    if (headingEl) {
+      headingEl.textContent = `Transaksi, Omzet & Top Menu ${periodSpec.periodTitle}`;
+    }
+    if (dateLabelEl) {
+      dateLabelEl.textContent = `Laporan seluruh stand kantin • ${periodSpec.fullLabel}`;
+    }
+    if (txLabelEl) {
+      txLabelEl.textContent = `Total Transaksi ${periodSpec.periodTitle}`;
+    }
+    if (revenueLabelEl) {
+      revenueLabelEl.textContent = `Total Pendapatan Seluruh Pedagang (${periodSpec.periodTitle})`;
+    }
+    if (merchantTitleEl) {
+      merchantTitleEl.textContent = `Rincian Transaksi & Omzet Per Pedagang (${periodSpec.periodTitle})`;
+    }
+    if (merchantSubEl) {
+      merchantSubEl.textContent = `Diurutkan berdasarkan omzet tertinggi • ${periodSpec.rangeLabel}`;
+    }
+    if (topMenusTitleEl) {
+      topMenusTitleEl.textContent = `Peringkat Top Menu Terlaris (${periodSpec.periodTitle})`;
+    }
+    if (topMenusSubEl) {
+      topMenusSubEl.textContent = `Menu dengan porsi terbanyak • ${periodSpec.rangeLabel}`;
+    }
+
     if (txCountEl) txCountEl.textContent = String(validOrders.length);
     if (txMetaEl) {
-      if (ordersOnDate.length === 0) {
-        txMetaEl.textContent = "Belum ada pesanan masuk pada tanggal terpilih";
+      if (ordersInPeriod.length === 0) {
+        txMetaEl.textContent = `Belum ada pesanan masuk pada periode ${periodSpec.rangeLabel}`;
       } else if (rejectedCount > 0) {
         txMetaEl.textContent = `${validOrders.length} transaksi valid • ${rejectedCount} ditolak tidak dihitung`;
       } else {
-        txMetaEl.textContent = `${validOrders.length} transaksi valid dari ${perMerchantMap.size} stand aktif`;
+        txMetaEl.textContent = `${validOrders.length} transaksi valid dari ${merchantRows.length} stand aktif`;
       }
     }
     if (revenueEl) revenueEl.textContent = formatRupiah(totalRevenue);
@@ -6007,18 +6202,14 @@
           ? `Total ${totalPortions} porsi terjual • Rata-rata ${formatRupiah(Math.round(totalRevenue / validOrders.length))}/transaksi`
           : "Akumulasi omzet pesanan valid (selain Ditolak)";
     }
-    if (standsBadgeEl) standsBadgeEl.textContent = `${perMerchantMap.size} Stand Aktif`;
+    if (standsBadgeEl) standsBadgeEl.textContent = `${merchantRows.length} Stand Aktif`;
     if (portionsBadgeEl) portionsBadgeEl.textContent = `${totalPortions} Porsi`;
-
-    const merchantRows = Array.from(perMerchantMap.values()).sort(
-      (a, b) => b.revenue - a.revenue || b.txCount - a.txCount
-    );
 
     if (merchantRows.length === 0) {
       merchantBreakdownEl.innerHTML = `
         <div class="admin-empty-state">
-          <h4>Belum Ada Transaksi Pada Tanggal Ini</h4>
-          <p>Tidak ditemukan pesanan valid pada ${escapeHtml(formattedDate)}.</p>
+          <h4>Belum Ada Transaksi (${escapeHtml(periodSpec.periodTitle)})</h4>
+          <p>Tidak ditemukan pesanan valid pada ${escapeHtml(periodSpec.rangeLabel)}.</p>
         </div>
       `;
     } else {
@@ -6055,15 +6246,11 @@
       `;
     }
 
-    const topMenuRows = Array.from(topMenuMap.values()).sort(
-      (a, b) => b.qty - a.qty || b.subtotal - a.subtotal
-    );
-
     if (topMenuRows.length === 0) {
       topMenusEl.innerHTML = `
         <div class="admin-empty-state">
           <h4>Belum Ada Data Top Menu</h4>
-          <p>Peringkat menu terlaris akan muncul otomatis setelah ada pesanan pada ${escapeHtml(formattedDate)}.</p>
+          <p>Peringkat menu terlaris akan muncul otomatis setelah ada pesanan pada ${escapeHtml(periodSpec.rangeLabel)}.</p>
         </div>
       `;
     } else {
@@ -6091,6 +6278,259 @@
         </div>
       `;
     }
+  }
+
+  function exportAdminAnalyticsPdf() {
+    const {
+      periodSpec,
+      validOrders,
+      rejectedCount,
+      totalRevenue,
+      totalPortions,
+      merchantRows,
+      topMenuRows
+    } = computeAdminPeriodAnalytics();
+
+    if (validOrders.length === 0) {
+      showToast(`Belum ada transaksi valid pada periode ${periodSpec.rangeLabel} untuk diekspor ke PDF.`, "warning");
+      return;
+    }
+
+    const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
+    if (!JsPdfCtor) {
+      showToast("Library jsPDF belum termuat. Periksa koneksi internet Anda lalu muat ulang.", "error");
+      return;
+    }
+
+    const { printedAt } = getExportTimestampInfo({ shopName: "Admin_YupienClick" });
+    const doc = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+
+    if (typeof doc.autoTable !== "function") {
+      showToast("Plugin jsPDF-AutoTable belum termuat. Periksa koneksi internet Anda.", "error");
+      return;
+    }
+
+    // Header Laporan PDF Admin
+    doc.setFillColor(22, 63, 43);
+    doc.rect(0, 0, 210, 31, "F");
+    doc.setFillColor(212, 160, 55);
+    doc.rect(0, 31, 210, 1.5, "F");
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14.5);
+    doc.text("LAPORAN ANALITIK ADMIN — YUPIEN CLICK!", 14, 12);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.2);
+    doc.text(`Periode Laporan: ${periodSpec.fullLabel}`, 14, 18.8);
+    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 24.4);
+
+    let cursorY = 40;
+
+    // 1. Ringkasan Total Transaksi & Omzet
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text(`1. Ringkasan Total Transaksi & Omzet (${periodSpec.periodTitle})`, 14, cursorY);
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["Indikator", "Nilai"]],
+      body: [
+        ["Periode", periodSpec.fullLabel],
+        ["Total Transaksi Valid", `${validOrders.length} transaksi${rejectedCount > 0 ? ` (${rejectedCount} ditolak)` : ""}`],
+        ["Stand Pedagang Aktif", `${merchantRows.length} stand`],
+        ["Total Porsi Terjual", `${totalPortions} porsi`],
+        [
+          { content: "Total Pendapatan Seluruh Pedagang", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+          { content: formatRupiah(totalRevenue), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
+        ]
+      ],
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
+      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: { 0: { cellWidth: 74 } },
+      margin: { left: 14, right: 14 }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 9;
+
+    // 2. Rincian Per Pedagang
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("2. Rincian Transaksi & Omzet Per Pedagang", 14, cursorY);
+
+    const merchantTableRows = merchantRows.map((row, idx) => [
+      `${idx + 1}`,
+      `${row.shopName}\n(${row.area} • ${row.lapak})`,
+      `${row.txCount}`,
+      `${row.portions}`,
+      formatRupiah(row.revenue)
+    ]);
+    merchantTableRows.push([
+      { content: "", styles: { fillColor: [221, 240, 194] } },
+      { content: "Total Keseluruhan", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: `${validOrders.length}`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: `${totalPortions}`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: formatRupiah(totalRevenue), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
+    ]);
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["No", "Stand Pedagang", "Transaksi", "Porsi", "Omzet (Rp)"]],
+      body: merchantTableRows,
+      theme: "grid",
+      styles: { fontSize: 8.8, cellPadding: 2.8, textColor: [24, 38, 30], valign: "top" },
+      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 12 },
+        2: { cellWidth: 24, halign: "right" },
+        3: { cellWidth: 20, halign: "right" },
+        4: { cellWidth: 36, halign: "right" }
+      },
+      margin: { left: 14, right: 14 }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 9;
+    if (cursorY > 245) {
+      doc.addPage();
+      cursorY = 18;
+    }
+
+    // 3. Peringkat Top Menu Terlaris
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("3. Peringkat Top Menu Terlaris", 14, cursorY);
+
+    const menuTableRows =
+      topMenuRows.length > 0
+        ? topMenuRows.map((item, idx) => [
+            `#${idx + 1}`,
+            item.name,
+            `${item.standName} (${item.area})`,
+            `${item.qty} porsi`,
+            formatRupiah(item.subtotal)
+          ])
+        : [["-", "Belum ada menu terjual", "-", "0 porsi", "Rp0"]];
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["Rank", "Nama Menu", "Stand Kantin", "Terjual", "Subtotal Omzet"]],
+      body: menuTableRows,
+      theme: "grid",
+      styles: { fontSize: 8.6, cellPadding: 2.8, textColor: [24, 38, 30] },
+      headStyles: { fillColor: [200, 82, 36], textColor: [255, 255, 255], fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 16 },
+        3: { cellWidth: 24, halign: "right" },
+        4: { cellWidth: 34, halign: "right" }
+      },
+      margin: { left: 14, right: 14 }
+    });
+
+    const filename = `Laporan-Admin-YupienClick-${periodSpec.fileTag}.pdf`;
+    doc.save(filename);
+    showToast(`Laporan PDF "${filename}" berhasil diunduh.`);
+  }
+
+  function exportAdminAnalyticsExcel() {
+    const {
+      periodSpec,
+      validOrders,
+      rejectedCount,
+      totalRevenue,
+      totalPortions,
+      merchantRows,
+      topMenuRows
+    } = computeAdminPeriodAnalytics();
+
+    if (validOrders.length === 0) {
+      showToast(`Belum ada transaksi valid pada periode ${periodSpec.rangeLabel} untuk diekspor ke Excel (.xlsx).`, "warning");
+      return;
+    }
+
+    if (!window.XLSX || !window.XLSX.utils) {
+      showToast("Library SheetJS (XLSX) belum termuat. Periksa koneksi internet Anda lalu muat ulang.", "error");
+      return;
+    }
+
+    const { printedAt } = getExportTimestampInfo({ shopName: "Admin_YupienClick" });
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Ringkasan & Rincian Per Pedagang
+    const summaryAoa = [
+      ["LAPORAN ANALITIK ADMIN PENGELOLA KANTIN — YUPIEN CLICK!"],
+      [`Periode: ${periodSpec.fullLabel}`],
+      [`Tanggal Cetak: ${printedAt}`],
+      [],
+      ["RINGKASAN PERIODE"],
+      ["Total Transaksi Valid", validOrders.length],
+      ["Transaksi Ditolak (Tidak Dihitung)", rejectedCount],
+      ["Stand Pedagang Aktif", merchantRows.length],
+      ["Total Porsi Terjual", totalPortions],
+      ["Total Pendapatan Seluruh Pedagang (Rp)", totalRevenue],
+      [],
+      ["RINCIAN TRANSAKSI & OMZET PER PEDAGANG"],
+      ["No", "Nama Stand", "Area", "Lapak", "Jumlah Transaksi", "Jumlah Porsi", "Omzet (Rp)"],
+      ...merchantRows.map((row, idx) => [
+        idx + 1,
+        row.shopName,
+        row.area,
+        row.lapak,
+        row.txCount,
+        row.portions,
+        row.revenue
+      ]),
+      ["", "TOTAL KESELURUHAN", "", "", validOrders.length, totalPortions, totalRevenue]
+    ];
+    const wsSummary = XLSX.utils.aoa_to_sheet(summaryAoa);
+    wsSummary["!cols"] = [
+      { wch: 8 },
+      { wch: 28 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 15 },
+      { wch: 20 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan & Pedagang");
+
+    // Sheet 2: Top Menu Terlaris
+    const topMenuAoa = [
+      ["PERINGKAT TOP MENU TERLARIS — YUPIEN CLICK!"],
+      [`Periode: ${periodSpec.fullLabel}`],
+      [`Tanggal Cetak: ${printedAt}`],
+      [],
+      ["Peringkat", "Nama Menu", "Nama Stand", "Area", "Porsi Terjual", "Subtotal Omzet (Rp)"],
+      ...(topMenuRows.length > 0
+        ? topMenuRows.map((item, idx) => [
+            `#${idx + 1}`,
+            item.name,
+            item.standName,
+            item.area,
+            item.qty,
+            item.subtotal
+          ])
+        : [["-", "Belum ada menu terjual", "-", "-", 0, 0]])
+    ];
+    const wsTopMenu = XLSX.utils.aoa_to_sheet(topMenuAoa);
+    wsTopMenu["!cols"] = [
+      { wch: 12 },
+      { wch: 30 },
+      { wch: 26 },
+      { wch: 16 },
+      { wch: 15 },
+      { wch: 22 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsTopMenu, "Top Menu Terlaris");
+
+    const filename = `Laporan-Admin-YupienClick-${periodSpec.fileTag}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    showToast(`File Excel "${filename}" berhasil diunduh.`);
   }
 
   function renderAdminCustomerHistory() {
@@ -6603,12 +7043,15 @@
       },
       { passive: true }
     );
+    document.getElementById("admin-analytics-period")?.addEventListener("change", renderAdminDailyAnalytics);
     document.getElementById("admin-analytics-date")?.addEventListener("change", renderAdminDailyAnalytics);
     document.getElementById("btn-admin-analytics-today")?.addEventListener("click", () => {
       const dateInput = document.getElementById("admin-analytics-date");
       if (dateInput) dateInput.value = getLocalDateKeyISO(new Date());
       renderAdminDailyAnalytics();
     });
+    document.getElementById("btn-admin-export-pdf")?.addEventListener("click", exportAdminAnalyticsPdf);
+    document.getElementById("btn-admin-export-xlsx")?.addEventListener("click", exportAdminAnalyticsExcel);
     document.getElementById("admin-customer-search")?.addEventListener("input", renderAdminCustomerHistory);
     document.getElementById("admin-customer-date-mode")?.addEventListener("change", renderAdminCustomerHistory);
     document.getElementById("admin-customer-date-picker")?.addEventListener("change", () => {
@@ -7068,6 +7511,26 @@
 
     document.getElementById("btn-export-pdf")?.addEventListener("click", exportMerchantReportPdf);
     document.getElementById("btn-export-xlsx")?.addEventListener("click", exportMerchantReportExcel);
+
+    document.querySelectorAll(".merchant-period-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setMerchantHistoryPeriod(btn.dataset.mperiod));
+    });
+    document.getElementById("merchant-history-date")?.addEventListener("change", () => {
+      if (merchantHistoryPeriod === "all") {
+        setMerchantHistoryPeriod("daily");
+      } else {
+        renderMerchantHistoryAndOlap();
+      }
+    });
+    document.getElementById("btn-merchant-history-today")?.addEventListener("click", () => {
+      const dateInput = document.getElementById("merchant-history-date");
+      if (dateInput) dateInput.value = getLocalDateKeyISO(new Date());
+      if (merchantHistoryPeriod === "all") {
+        setMerchantHistoryPeriod("daily");
+      } else {
+        renderMerchantHistoryAndOlap();
+      }
+    });
 
     document.getElementById("form-merchant-profile")?.addEventListener("submit", handleSaveMerchantProfile);
     bindMediaSlotUpload("file-prof-owner", "prev-prof-owner", "owner_photo", "Foto pedagang");

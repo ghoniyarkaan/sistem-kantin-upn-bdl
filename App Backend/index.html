@@ -1532,9 +1532,9 @@
         <div id="m-tab-history" class="merchant-subview">
           <div class="m-page-header">
             <div>
-              <span class="breadcrumb-tiny">TENANT / RIWAYAT & ANALITIK</span>
-              <h2>Laporan Penjualan & Ekspor Arsip</h2>
-              <p>Ringkasan omzet harian khusus stand Anda (OLAP ROLLUP), peringkat menu terlaris, dan ekspor data.</p>
+              <span class="breadcrumb-tiny">TENANT / RIWAYAT &amp; ANALITIK</span>
+              <h2>Laporan Penjualan &amp; Ekspor Arsip</h2>
+              <p id="merchant-history-period-label">Ringkasan omzet khusus stand Anda (OLAP ROLLUP), peringkat menu terlaris, dan ekspor data.</p>
             </div>
             <div class="export-btn-group">
               <button type="button" id="btn-export-pdf" class="btn-primary btn-sm">
@@ -1546,9 +1546,23 @@
             </div>
           </div>
 
+          <div class="white-panel-card merchant-period-bar" aria-label="Filter Periode Laporan Stand">
+            <div class="merchant-period-pills" role="tablist" aria-label="Pilih periode laporan">
+              <button type="button" class="merchant-period-btn" data-mperiod="daily" aria-selected="false">Harian</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="weekly" aria-selected="false">Mingguan</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="monthly" aria-selected="false">Bulanan</button>
+              <button type="button" class="merchant-period-btn active" data-mperiod="all" aria-selected="true">Semua</button>
+            </div>
+            <div class="merchant-period-date-controls">
+              <input type="date" id="merchant-history-date" class="input-control merchant-date-input"
+                aria-label="Pilih tanggal referensi laporan stand" />
+              <button type="button" id="btn-merchant-history-today" class="btn-soft btn-sm">Hari Ini</button>
+            </div>
+          </div>
+
           <div class="olap-two-col">
             <div class="white-panel-card">
-              <h3>Rekap Omzet Harian & Total (ROLLUP)</h3>
+              <h3 id="merchant-rollup-title">Rekap Omzet &amp; Total (ROLLUP)</h3>
               <div class="table-responsive">
                 <table class="clean-table yellow-head-table">
                   <thead>
@@ -1564,13 +1578,13 @@
             </div>
 
             <div class="white-panel-card">
-              <h3>Peringkat Menu Terlaris (RANK)</h3>
+              <h3 id="merchant-rank-title">Peringkat Menu Terlaris (RANK)</h3>
               <div id="olap-rank-list" class="rank-stack"></div>
             </div>
           </div>
 
           <div class="white-panel-card" style="margin-top: 20px;">
-            <h3>Semua Riwayat Transaksi Stand Anda</h3>
+            <h3 id="merchant-history-table-title">Semua Riwayat Transaksi Stand Anda</h3>
             <div class="table-responsive">
               <table class="clean-table">
                 <thead>
@@ -1941,7 +1955,7 @@
             <span>Daftar Pedagang &amp; QRIS</span>
           </button>
           <button type="button" class="admin-subtab-btn" data-admin-tab="analytics" aria-selected="false">
-            <span>Omzet &amp; Top Menu Harian</span>
+            <span>Omzet &amp; Top Menu</span>
           </button>
           <button type="button" class="admin-subtab-btn" data-admin-tab="customers" aria-selected="false">
             <span>Historis Pelanggan</span>
@@ -1974,29 +1988,43 @@
           <section id="admin-merchant-list" class="admin-merchant-grid" aria-live="polite"></section>
         </div>
 
-        <!-- PANEL 2: OMZET HARIAN & TOP MENU TERLARIS -->
+        <!-- PANEL 2: OMZET & TOP MENU TERLARIS (HARIAN / MINGGUAN / BULANAN) -->
         <div id="admin-panel-analytics" class="admin-subtab-panel" hidden>
-          <section class="admin-toolbar-card">
+          <section class="admin-toolbar-card admin-analytics-toolbar">
             <div class="admin-toolbar-heading">
-              <h3>Transaksi, Omzet &amp; Top Menu Harian</h3>
-              <p id="admin-analytics-date-label">Ringkasan seluruh stand kantin berdasarkan tanggal terpilih</p>
+              <h3 id="admin-analytics-heading">Transaksi, Omzet &amp; Top Menu Harian</h3>
+              <p id="admin-analytics-date-label">Ringkasan seluruh stand kantin berdasarkan periode &amp; tanggal terpilih</p>
             </div>
-            <div class="admin-toolbar-controls">
+            <div class="admin-toolbar-controls admin-analytics-controls">
+              <select id="admin-analytics-period" class="input-control admin-period-select"
+                aria-label="Pilih periode laporan admin">
+                <option value="daily" selected>Harian</option>
+                <option value="weekly">Mingguan</option>
+                <option value="monthly">Bulanan</option>
+              </select>
               <input type="date" id="admin-analytics-date" class="input-control admin-date-input"
-                aria-label="Filter tanggal omzet harian" />
+                aria-label="Filter tanggal laporan admin" />
               <button type="button" id="btn-admin-analytics-today" class="btn-admin-soft">Hari Ini</button>
+              <div class="admin-export-btn-group">
+                <button type="button" id="btn-admin-export-pdf" class="btn-admin-export-pdf">
+                  &darr; Unduh Laporan PDF
+                </button>
+                <button type="button" id="btn-admin-export-xlsx" class="btn-admin-export-xlsx">
+                  &darr; Unduh Excel (.xlsx)
+                </button>
+              </div>
             </div>
           </section>
 
-          <section class="admin-daily-kpi-grid" aria-label="Ringkasan Transaksi Harian">
+          <section class="admin-daily-kpi-grid" aria-label="Ringkasan Transaksi Periode Terpilih">
             <article class="admin-daily-kpi-card">
-              <span class="admin-stat-label">Total Transaksi Hari Ini</span>
+              <span id="admin-daily-tx-label" class="admin-stat-label">Total Transaksi Harian</span>
               <strong id="admin-daily-tx-count" class="admin-daily-kpi-value">0</strong>
-              <small id="admin-daily-tx-meta" class="admin-stat-meta">Belum ada pesanan pada tanggal ini</small>
+              <small id="admin-daily-tx-meta" class="admin-stat-meta">Belum ada pesanan pada periode ini</small>
             </article>
 
             <article class="admin-daily-kpi-card admin-daily-kpi-revenue">
-              <span class="admin-stat-label">Total Pendapatan Seluruh Pedagang</span>
+              <span id="admin-daily-revenue-label" class="admin-stat-label">Total Pendapatan Seluruh Pedagang</span>
               <strong id="admin-daily-revenue" class="admin-daily-kpi-value">Rp0</strong>
               <small id="admin-daily-revenue-meta" class="admin-stat-meta">Akumulasi omzet pesanan valid (selain Ditolak)</small>
             </article>
@@ -2006,8 +2034,8 @@
             <article class="admin-panel-card">
               <div class="admin-panel-card-head">
                 <div>
-                  <h4>Rincian Transaksi &amp; Omzet Per Pedagang</h4>
-                  <p>Diurutkan berdasarkan omzet tertinggi pada tanggal terpilih</p>
+                  <h4 id="admin-merchant-breakdown-title">Rincian Transaksi &amp; Omzet Per Pedagang</h4>
+                  <p id="admin-merchant-breakdown-sub">Diurutkan berdasarkan omzet tertinggi pada periode terpilih</p>
                 </div>
                 <span id="admin-daily-active-stands-badge" class="admin-order-count-pill">0 Stand Aktif</span>
               </div>
@@ -2017,8 +2045,8 @@
             <article class="admin-panel-card">
               <div class="admin-panel-card-head">
                 <div>
-                  <h4>Peringkat Top Menu Terlaris Harian</h4>
-                  <p>Menu dengan jumlah porsi dipesan terbanyak pada tanggal terpilih</p>
+                  <h4 id="admin-top-menus-title">Peringkat Top Menu Terlaris</h4>
+                  <p id="admin-top-menus-sub">Menu dengan jumlah porsi dipesan terbanyak pada periode terpilih</p>
                 </div>
                 <span id="admin-daily-portions-badge" class="admin-order-count-pill">0 Porsi</span>
               </div>
