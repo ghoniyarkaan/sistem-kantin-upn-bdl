@@ -1934,27 +1934,123 @@
           </article>
         </section>
 
-        <!-- TOOLBAR FILTER & PENCARIAN -->
-        <section class="admin-toolbar-card">
-          <div class="admin-toolbar-heading">
-            <h3>Daftar Seluruh Pedagang &amp; Audit QRIS</h3>
-            <p id="admin-last-sync-label">Memuat data langsung dari Supabase...</p>
-          </div>
-          <div class="admin-toolbar-controls">
-            <input type="search" id="admin-search-merchant" class="input-control admin-search-input"
-              placeholder="Cari nama stand, pemilik, lapak, email, WA..." />
-            <select id="admin-filter-status" class="input-control admin-filter-select" aria-label="Filter status stand">
-              <option value="ALL">Semua Stand</option>
-              <option value="OPEN">Status: Buka</option>
-              <option value="CLOSED">Status: Tutup</option>
-              <option value="QRIS_VALID">QRIS: Valid</option>
-              <option value="QRIS_INVALID">QRIS: Belum Valid</option>
-            </select>
-          </div>
-        </section>
+        <!-- NAVIGASI SUB-TAB ADMIN PENGELOLA -->
+        <nav class="admin-subtabs-bar" aria-label="Navigasi Sub-Tab Admin Pengelola">
+          <button type="button" class="admin-subtab-btn active" data-admin-tab="merchants" aria-selected="true">
+            <span>Daftar Pedagang &amp; QRIS</span>
+          </button>
+          <button type="button" class="admin-subtab-btn" data-admin-tab="analytics" aria-selected="false">
+            <span>Omzet &amp; Top Menu Harian</span>
+          </button>
+          <button type="button" class="admin-subtab-btn" data-admin-tab="customers" aria-selected="false">
+            <span>Historis Pelanggan</span>
+            <span id="admin-tab-customers-badge" class="admin-subtab-badge">0</span>
+          </button>
+        </nav>
 
-        <!-- DAFTAR KARTU PEDAGANG -->
-        <section id="admin-merchant-list" class="admin-merchant-grid" aria-live="polite"></section>
+        <!-- PANEL 1: DAFTAR PEDAGANG & AUDIT QRIS -->
+        <div id="admin-panel-merchants" class="admin-subtab-panel active">
+          <!-- TOOLBAR FILTER & PENCARIAN -->
+          <section class="admin-toolbar-card">
+            <div class="admin-toolbar-heading">
+              <h3>Daftar Seluruh Pedagang &amp; Audit QRIS</h3>
+              <p id="admin-last-sync-label">Memuat data langsung dari Supabase...</p>
+            </div>
+            <div class="admin-toolbar-controls">
+              <input type="search" id="admin-search-merchant" class="input-control admin-search-input"
+                placeholder="Cari nama stand, pemilik, lapak, email, WA..." />
+              <select id="admin-filter-status" class="input-control admin-filter-select" aria-label="Filter status stand">
+                <option value="ALL">Semua Stand</option>
+                <option value="OPEN">Status: Buka</option>
+                <option value="CLOSED">Status: Tutup</option>
+                <option value="QRIS_VALID">QRIS: Valid</option>
+                <option value="QRIS_INVALID">QRIS: Belum Valid</option>
+              </select>
+            </div>
+          </section>
+
+          <!-- DAFTAR KARTU PEDAGANG -->
+          <section id="admin-merchant-list" class="admin-merchant-grid" aria-live="polite"></section>
+        </div>
+
+        <!-- PANEL 2: OMZET HARIAN & TOP MENU TERLARIS -->
+        <div id="admin-panel-analytics" class="admin-subtab-panel" hidden>
+          <section class="admin-toolbar-card">
+            <div class="admin-toolbar-heading">
+              <h3>Transaksi, Omzet &amp; Top Menu Harian</h3>
+              <p id="admin-analytics-date-label">Ringkasan seluruh stand kantin berdasarkan tanggal terpilih</p>
+            </div>
+            <div class="admin-toolbar-controls">
+              <input type="date" id="admin-analytics-date" class="input-control admin-date-input"
+                aria-label="Filter tanggal omzet harian" />
+              <button type="button" id="btn-admin-analytics-today" class="btn-admin-soft">Hari Ini</button>
+            </div>
+          </section>
+
+          <section class="admin-daily-kpi-grid" aria-label="Ringkasan Transaksi Harian">
+            <article class="admin-daily-kpi-card">
+              <span class="admin-stat-label">Total Transaksi Hari Ini</span>
+              <strong id="admin-daily-tx-count" class="admin-daily-kpi-value">0</strong>
+              <small id="admin-daily-tx-meta" class="admin-stat-meta">Belum ada pesanan pada tanggal ini</small>
+            </article>
+
+            <article class="admin-daily-kpi-card admin-daily-kpi-revenue">
+              <span class="admin-stat-label">Total Pendapatan Seluruh Pedagang</span>
+              <strong id="admin-daily-revenue" class="admin-daily-kpi-value">Rp0</strong>
+              <small id="admin-daily-revenue-meta" class="admin-stat-meta">Akumulasi omzet pesanan valid (selain Ditolak)</small>
+            </article>
+          </section>
+
+          <section class="admin-analytics-split">
+            <article class="admin-panel-card">
+              <div class="admin-panel-card-head">
+                <div>
+                  <h4>Rincian Transaksi &amp; Omzet Per Pedagang</h4>
+                  <p>Diurutkan berdasarkan omzet tertinggi pada tanggal terpilih</p>
+                </div>
+                <span id="admin-daily-active-stands-badge" class="admin-order-count-pill">0 Stand Aktif</span>
+              </div>
+              <div id="admin-daily-merchant-breakdown" aria-live="polite"></div>
+            </article>
+
+            <article class="admin-panel-card">
+              <div class="admin-panel-card-head">
+                <div>
+                  <h4>Peringkat Top Menu Terlaris Harian</h4>
+                  <p>Menu dengan jumlah porsi dipesan terbanyak pada tanggal terpilih</p>
+                </div>
+                <span id="admin-daily-portions-badge" class="admin-order-count-pill">0 Porsi</span>
+              </div>
+              <div id="admin-daily-top-menus" aria-live="polite"></div>
+            </article>
+          </section>
+        </div>
+
+        <!-- PANEL 3: HISTORIS DATA PELANGGAN -->
+        <div id="admin-panel-customers" class="admin-subtab-panel" hidden>
+          <section class="admin-toolbar-card">
+            <div class="admin-toolbar-heading">
+              <h3>Historis Data Pelanggan</h3>
+              <p id="admin-customer-count-label">Riwayat pesanan pelanggan tersinkronisasi dari public.orders</p>
+            </div>
+            <div class="admin-toolbar-controls">
+              <input type="search" id="admin-customer-search" class="input-control admin-search-input"
+                placeholder="Cari nama pelanggan, NPM, WA, stand, atau menu..." />
+              <select id="admin-customer-date-mode" class="input-control admin-filter-select"
+                aria-label="Filter rentang waktu historis pelanggan">
+                <option value="ALL">Semua Waktu</option>
+                <option value="TODAY">Hari Ini</option>
+                <option value="DATE">Pilih Tanggal...</option>
+              </select>
+              <input type="date" id="admin-customer-date-picker" class="input-control admin-date-input"
+                aria-label="Pilih tanggal historis pelanggan" hidden />
+            </div>
+          </section>
+
+          <section class="admin-panel-card admin-customer-card">
+            <div id="admin-customer-history-container" aria-live="polite"></div>
+          </section>
+        </div>
       </main>
     </div>
   </section>

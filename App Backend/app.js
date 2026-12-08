@@ -163,7 +163,8 @@
   let adminPanelState = {
     merchants: [],
     orders: [],
-    lastSyncLabel: ""
+    lastSyncLabel: "",
+    activeTab: "merchants"
   };
 
   // Keamanan Auto-Logout 10 Detik Portal Pedagang
@@ -5648,7 +5649,12 @@
     try {
       const [mRes, oRes] = await Promise.all([
         db.from("merchants").select("*").order("created_at", { ascending: false }),
-        db.from("orders").select("id, merchant_id, status, total, created_at").order("created_at", { ascending: false })
+        db
+          .from("orders")
+          .select(
+            "id, merchant_id, buyer_name, npm, wa, pickup_time, note, items, total, status, wa_confirmed, created_at, created_at_label, date_key"
+          )
+          .order("created_at", { ascending: false })
       ]);
 
       if (mRes.error) throw mRes.error;
@@ -5663,8 +5669,15 @@
       }).format(new Date());
       adminPanelState.lastSyncLabel = `Sinkronisasi langsung Supabase pukul ${nowTime} WIB`;
 
+      const analyticsDateInput = document.getElementById("admin-analytics-date");
+      if (analyticsDateInput && !analyticsDateInput.value) {
+        analyticsDateInput.value = getLocalDateKeyISO(new Date());
+      }
+
       renderAdminSummaryStats();
       renderAdminMerchantList();
+      renderAdminDailyAnalytics();
+      renderAdminCustomerHistory();
     } catch (err) {
       console.error("Gagal memuat panel admin:", err);
       if (syncLabel) {
@@ -5700,6 +5713,494 @@
     setElText("admin-stat-valid-qris", validQrisCount);
     setElText("admin-stat-qris-meta", `${validQrisCount} dari ${totalStands} stand ber-QRIS valid`);
     setElText("admin-last-sync-label", adminPanelState.lastSyncLabel || "Data live dari Supabase");
+    setElText("admin-tab-customers-badge", totalOrders);
+  }
+
+  function getLocalDateKeyISO(dateInput = new Date()) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return "";
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseIndonesianDateKeyToISO(dateKeyStr) {
+    if (!dateKeyStr || typeof dateKeyStr !== "string") return "";
+    const parts = dateKeyStr.trim().split(/\s+/);
+    if (parts.length < 3) return "";
+    const dayNum = parseInt(parts[0], 10);
+    const yearNum = parseInt(parts[2], 10);
+    const monthToken = parts[1].toLowerCase().replace(".", "");
+    const monthMap = {
+      jan: 1, januari: 1,
+      feb: 2, februari: 2,
+      mar: 3, maret: 3,
+      apr: 4, april: 4,
+      mei: 5, may: 5,
+      jun: 6, juni: 6,
+      jul: 7, juli: 7,
+      agu: 8, agt: 8, agustus: 8, aug: 8,
+      sep: 9, sept: 9, september: 9,
+      okt: 10, oktober: 10, oct: 10,
+      nov: 11, november: 11,
+      des: 12, desember: 12, dec: 12
+    };
+    const monthNum = monthMap[monthToken];
+    if (!dayNum || !monthNum || !yearNum) return "";
+    return `${yearNum}-${String(monthNum).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
+  }
+
+  function getAdminOrderDateISO(order) {
+    if (order?.created_at) {
+      const iso = getLocalDateKeyISO(order.created_at);
+      if (iso) return iso;
+    }
+    return parseIndonesianDateKeyToISO(order?.date_key);
+  }
+
+  function formatAdminDateHeading(isoDate) {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return "Tanggal terpilih";
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dateObj = new Date(y, m - 1, d);
+    return new Intl.DateTimeFormat("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    }).format(dateObj);
+  }
+
+  function formatAdminOrderTimestamp(order) {
+    if (order?.created_at_label && String(order.created_at_label).trim()) {
+      return String(order.created_at_label).trim();
+    }
+    if (order?.created_at) {
+      const d = new Date(order.created_at);
+      if (!Number.isNaN(d.getTime())) {
+        const datePart = d.toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        });
+        const timePart = d.toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        return `${datePart} • ${timePart}`;
+      }
+    }
+    return order?.date_key || "-";
+  }
+
+  function normalizeAdminOrderItems(rawItems) {
+    let list = rawItems;
+    if (typeof rawItems === "string") {
+      try {
+        list = JSON.parse(rawItems);
+      } catch (_err) {
+        list = [];
+      }
+    }
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((it) => it && typeof it === "object")
+      .map((it) => {
+        const qty = Math.max(1, Number(it.qty ?? it.quantity ?? 1) || 1);
+        const price = Number(it.price ?? it.unit_price ?? 0) || 0;
+        const name = String(it.name || it.menu_name || "Menu Kantin").trim();
+        return {
+          productId: it.productId || it.product_id || "",
+          name,
+          qty,
+          price,
+          subtotal: price * qty
+        };
+      });
+  }
+
+  function getAdminMerchantMap() {
+    const map = new Map();
+    adminPanelState.merchants.forEach((m) => {
+      if (m && m.id) map.set(m.id, m);
+    });
+    return map;
+  }
+
+  function getAdminOrderStatusClass(status) {
+    const norm = String(status || "").trim().toLowerCase();
+    if (norm === "selesai") return "is-done";
+    if (norm === "sedang disiapkan") return "is-preparing";
+    if (norm === "ditolak") return "is-rejected";
+    return "is-waiting";
+  }
+
+  function switchAdminSubtab(tabName) {
+    const validTab = ["merchants", "analytics", "customers"].includes(tabName) ? tabName : "merchants";
+    adminPanelState.activeTab = validTab;
+
+    document.querySelectorAll(".admin-subtab-btn").forEach((btn) => {
+      const isMatch = btn.dataset.adminTab === validTab;
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+    });
+
+    const panelMap = {
+      merchants: document.getElementById("admin-panel-merchants"),
+      analytics: document.getElementById("admin-panel-analytics"),
+      customers: document.getElementById("admin-panel-customers")
+    };
+    Object.entries(panelMap).forEach(([key, panelEl]) => {
+      if (!panelEl) return;
+      const active = key === validTab;
+      panelEl.hidden = !active;
+      panelEl.classList.toggle("active", active);
+    });
+
+    if (validTab === "analytics") {
+      renderAdminDailyAnalytics();
+    } else if (validTab === "customers") {
+      renderAdminCustomerHistory();
+    } else {
+      renderAdminMerchantList();
+    }
+  }
+
+  function renderAdminDailyAnalytics() {
+    const dateInput = document.getElementById("admin-analytics-date");
+    const dateLabelEl = document.getElementById("admin-analytics-date-label");
+    const txCountEl = document.getElementById("admin-daily-tx-count");
+    const txMetaEl = document.getElementById("admin-daily-tx-meta");
+    const revenueEl = document.getElementById("admin-daily-revenue");
+    const revenueMetaEl = document.getElementById("admin-daily-revenue-meta");
+    const standsBadgeEl = document.getElementById("admin-daily-active-stands-badge");
+    const portionsBadgeEl = document.getElementById("admin-daily-portions-badge");
+    const merchantBreakdownEl = document.getElementById("admin-daily-merchant-breakdown");
+    const topMenusEl = document.getElementById("admin-daily-top-menus");
+    if (!merchantBreakdownEl || !topMenusEl) return;
+
+    const todayISO = getLocalDateKeyISO(new Date());
+    const selectedDate = (dateInput?.value || "").trim() || todayISO;
+    if (dateInput && !dateInput.value) {
+      dateInput.value = selectedDate;
+    }
+
+    const formattedDate = formatAdminDateHeading(selectedDate);
+    if (dateLabelEl) {
+      dateLabelEl.textContent = `Laporan transaksi & menu terjual pada ${formattedDate}`;
+    }
+
+    const merchantMap = getAdminMerchantMap();
+    const ordersOnDate = adminPanelState.orders.filter(
+      (o) => getAdminOrderDateISO(o) === selectedDate
+    );
+    const validOrders = ordersOnDate.filter(
+      (o) => String(o.status || "").trim().toLowerCase() !== "ditolak"
+    );
+    const rejectedCount = ordersOnDate.length - validOrders.length;
+
+    const totalRevenue = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+
+    const perMerchantMap = new Map();
+    const topMenuMap = new Map();
+    let totalPortions = 0;
+
+    validOrders.forEach((order) => {
+      const m = merchantMap.get(order.merchant_id);
+      const standName = m?.shop_name || order.merchant_id || "Stand Tidak Dikenal";
+      const standArea = m?.area ? formatCampusAreaLabel(m.area) : "-";
+      const standLapak = m?.lapak || "-";
+      const orderTotal = Number(order.total) || 0;
+      const items = normalizeAdminOrderItems(order.items);
+      const orderPortions = items.reduce((acc, it) => acc + it.qty, 0);
+      totalPortions += orderPortions;
+
+      const mKey = order.merchant_id || standName;
+      if (!perMerchantMap.has(mKey)) {
+        perMerchantMap.set(mKey, {
+          shopName: standName,
+          area: standArea,
+          lapak: standLapak,
+          txCount: 0,
+          portions: 0,
+          revenue: 0
+        });
+      }
+      const mEntry = perMerchantMap.get(mKey);
+      mEntry.txCount += 1;
+      mEntry.portions += orderPortions;
+      mEntry.revenue += orderTotal;
+
+      items.forEach((it) => {
+        const menuKey = `${mKey}::${it.name.toLowerCase()}`;
+        if (!topMenuMap.has(menuKey)) {
+          topMenuMap.set(menuKey, {
+            name: it.name,
+            standName,
+            area: standArea,
+            qty: 0,
+            subtotal: 0
+          });
+        }
+        const menuEntry = topMenuMap.get(menuKey);
+        menuEntry.qty += it.qty;
+        menuEntry.subtotal += it.subtotal;
+      });
+    });
+
+    if (txCountEl) txCountEl.textContent = String(validOrders.length);
+    if (txMetaEl) {
+      if (ordersOnDate.length === 0) {
+        txMetaEl.textContent = "Belum ada pesanan masuk pada tanggal terpilih";
+      } else if (rejectedCount > 0) {
+        txMetaEl.textContent = `${validOrders.length} transaksi valid • ${rejectedCount} ditolak tidak dihitung`;
+      } else {
+        txMetaEl.textContent = `${validOrders.length} transaksi valid dari ${perMerchantMap.size} stand aktif`;
+      }
+    }
+    if (revenueEl) revenueEl.textContent = formatRupiah(totalRevenue);
+    if (revenueMetaEl) {
+      revenueMetaEl.textContent =
+        validOrders.length > 0
+          ? `Total ${totalPortions} porsi terjual • Rata-rata ${formatRupiah(Math.round(totalRevenue / validOrders.length))}/transaksi`
+          : "Akumulasi omzet pesanan valid (selain Ditolak)";
+    }
+    if (standsBadgeEl) standsBadgeEl.textContent = `${perMerchantMap.size} Stand Aktif`;
+    if (portionsBadgeEl) portionsBadgeEl.textContent = `${totalPortions} Porsi`;
+
+    const merchantRows = Array.from(perMerchantMap.values()).sort(
+      (a, b) => b.revenue - a.revenue || b.txCount - a.txCount
+    );
+
+    if (merchantRows.length === 0) {
+      merchantBreakdownEl.innerHTML = `
+        <div class="admin-empty-state">
+          <h4>Belum Ada Transaksi Pada Tanggal Ini</h4>
+          <p>Tidak ditemukan pesanan valid pada ${escapeHtml(formattedDate)}.</p>
+        </div>
+      `;
+    } else {
+      merchantBreakdownEl.innerHTML = `
+        <div class="admin-table-wrap">
+          <table class="admin-data-table">
+            <thead>
+              <tr>
+                <th>Stand Pedagang</th>
+                <th class="admin-num-col">Transaksi</th>
+                <th class="admin-num-col">Porsi</th>
+                <th class="admin-num-col">Omzet (Rp)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${merchantRows
+                .map(
+                  (row) => `
+                  <tr>
+                    <td>
+                      <strong>${escapeHtml(row.shopName)}</strong>
+                      <span class="admin-cell-sub">${escapeHtml(row.area)} &bull; ${escapeHtml(row.lapak)}</span>
+                    </td>
+                    <td class="admin-num-col"><strong>${row.txCount}</strong></td>
+                    <td class="admin-num-col">${row.portions}</td>
+                    <td class="admin-num-col"><span class="admin-money-val">${formatRupiah(row.revenue)}</span></td>
+                  </tr>
+                `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    const topMenuRows = Array.from(topMenuMap.values()).sort(
+      (a, b) => b.qty - a.qty || b.subtotal - a.subtotal
+    );
+
+    if (topMenuRows.length === 0) {
+      topMenusEl.innerHTML = `
+        <div class="admin-empty-state">
+          <h4>Belum Ada Data Top Menu</h4>
+          <p>Peringkat menu terlaris akan muncul otomatis setelah ada pesanan pada ${escapeHtml(formattedDate)}.</p>
+        </div>
+      `;
+    } else {
+      topMenusEl.innerHTML = `
+        <div class="admin-top-menu-list">
+          ${topMenuRows
+            .map((item, idx) => {
+              const rank = idx + 1;
+              const rankClass = rank <= 3 ? `rank-${rank}` : "";
+              return `
+                <div class="admin-top-menu-row">
+                  <span class="admin-rank-badge ${rankClass}">#${rank}</span>
+                  <div class="admin-top-menu-info">
+                    <div class="admin-top-menu-name">${escapeHtml(item.name)}</div>
+                    <div class="admin-top-menu-stand">${escapeHtml(item.standName)} &bull; ${escapeHtml(item.area)}</div>
+                  </div>
+                  <div class="admin-top-menu-metrics">
+                    <span class="admin-top-menu-qty">${item.qty} porsi</span>
+                    <span class="admin-top-menu-sub">${formatRupiah(item.subtotal)}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+  }
+
+  function renderAdminCustomerHistory() {
+    const container = document.getElementById("admin-customer-history-container");
+    const countLabelEl = document.getElementById("admin-customer-count-label");
+    if (!container) return;
+
+    const searchQuery = (document.getElementById("admin-customer-search")?.value || "").trim().toLowerCase();
+    const dateMode = document.getElementById("admin-customer-date-mode")?.value || "ALL";
+    const datePickerEl = document.getElementById("admin-customer-date-picker");
+    const todayISO = getLocalDateKeyISO(new Date());
+
+    if (datePickerEl) {
+      const showPicker = dateMode === "DATE";
+      datePickerEl.hidden = !showPicker;
+      if (showPicker && !datePickerEl.value) {
+        datePickerEl.value = todayISO;
+      }
+    }
+
+    const selectedDateFilter =
+      dateMode === "TODAY" ? todayISO : dateMode === "DATE" ? (datePickerEl?.value || "").trim() : "";
+
+    const merchantMap = getAdminMerchantMap();
+    const allOrders = adminPanelState.orders;
+
+    const filtered = allOrders.filter((order) => {
+      if (selectedDateFilter) {
+        if (getAdminOrderDateISO(order) !== selectedDateFilter) return false;
+      }
+
+      if (!searchQuery) return true;
+      const m = merchantMap.get(order.merchant_id);
+      const standName = m?.shop_name || order.merchant_id || "";
+      const standArea = m?.area ? formatCampusAreaLabel(m.area) : "";
+      const items = normalizeAdminOrderItems(order.items);
+      const menuNames = items.map((it) => it.name).join(" ");
+
+      const haystack = [
+        order.id,
+        order.buyer_name,
+        order.npm,
+        order.wa,
+        standName,
+        standArea,
+        menuNames,
+        order.status,
+        order.note
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(searchQuery);
+    });
+
+    if (countLabelEl) {
+      const scopeText =
+        dateMode === "TODAY"
+          ? `hari ini (${formatAdminDateHeading(todayISO)})`
+          : dateMode === "DATE" && selectedDateFilter
+            ? formatAdminDateHeading(selectedDateFilter)
+            : "semua waktu";
+      countLabelEl.textContent = `Menampilkan ${filtered.length} dari ${allOrders.length} pesanan (${scopeText})`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="admin-empty-state">
+          <h4>Tidak Ada Riwayat Pesanan Pelanggan</h4>
+          <p>Belum ada pesanan yang cocok dengan pencarian atau filter waktu yang dipilih.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="admin-table-wrap">
+        <table class="admin-data-table">
+          <thead>
+            <tr>
+              <th>Waktu &amp; ID</th>
+              <th>Pelanggan &amp; Kontak</th>
+              <th>Stand Kantin</th>
+              <th>Menu Dipesan</th>
+              <th class="admin-num-col">Total Bayar</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered
+              .map((order) => {
+                const m = merchantMap.get(order.merchant_id);
+                const standName = m?.shop_name || order.merchant_id || "Stand Tidak Dikenal";
+                const standMeta = m ? `${formatCampusAreaLabel(m.area)} • ${m.lapak || "-"}` : "-";
+                const items = normalizeAdminOrderItems(order.items);
+                const statusLabel = order.status || "Menunggu Konfirmasi";
+                const statusCls = getAdminOrderStatusClass(statusLabel);
+                const waTarget = formatWhatsAppTarget(order.wa);
+                const waHtml = waTarget
+                  ? `<a href="https://wa.me/${waTarget}" target="_blank" rel="noopener noreferrer" class="admin-wa-inline">WA: ${escapeHtml(order.wa || "-")} &nearr;</a>`
+                  : `<span class="admin-cell-sub">WA: ${escapeHtml(order.wa || "-")}</span>`;
+
+                const itemsHtml =
+                  items.length > 0
+                    ? items
+                        .map(
+                          (it) =>
+                            `<div class="admin-order-item-line"><span class="admin-order-item-qty">${it.qty}&times;</span> ${escapeHtml(it.name)}</div>`
+                        )
+                        .join("")
+                    : `<span class="admin-cell-sub">-</span>`;
+
+                const noteHtml = order.note
+                  ? `<div class="admin-order-note">Catatan: "${escapeHtml(order.note)}"</div>`
+                  : "";
+
+                return `
+                  <tr>
+                    <td>
+                      <span class="admin-order-id-pill">#${escapeHtml(order.id || "-")}</span>
+                      <span class="admin-cell-sub">${escapeHtml(formatAdminOrderTimestamp(order))}</span>
+                      ${order.pickup_time ? `<span class="admin-cell-sub">Ambil: ${escapeHtml(order.pickup_time)} WIB</span>` : ""}
+                    </td>
+                    <td>
+                      <strong>${escapeHtml(order.buyer_name || "-")}</strong>
+                      <span class="admin-cell-sub">NPM: ${escapeHtml(order.npm || "-")}</span>
+                      ${waHtml}
+                    </td>
+                    <td>
+                      <strong>${escapeHtml(standName)}</strong>
+                      <span class="admin-cell-sub">${escapeHtml(standMeta)}</span>
+                    </td>
+                    <td>
+                      <div class="admin-order-items-list">
+                        ${itemsHtml}
+                        ${noteHtml}
+                      </div>
+                    </td>
+                    <td class="admin-num-col">
+                      <span class="admin-money-val">${formatRupiah(Number(order.total) || 0)}</span>
+                    </td>
+                    <td>
+                      <span class="admin-order-status ${statusCls}">${escapeHtml(statusLabel)}</span>
+                    </td>
+                  </tr>
+                `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   function renderAdminMerchantList() {
@@ -6044,6 +6545,23 @@
     document.getElementById("btn-admin-lock")?.addEventListener("click", lockAdminPanel);
     document.getElementById("admin-search-merchant")?.addEventListener("input", renderAdminMerchantList);
     document.getElementById("admin-filter-status")?.addEventListener("change", renderAdminMerchantList);
+
+    document.querySelectorAll(".admin-subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchAdminSubtab(btn.dataset.adminTab));
+    });
+    document.getElementById("admin-analytics-date")?.addEventListener("change", renderAdminDailyAnalytics);
+    document.getElementById("btn-admin-analytics-today")?.addEventListener("click", () => {
+      const dateInput = document.getElementById("admin-analytics-date");
+      if (dateInput) dateInput.value = getLocalDateKeyISO(new Date());
+      renderAdminDailyAnalytics();
+    });
+    document.getElementById("admin-customer-search")?.addEventListener("input", renderAdminCustomerHistory);
+    document.getElementById("admin-customer-date-mode")?.addEventListener("change", renderAdminCustomerHistory);
+    document.getElementById("admin-customer-date-picker")?.addEventListener("change", () => {
+      const modeEl = document.getElementById("admin-customer-date-mode");
+      if (modeEl) modeEl.value = "DATE";
+      renderAdminCustomerHistory();
+    });
 
     document.getElementById("btn-close-admin-qris-modal")?.addEventListener("click", closeAdminQrisZoomModal);
     document.getElementById("modal-admin-qris-zoom")?.addEventListener("click", (evt) => {
