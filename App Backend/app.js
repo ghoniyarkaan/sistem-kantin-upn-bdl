@@ -157,7 +157,7 @@
   let historyStepSeq = 0;
 
   // State Khusus Admin Pengelola Kantin
-  const ADMIN_PIN_CODE = "290407";
+  const ADMIN_PIN_CODE = "010203";
   let isAdminPanelUnlocked = false;
   let isAdminDataLoading = false;
   let adminPanelState = {
@@ -1164,9 +1164,9 @@
     });
   }
 
-  let syncLandingPlaygroundLoop = () => {};
-  let syncHeaderBallsLoop = () => {};
-  let holdBuyerScrollspy = () => {};
+  let syncLandingPlaygroundLoop = () => { };
+  let syncHeaderBallsLoop = () => { };
+  let holdBuyerScrollspy = () => { };
   let isSplashFinished = false;
   let foodPlaygroundInitialized = false;
 
@@ -1195,7 +1195,7 @@
 
       const decodeAndReveal = () => {
         if (typeof img.decode === "function") {
-          img.decode().catch(() => {}).finally(markLoaded);
+          img.decode().catch(() => { }).finally(markLoaded);
         } else {
           markLoaded();
         }
