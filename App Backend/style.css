@@ -68,7 +68,6 @@ img {
   max-width: 100%;
   display: block;
   -webkit-user-drag: none !important;
-  user-drag: none !important;
   -webkit-touch-callout: none !important;
 }
 
@@ -838,13 +837,11 @@ body.landing-locked {
   justify-content: center;
   background:
     radial-gradient(circle at 72% 76%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 42%),
-    radial-gradient(
-      circle at 30% 26%,
+    radial-gradient(circle at 30% 26%,
       var(--hb-hi, #FFF8EC) 0%,
       var(--hb-bg, #FFD699) 35%,
       var(--hb-shade, #E6A14A) 75%,
-      var(--hb-border, #C85224) 100%
-    );
+      var(--hb-border, #C85224) 100%);
   border: 1.3px solid rgba(255, 255, 255, 0.62);
   box-shadow:
     inset 0 2px 4px rgba(255, 255, 255, 0.78),
@@ -1198,12 +1195,10 @@ body.landing-locked {
   overflow: hidden;
   background-color: #F6F8F5;
   background-image:
-    linear-gradient(
-      180deg,
+    linear-gradient(180deg,
       rgba(255, 255, 255, 0.78) 0%,
       rgba(255, 255, 255, 0.62) 48%,
-      rgba(244, 249, 245, 0.42) 100%
-    ),
+      rgba(244, 249, 245, 0.42) 100%),
     url("gedung-kantin-versi2.webp");
   background-size: cover;
   background-position: center;
@@ -3143,6 +3138,7 @@ body.landing-locked {
   0% {
     transform: rotate(0deg) translateZ(0);
   }
+
   100% {
     transform: rotate(360deg) translateZ(0);
   }
@@ -3153,10 +3149,12 @@ body.landing-locked {
     stroke-dasharray: 1, 164;
     stroke-dashoffset: 0;
   }
+
   50% {
     stroke-dasharray: 112, 164;
     stroke-dashoffset: -32;
   }
+
   100% {
     stroke-dasharray: 112, 164;
     stroke-dashoffset: -163;
@@ -3167,9 +3165,11 @@ body.landing-locked {
   0% {
     transform: scale(0.92) translateZ(0);
   }
+
   55% {
     transform: scale(1.06) translateZ(0);
   }
+
   100% {
     transform: scale(1) translateZ(0);
   }
@@ -3179,6 +3179,7 @@ body.landing-locked {
   from {
     stroke-dashoffset: 44;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -3189,6 +3190,7 @@ body.landing-locked {
     opacity: 0.85;
     transform: scale(0.82) translateZ(0);
   }
+
   100% {
     opacity: 0;
     transform: scale(1.48) translateZ(0);
@@ -3243,6 +3245,7 @@ body.landing-locked {
     opacity: 0;
     transform: translateY(8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -3789,6 +3792,7 @@ body.landing-locked {
 }
 
 @media (max-width: 560px) {
+
   .auth-glass-card,
   .auth-gateway-card {
     padding: 22px 18px;
@@ -5831,8 +5835,16 @@ body.landing-locked {
 }
 
 @keyframes splashShine {
-  0%, 15% { transform: translate3d(0, 0, 0) skewX(-18deg); }
-  60%, 100% { transform: translate3d(480%, 0, 0) skewX(-18deg); }
+
+  0%,
+  15% {
+    transform: translate3d(0, 0, 0) skewX(-18deg);
+  }
+
+  60%,
+  100% {
+    transform: translate3d(480%, 0, 0) skewX(-18deg);
+  }
 }
 
 .splash-logo {
@@ -5848,10 +5860,23 @@ body.landing-locked {
 }
 
 @keyframes splashWobble {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  25% { transform: translate3d(0, 0, 0) rotate(-3.5deg) scale(1.035); }
-  50% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
-  75% { transform: translate3d(0, 0, 0) rotate(3.5deg) scale(1.035); }
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+
+  25% {
+    transform: translate3d(0, 0, 0) rotate(-3.5deg) scale(1.035);
+  }
+
+  50% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06);
+  }
+
+  75% {
+    transform: translate3d(0, 0, 0) rotate(3.5deg) scale(1.035);
+  }
 }
 
 .splash-bubble {
@@ -5870,9 +5895,19 @@ body.landing-locked {
 }
 
 @keyframes splashBubble {
-  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.3); }
-  20% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate3d(var(--sx, 0px), var(--sy, -60px), 0) scale(1); }
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.3);
+  }
+
+  20% {
+    opacity: 0.9;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sx, 0px), var(--sy, -60px), 0) scale(1);
+  }
 }
 
 .splash-typing {
@@ -5901,6 +5936,7 @@ body.landing-locked {
     -webkit-clip-path: inset(0 100% 0 0);
     opacity: 0.7;
   }
+
   100% {
     clip-path: inset(0 0 0 0);
     -webkit-clip-path: inset(0 0 0 0);
@@ -5931,6 +5967,7 @@ body.landing-locked {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .splash-logo-frame,
   .splash-logo-frame::after,
   .splash-bubble,
@@ -8314,6 +8351,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
    OPTIMASI PERFORMA LIQUID GLASS DI LAYAR HP (MAX-WIDTH: 768PX)
 ========================================================= */
 @media (max-width: 768px) {
+
   .landing-center-card,
   .landing-welcome-glass,
   .merchant-main .white-panel-card {
