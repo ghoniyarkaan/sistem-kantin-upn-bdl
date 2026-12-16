@@ -441,6 +441,8 @@ body.landing-locked {
   cursor: grab;
   z-index: 1;
   touch-action: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
 }
 
 #food-playground-canvas:active {

@@ -1282,6 +1282,12 @@
       { emoji: "🍰", highlight: "#FDF5F7", bg: "#F2D0D9", shade: "#CF8A9C", border: "#B56576" }
     ];
 
+    const MAX_DT_SEC = 0.033;
+    const SLEEP_SPEED_THRESHOLD = 0.05;
+    const SLEEP_SPEED_SQ = SLEEP_SPEED_THRESHOLD * SLEEP_SPEED_THRESHOLD;
+    const SLEEP_ANGULAR_THRESHOLD = 0.002;
+    const MAX_THROW_SPEED = 22;
+
     let toys = [];
     let pops = [];
     let score = 0;
@@ -1289,8 +1295,15 @@
     let lastPointer = { x: 0, y: 0 };
     let viewWidth = window.innerWidth;
     let viewHeight = window.innerHeight;
+    let canvasDpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let canvasRect = null;
     let rafId = null;
+    let lastFrameTs = 0;
+
+    // Cache Offscreen Sprite agar shadowBlur, radial-gradient, & teks emoji tidak digambar ulang tiap frame
+    const shellSpriteCache = new Map();
+    const iconSpriteCache = new Map();
+    const glossSpriteCache = new Map();
 
     // State untuk fitur Goyang Otomatis (Desktop Mouse Shake & Mobile DeviceMotion)
     let lastAutoShakeAt = 0;
@@ -1307,8 +1320,161 @@
       return isSplashFinished && (!landingView || landingView.classList.contains("active"));
     }
 
+    function isPageVisible() {
+      return !document.hidden && document.visibilityState === "visible";
+    }
+
     function updateCanvasRect() {
       canvasRect = canvas.getBoundingClientRect();
+    }
+
+    function getShellSprite(paletteIdx, radiusInt) {
+      const key = `${paletteIdx}_${radiusInt}_${canvasDpr}`;
+      let cached = shellSpriteCache.get(key);
+      if (cached) return cached;
+
+      const spec = foodPalette[paletteIdx] || foodPalette[0];
+      const r = radiusInt;
+      const pad = Math.ceil(r * 0.95);
+      const cssSize = (r + pad) * 2;
+      const off = document.createElement("canvas");
+      off.width = Math.ceil(cssSize * canvasDpr);
+      off.height = Math.ceil(cssSize * canvasDpr);
+      const octx = off.getContext("2d");
+      octx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      octx.translate(cssSize / 2, cssSize / 2);
+
+      // 1. Bayangan jatuh 3D (hanya dirender sekali ke cache sprite)
+      octx.save();
+      octx.shadowColor = "rgba(19, 60, 41, 0.24)";
+      octx.shadowBlur = r * 0.65;
+      octx.shadowOffsetX = r * 0.16;
+      octx.shadowOffsetY = r * 0.28;
+      octx.beginPath();
+      octx.arc(0, 0, r, 0, Math.PI * 2);
+      octx.fillStyle = spec.bg;
+      octx.fill();
+      octx.restore();
+
+      // 2. Permukaan bola 3D dengan radial-gradient (cahaya dari kiri-atas)
+      const sphereGrad = octx.createRadialGradient(
+        -r * 0.35, -r * 0.36, r * 0.08,
+        r * 0.12, r * 0.14, r * 1.08
+      );
+      sphereGrad.addColorStop(0, spec.highlight);
+      sphereGrad.addColorStop(0.32, spec.bg);
+      sphereGrad.addColorStop(0.78, spec.shade);
+      sphereGrad.addColorStop(1, spec.border);
+
+      octx.beginPath();
+      octx.arc(0, 0, r, 0, Math.PI * 2);
+      octx.fillStyle = sphereGrad;
+      octx.fill();
+
+      // Garis tepi halus untuk ketajaman kontur bola
+      octx.lineWidth = 1.3;
+      octx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      octx.stroke();
+
+      // 3. Pantulan cahaya bawah (rim light)
+      octx.beginPath();
+      octx.arc(0, 0, r - 2, Math.PI * 0.12, Math.PI * 0.48);
+      octx.lineWidth = Math.max(1.5, r * 0.08);
+      octx.lineCap = "round";
+      octx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      octx.stroke();
+
+      cached = { canvas: off, cssSize, half: cssSize / 2 };
+      shellSpriteCache.set(key, cached);
+      return cached;
+    }
+
+    function getIconSprite(paletteIdx, radiusInt) {
+      const key = `${paletteIdx}_${radiusInt}_${canvasDpr}`;
+      let cached = iconSpriteCache.get(key);
+      if (cached) return cached;
+
+      const spec = foodPalette[paletteIdx] || foodPalette[0];
+      const r = radiusInt;
+      const cssSize = Math.ceil(r * 2.2);
+      const off = document.createElement("canvas");
+      off.width = Math.ceil(cssSize * canvasDpr);
+      off.height = Math.ceil(cssSize * canvasDpr);
+      const octx = off.getContext("2d");
+      octx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      octx.translate(cssSize / 2, cssSize / 2);
+
+      // Render teks emoji sekali saja ke offscreen sprite
+      octx.fillStyle = "#18261e";
+      octx.shadowColor = "rgba(19, 60, 41, 0.16)";
+      octx.shadowBlur = 3;
+      octx.shadowOffsetX = 0;
+      octx.shadowOffsetY = 1.5;
+      octx.font = `${Math.round(r * 1.14)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
+      octx.textAlign = "center";
+      octx.textBaseline = "middle";
+      const metrics = octx.measureText(spec.emoji);
+      const yOffset =
+        metrics.actualBoundingBoxAscent !== undefined &&
+        metrics.actualBoundingBoxDescent !== undefined
+          ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
+          : r * 0.04;
+      octx.fillText(spec.emoji, 0, yOffset);
+
+      cached = { canvas: off, cssSize, half: cssSize / 2 };
+      iconSpriteCache.set(key, cached);
+      return cached;
+    }
+
+    function getGlossSprite(radiusInt) {
+      const key = `${radiusInt}_${canvasDpr}`;
+      let cached = glossSpriteCache.get(key);
+      if (cached) return cached;
+
+      const r = radiusInt;
+      const cssSize = Math.ceil(r * 2.1);
+      const off = document.createElement("canvas");
+      off.width = Math.ceil(cssSize * canvasDpr);
+      off.height = Math.ceil(cssSize * canvasDpr);
+      const octx = off.getContext("2d");
+      octx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      octx.translate(cssSize / 2, cssSize / 2);
+
+      // Kilap glossy (specular highlight) 3D di kuadran kiri-atas
+      octx.translate(-r * 0.34, -r * 0.38);
+      octx.rotate(-Math.PI / 5);
+      const glossGrad = octx.createRadialGradient(0, 0, r * 0.02, 0, 0, r * 0.42);
+      glossGrad.addColorStop(0, "rgba(255, 255, 255, 0.82)");
+      glossGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.22)");
+      glossGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      octx.fillStyle = glossGrad;
+      octx.beginPath();
+      octx.ellipse(0, 0, r * 0.38, r * 0.2, 0, 0, Math.PI * 2);
+      octx.fill();
+
+      cached = { canvas: off, cssSize, half: cssSize / 2 };
+      glossSpriteCache.set(key, cached);
+      return cached;
+    }
+
+    function refreshToySprites(t) {
+      const rInt = Math.round(t.radius);
+      t.shellSprite = getShellSprite(t.paletteIdx, rInt);
+      t.iconSprite = getIconSprite(t.paletteIdx, rInt);
+      t.glossSprite = getGlossSprite(rInt);
+    }
+
+    function wakeToy(t) {
+      if (!t) return;
+      t.sleeping = false;
+      startPlaygroundLoop();
+    }
+
+    function wakeAllToys() {
+      for (let i = 0; i < toys.length; i++) {
+        toys[i].sleeping = false;
+      }
+      startPlaygroundLoop();
     }
 
     function resizeCanvas() {
@@ -1317,11 +1483,32 @@
       viewWidth = Math.max(stageW || 0, window.innerWidth);
       viewHeight = Math.max(stageH || 0, window.innerHeight);
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(viewWidth * dpr);
-      canvas.height = Math.round(viewHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dprChanged = nextDpr !== canvasDpr;
+      canvasDpr = nextDpr;
+      if (dprChanged) {
+        shellSpriteCache.clear();
+        iconSpriteCache.clear();
+        glossSpriteCache.clear();
+        for (let i = 0; i < toys.length; i++) {
+          refreshToySprites(toys[i]);
+        }
+      }
+
+      canvas.width = Math.round(viewWidth * canvasDpr);
+      canvas.height = Math.round(viewHeight * canvasDpr);
+      ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
       updateCanvasRect();
+
+      // Pastikan bola tetap berada di dalam batas viewport & gambar ulang bila sedang idle
+      for (let i = 0; i < toys.length; i++) {
+        const t = toys[i];
+        if (t.x < t.radius) t.x = t.radius;
+        else if (t.x > viewWidth - t.radius) t.x = Math.max(t.radius, viewWidth - t.radius);
+        if (t.y < t.radius) t.y = t.radius;
+        else if (t.y > viewHeight - t.radius) t.y = Math.max(t.radius, viewHeight - t.radius);
+      }
+      renderFrame();
     }
 
     // Loader gambar opsional: otomatis fallback ke ikon emoji jika gagal dimuat (onerror)
@@ -1332,6 +1519,7 @@
         if (img.naturalWidth > 0) {
           toy.img = img;
           toy.imgLoaded = true;
+          renderFrame();
         }
       };
       img.onerror = () => {
@@ -1343,16 +1531,18 @@
     }
 
     function createToy(x, y) {
-      const pick = foodPalette[Math.floor(Math.random() * foodPalette.length)];
-      const radius = 26 + Math.random() * 12;
+      const paletteIdx = Math.floor(Math.random() * foodPalette.length);
+      const pick = foodPalette[paletteIdx];
+      const radius = Math.round(26 + Math.random() * 12);
       const toy = {
         x: x ?? Math.random() * Math.max(viewWidth - 100, 120) + 50,
         y: y ?? Math.random() * Math.max(viewHeight - 100, 120) + 50,
-        vx: (Math.random() - 0.5) * 3.4,
-        vy: (Math.random() - 0.5) * 3.4,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: (Math.random() - 0.5) * 4.2,
         radius,
         angle: Math.random() * Math.PI * 2,
-        vAngle: (Math.random() - 0.5) * 0.04,
+        vAngle: (Math.random() - 0.5) * 0.045,
+        paletteIdx,
         emoji: pick.emoji,
         img: null,
         imgLoaded: false,
@@ -1361,8 +1551,13 @@
         bg: pick.bg,
         shade: pick.shade,
         border: pick.border,
-        scale: 1
+        scale: 1,
+        sleeping: false,
+        shellSprite: null,
+        iconSprite: null,
+        glossSprite: null
       };
+      refreshToySprites(toy);
       if (pick.imageSrc) {
         attachOptionalToyImage(toy, pick.imageSrc);
       }
@@ -1371,11 +1566,13 @@
 
     function resetToys(count = 20) {
       toys = [];
+      pops = [];
       for (let i = 0; i < count; i++) {
         toys.push(createToy());
       }
       score = 0;
       updateScoreDisplay();
+      startPlaygroundLoop();
     }
 
     function updateScoreDisplay() {
@@ -1397,16 +1594,20 @@
           color
         });
       }
+      startPlaygroundLoop();
     }
 
     function triggerShake(intensity = 1) {
       const power = Math.min(Math.max(intensity, 0.75), 1.75);
-      toys.forEach((t) => {
-        if (t === draggedToy) return;
+      for (let i = 0; i < toys.length; i++) {
+        const t = toys[i];
+        if (t === draggedToy) continue;
         t.vx = (Math.random() - 0.5) * 16 * power;
         t.vy = (-6 - Math.random() * 10) * power;
         t.vAngle = (Math.random() - 0.5) * 0.14 * power;
-      });
+        t.sleeping = false;
+      }
+      startPlaygroundLoop();
 
       const shakeBtn = document.getElementById("btn-toy-shake");
       if (shakeBtn) {
@@ -1437,10 +1638,16 @@
       lastPointer = pos;
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
-        const dist = Math.hypot(pos.x - t.x, pos.y - t.y);
-        if (dist <= t.radius + 8) {
+        const dx = pos.x - t.x;
+        const dy = pos.y - t.y;
+        const hitR = t.radius + 8;
+        // Squared distance tanpa Math.sqrt() untuk deteksi sentuh/klik bola
+        if (dx * dx + dy * dy <= hitR * hitR) {
           draggedToy = t;
           t.scale = 1.24;
+          t.vx = 0;
+          t.vy = 0;
+          wakeToy(t);
           score += 1;
           updateScoreDisplay();
           spawnPopEffect(t.x, t.y, t.border);
@@ -1452,16 +1659,27 @@
     function handlePointerMove(evt) {
       if (!draggedToy) return;
       const pos = getPointerPos(evt);
-      draggedToy.vx = (pos.x - lastPointer.x) * 0.45;
-      draggedToy.vy = (pos.y - lastPointer.y) * 0.45;
+      const rawVx = (pos.x - lastPointer.x) * 0.45;
+      const rawVy = (pos.y - lastPointer.y) * 0.45;
+      draggedToy.vx = Math.max(-MAX_THROW_SPEED, Math.min(MAX_THROW_SPEED, rawVx));
+      draggedToy.vy = Math.max(-MAX_THROW_SPEED, Math.min(MAX_THROW_SPEED, rawVy));
       draggedToy.x = pos.x;
       draggedToy.y = pos.y;
+      draggedToy.sleeping = false;
       lastPointer = pos;
+      startPlaygroundLoop();
     }
 
     function handlePointerUp() {
       if (draggedToy) {
         draggedToy.scale = 1;
+        // Jika dilepas hampir diam, beri sedikit dorongan halus agar terasa responsif lalu tidur alami
+        if (draggedToy.vx * draggedToy.vx + draggedToy.vy * draggedToy.vy < SLEEP_SPEED_SQ) {
+          draggedToy.vx = (Math.random() - 0.5) * 1.4;
+          draggedToy.vy = (Math.random() - 0.5) * 1.4;
+        }
+        draggedToy.vAngle = Math.max(-0.15, Math.min(0.15, draggedToy.vx * 0.015));
+        wakeToy(draggedToy);
         draggedToy = null;
       }
     }
@@ -1475,8 +1693,8 @@
         return;
       }
 
-      const dt = now - lastShakeMouse.t;
-      if (dt > 240) {
+      const dtMs = now - lastShakeMouse.t;
+      if (dtMs > 240) {
         reversalCount = 0;
         shakeDistance = 0;
         lastShakeDir = 0;
@@ -1508,24 +1726,27 @@
       const acc = evt.accelerationIncludingGravity || evt.acceleration;
       if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
 
-      let delta = 0;
+      let deltaSq = 0;
       if (lastAccel) {
-        delta = Math.hypot(
-          acc.x - lastAccel.x,
-          acc.y - lastAccel.y,
-          acc.z - lastAccel.z
-        );
+        const dx = acc.x - lastAccel.x;
+        const dy = acc.y - lastAccel.y;
+        const dz = acc.z - lastAccel.z;
+        deltaSq = dx * dx + dy * dy + dz * dz;
       }
       lastAccel = { x: acc.x, y: acc.y, z: acc.z };
 
-      const linearMag = evt.acceleration
-        ? Math.hypot(evt.acceleration.x || 0, evt.acceleration.y || 0, evt.acceleration.z || 0)
-        : 0;
+      let linearSq = 0;
+      if (evt.acceleration) {
+        const ax = evt.acceleration.x || 0;
+        const ay = evt.acceleration.y || 0;
+        const az = evt.acceleration.z || 0;
+        linearSq = ax * ax + ay * ay + az * az;
+      }
 
       const now = performance.now();
-      if ((delta > 15 || linearMag > 13) && now - lastAutoShakeAt > 550) {
+      if ((deltaSq > 225 || linearSq > 169) && now - lastAutoShakeAt > 550) {
         lastAutoShakeAt = now;
-        const strength = Math.max(delta / 18, linearMag / 14, 0.95);
+        const strength = Math.max(Math.sqrt(deltaSq) / 18, Math.sqrt(linearSq) / 14, 0.95);
         triggerShake(strength);
       }
     }
@@ -1588,6 +1809,7 @@
       for (let i = 0; i < 4; i++) {
         toys.push(createToy(viewWidth * 0.5 + (Math.random() - 0.5) * 260, 90));
       }
+      startPlaygroundLoop();
     });
 
     document.getElementById("btn-toy-shake")?.addEventListener("click", () => {
@@ -1600,95 +1822,49 @@
     });
 
     function draw3DFoodSphere(t) {
-      const r = t.radius;
-
       ctx.save();
       ctx.translate(t.x, t.y);
-      ctx.scale(t.scale, t.scale);
+      if (t.scale !== 1) {
+        ctx.scale(t.scale, t.scale);
+      }
 
-      // 1. Bayangan jatuh 3D (efek box-shadow timbul)
-      ctx.save();
-      ctx.shadowColor = "rgba(19, 60, 41, 0.24)";
-      ctx.shadowBlur = r * 0.65;
-      ctx.shadowOffsetX = r * 0.16;
-      ctx.shadowOffsetY = r * 0.28;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fillStyle = t.bg;
-      ctx.fill();
-      ctx.restore();
+      // 1. Blit body bola 3D (bayangan + gradasi radial + rim light) dari cache sprite
+      const shell = t.shellSprite;
+      ctx.drawImage(shell.canvas, -shell.half, -shell.half, shell.cssSize, shell.cssSize);
 
-      // 2. Permukaan bola 3D dengan radial-gradient (cahaya dari kiri-atas)
-      const sphereGrad = ctx.createRadialGradient(
-        -r * 0.35, -r * 0.36, r * 0.08,
-        r * 0.12, r * 0.14, r * 1.08
-      );
-      sphereGrad.addColorStop(0, t.highlight);
-      sphereGrad.addColorStop(0.32, t.bg);
-      sphereGrad.addColorStop(0.78, t.shade);
-      sphereGrad.addColorStop(1, t.border);
-
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fillStyle = sphereGrad;
-      ctx.fill();
-
-      // Garis tepi halus untuk ketajaman kontur bola
-      ctx.lineWidth = 1.3;
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-      ctx.stroke();
-
-      // 3. Pantulan cahaya bawah (rim light) agar volume bola semakin terasa
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, r - 2, Math.PI * 0.12, Math.PI * 0.48);
-      ctx.lineWidth = Math.max(1.5, r * 0.08);
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-      ctx.stroke();
-      ctx.restore();
-
-      // 4. Isi tengah bola: gambar (jika valid) atau fallback otomatis ke ikon emoji 2D tajam
+      // 2. Blit isi tengah bola berputar (gambar opsional atau cache sprite emoji)
       ctx.save();
       ctx.rotate(t.angle);
       if (t.imgLoaded && t.img && !t.imgFailed) {
-        const iconSize = r * 1.16;
+        const iconSize = t.radius * 1.16;
         ctx.drawImage(t.img, -iconSize / 2, -iconSize / 2, iconSize, iconSize);
       } else {
-        ctx.fillStyle = "#18261e";
-        ctx.globalAlpha = 1;
-        ctx.shadowColor = "rgba(19, 60, 41, 0.16)";
-        ctx.shadowBlur = 3;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 1.5;
-        ctx.font = `${Math.round(r * 1.14)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const metrics = ctx.measureText(t.emoji);
-        const yOffset =
-          metrics.actualBoundingBoxAscent !== undefined &&
-            metrics.actualBoundingBoxDescent !== undefined
-            ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2
-            : r * 0.04;
-        ctx.fillText(t.emoji, 0, yOffset);
+        const icon = t.iconSprite;
+        ctx.drawImage(icon.canvas, -icon.half, -icon.half, icon.cssSize, icon.cssSize);
       }
       ctx.restore();
 
-      // 5. Kilap glossy (specular highlight) 3D di kuadran kiri-atas
-      ctx.save();
-      ctx.translate(-r * 0.34, -r * 0.38);
-      ctx.rotate(-Math.PI / 5);
-      const glossGrad = ctx.createRadialGradient(0, 0, r * 0.02, 0, 0, r * 0.42);
-      glossGrad.addColorStop(0, "rgba(255, 255, 255, 0.82)");
-      glossGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.22)");
-      glossGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = glossGrad;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.38, r * 0.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // 3. Blit kilap glossy (specular highlight) dari cache sprite
+      const gloss = t.glossSprite;
+      ctx.drawImage(gloss.canvas, -gloss.half, -gloss.half, gloss.cssSize, gloss.cssSize);
 
       ctx.restore();
+    }
+
+    function renderFrame() {
+      ctx.clearRect(0, 0, viewWidth, viewHeight);
+      for (let i = 0; i < toys.length; i++) {
+        draw3DFoodSphere(toys[i]);
+      }
+      for (let i = 0; i < pops.length; i++) {
+        const p = pops[i];
+        ctx.globalAlpha = p.life;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
 
     function stopPlaygroundLoop() {
@@ -1696,78 +1872,173 @@
         cancelAnimationFrame(rafId);
         rafId = null;
       }
+      lastFrameTs = 0;
     }
 
     function startPlaygroundLoop() {
       if (rafId !== null) return;
-      if (!isLandingActive() || document.visibilityState !== "visible") return;
+      if (!isLandingActive() || !isPageVisible()) return;
+      lastFrameTs = 0;
       rafId = requestAnimationFrame(animate);
     }
 
-    function animate() {
-      if (!isLandingActive() || document.visibilityState !== "visible") {
+    function animate(now) {
+      if (!isLandingActive() || !isPageVisible()) {
         rafId = null;
+        lastFrameTs = 0;
         return;
       }
 
-      ctx.clearRect(0, 0, viewWidth, viewHeight);
+      // Batasi delta time maksimal 0.033 detik agar bola tidak melompat/meledak saat frame drop
+      if (!lastFrameTs) lastFrameTs = now;
+      const rawDt = (now - lastFrameTs) / 1000;
+      lastFrameTs = now;
+      const dt = Math.min(Math.max(rawDt, 0.001), MAX_DT_SEC);
+      const dtFactor = dt * 60;
+      const linearDamping = Math.pow(0.99, dtFactor);
+      const angularDamping = Math.pow(0.985, dtFactor);
 
+      let activeBallCount = draggedToy ? 1 : 0;
+
+      // 1. Integrasi fisika & sleep/idle threshold (< 0.05)
       for (let i = 0; i < toys.length; i++) {
         const t = toys[i];
-        if (t !== draggedToy) {
-          t.x += t.vx;
-          t.y += t.vy;
-          t.angle += t.vAngle;
+        if (t === draggedToy || t.sleeping) continue;
 
-          t.vx *= 0.996;
-          t.vy *= 0.996;
-          if (Math.abs(t.vx) < 0.6) t.vx += (Math.random() - 0.5) * 0.15;
-          if (Math.abs(t.vy) < 0.6) t.vy += (Math.random() - 0.5) * 0.15;
+        t.x += t.vx * dtFactor;
+        t.y += t.vy * dtFactor;
+        t.angle += t.vAngle * dtFactor;
 
-          if (t.x - t.radius < 0) {
-            t.x = t.radius;
-            t.vx = Math.abs(t.vx);
-          } else if (t.x + t.radius > viewWidth) {
-            t.x = viewWidth - t.radius;
-            t.vx = -Math.abs(t.vx);
-          }
+        t.vx *= linearDamping;
+        t.vy *= linearDamping;
+        t.vAngle *= angularDamping;
 
-          if (t.y - t.radius < 0) {
-            t.y = t.radius;
-            t.vy = Math.abs(t.vy);
-          } else if (t.y + t.radius > viewHeight) {
-            t.y = viewHeight - t.radius;
-            t.vy = -Math.abs(t.vy);
-          }
+        if (t.x - t.radius < 0) {
+          t.x = t.radius;
+          t.vx = Math.abs(t.vx) * 0.88;
+        } else if (t.x + t.radius > viewWidth) {
+          t.x = viewWidth - t.radius;
+          t.vx = -Math.abs(t.vx) * 0.88;
         }
 
-        draw3DFoodSphere(t);
+        if (t.y - t.radius < 0) {
+          t.y = t.radius;
+          t.vy = Math.abs(t.vy) * 0.88;
+        } else if (t.y + t.radius > viewHeight) {
+          t.y = viewHeight - t.radius;
+          t.vy = -Math.abs(t.vy) * 0.88;
+        }
+
+        const speedSq = t.vx * t.vx + t.vy * t.vy;
+        if (speedSq < SLEEP_SPEED_SQ && Math.abs(t.vAngle) < SLEEP_ANGULAR_THRESHOLD) {
+          t.vx = 0;
+          t.vy = 0;
+          t.vAngle = 0;
+          t.sleeping = true;
+        } else {
+          activeBallCount += 1;
+        }
       }
 
+      // 2. Deteksi tabrakan antar-bola dengan Squared Distance (tanpa Math.sqrt kecuali benar-benar bertumbukan)
+      const count = toys.length;
+      for (let i = 0; i < count; i++) {
+        const a = toys[i];
+        for (let j = i + 1; j < count; j++) {
+          const b = toys[j];
+          if (a.sleeping && b.sleeping && a !== draggedToy && b !== draggedToy) continue;
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const minDist = a.radius + b.radius;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < minDist * minDist && distSq > 0.0001) {
+            const dist = Math.sqrt(distSq);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = minDist - dist;
+
+            const aPinned = a === draggedToy;
+            const bPinned = b === draggedToy;
+            if (aPinned && !bPinned) {
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+            } else if (bPinned && !aPinned) {
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+            } else {
+              const halfOverlap = overlap * 0.5;
+              a.x -= nx * halfOverlap;
+              a.y -= ny * halfOverlap;
+              b.x += nx * halfOverlap;
+              b.y += ny * halfOverlap;
+            }
+
+            const rvx = b.vx - a.vx;
+            const rvy = b.vy - a.vy;
+            const velAlongNormal = rvx * nx + rvy * ny;
+            if (velAlongNormal < 0) {
+              const restitution = 0.82;
+              const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+              if (!aPinned) {
+                a.vx -= impulse * nx;
+                a.vy -= impulse * ny;
+                a.vAngle += (ny * impulse) * 0.008;
+              }
+              if (!bPinned) {
+                b.vx += impulse * nx;
+                b.vy += impulse * ny;
+                b.vAngle -= (ny * impulse) * 0.008;
+              }
+            }
+
+            if (!aPinned && (a.vx * a.vx + a.vy * a.vy >= SLEEP_SPEED_SQ)) {
+              a.sleeping = false;
+              activeBallCount += 1;
+            }
+            if (!bPinned && (b.vx * b.vx + b.vy * b.vy >= SLEEP_SPEED_SQ)) {
+              b.sleeping = false;
+              activeBallCount += 1;
+            }
+          }
+        }
+      }
+
+      // 3. Update partikel pop dengan clamped dt
       for (let i = pops.length - 1; i >= 0; i--) {
         const p = pops[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.life -= 0.04;
+        p.x += p.vx * dtFactor;
+        p.y += p.vy * dtFactor;
+        p.life -= 0.04 * dtFactor;
         if (p.life <= 0) {
           pops.splice(i, 1);
-          continue;
         }
-        ctx.globalAlpha = p.life;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.fill();
-        ctx.globalAlpha = 1;
+      }
+
+      renderFrame();
+
+      // Hentikan loop otomatis jika seluruh bola sudah sleep dan tidak ada animasi aktif
+      if (activeBallCount === 0 && pops.length === 0) {
+        rafId = null;
+        lastFrameTs = 0;
+        return;
       }
 
       rafId = requestAnimationFrame(animate);
     }
 
     syncLandingPlaygroundLoop = function () {
-      if (isLandingActive() && document.visibilityState === "visible") {
+      if (isLandingActive() && isPageVisible()) {
         resizeCanvas();
-        startPlaygroundLoop();
+        // Bangunkan atau lanjutkan render hanya bila masih ada bola bergerak/partikel aktif
+        const hasActive =
+          Boolean(draggedToy) ||
+          pops.length > 0 ||
+          toys.some((t) => !t.sleeping);
+        if (hasActive) {
+          startPlaygroundLoop();
+        }
       } else {
         stopPlaygroundLoop();
       }
@@ -1775,6 +2046,7 @@
 
     window.addEventListener("resize", resizeCanvas, { passive: true });
     document.addEventListener("visibilitychange", syncLandingPlaygroundLoop);
+    window.addEventListener("pagehide", stopPlaygroundLoop);
     if (typeof ResizeObserver !== "undefined" && landingView) {
       new ResizeObserver(resizeCanvas).observe(landingView);
     }
