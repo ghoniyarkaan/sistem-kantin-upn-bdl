@@ -10,35 +10,59 @@
   "use strict";
 
   // =========================================================
-  // 0. PROTEKSI GLOBAL ANTI-SELEKSI, ANTI-SALIN & ANTI-DRAG
+  // 0. UTILITAS SALIN CEPAT (CLIPBOARD HELPER)
   // =========================================================
-  function isEditableTarget(target) {
-    if (!target || typeof target.closest !== "function") return false;
-    return Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+  async function copyTextToClipboard(rawText) {
+    const value = String(rawText ?? "").trim();
+    if (!value) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
+    } catch (_err) {
+      // Lanjut ke fallback textarea
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(ok);
+    } catch (_err) {
+      return false;
+    }
   }
 
-  ["copy", "cut", "selectstart", "dragstart", "contextmenu"].forEach((evtName) => {
-    document.addEventListener(
-      evtName,
-      (e) => {
-        if (evtName !== "dragstart" && isEditableTarget(e.target)) return;
-        e.preventDefault();
-      },
-      { capture: true }
-    );
+  document.addEventListener("click", async (e) => {
+    const copyBtn = e.target?.closest?.("[data-copy-text]");
+    if (!copyBtn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const textToCopy = copyBtn.getAttribute("data-copy-text") || "";
+    const ok = await copyTextToClipboard(textToCopy);
+    if (ok) {
+      const origLabel = copyBtn.dataset.origLabel || copyBtn.textContent.trim() || "Salin";
+      copyBtn.dataset.origLabel = origLabel;
+      copyBtn.classList.add("is-copied");
+      copyBtn.textContent = "Tersalin";
+      if (copyBtn._copyResetTimer) clearTimeout(copyBtn._copyResetTimer);
+      copyBtn._copyResetTimer = setTimeout(() => {
+        copyBtn.classList.remove("is-copied");
+        copyBtn.textContent = copyBtn.dataset.origLabel || "Salin";
+      }, 1200);
+      showToast("Berhasil disalin!");
+    } else {
+      showToast("Gagal menyalin teks. Silakan salin manual.", "error");
+    }
   });
-
-  document.addEventListener(
-    "keydown",
-    (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const key = String(e.key || "").toLowerCase();
-      if (!["a", "c", "x", "s", "u"].includes(key)) return;
-      if (isEditableTarget(e.target) && ["a", "c", "x"].includes(key)) return;
-      e.preventDefault();
-    },
-    { capture: true }
-  );
 
   // =========================================================
   // 1. KONFIGURASI SUPABASE (ISI DARI PROJECT SUPABASE TEMANMU)
@@ -156,9 +180,10 @@
   let isApplyingHistoryState = false;
   let historyStepSeq = 0;
 
-  // State Khusus Admin Pengelola Kantin
-  const ADMIN_PIN_CODE = "010203";
+  // State Khusus Admin Pengelola Kantin (Autentikasi Server-Side via Supabase RPC)
+  const ADMIN_TOKEN_STORAGE_KEY = "yupien_admin_token";
   let isAdminPanelUnlocked = false;
+  let isAdminSessionValidating = false;
   let isAdminDataLoading = false;
   let adminPanelState = {
     merchants: [],
@@ -167,30 +192,59 @@
     activeTab: "merchants"
   };
 
-  // Keamanan Auto-Logout 10 Detik Portal Pedagang
-  const MERCHANT_LEFT_AT_KEY = "merchant_left_at";
-  const MERCHANT_AWAY_TIMEOUT_MS = 10000;
-  const MERCHANT_EXPIRED_MSG = "Sesi berakhir demi keamanan akun. Silakan login kembali.";
-  let merchantAwayTimer = null;
+  // Keamanan Idle Timeout 25 Menit Portal Pedagang (Aktif hanya saat di halaman pedagang)
+  const MERCHANT_LAST_ACTIVE_KEY = "yupien_merchant_last_active";
+  const MERCHANT_IDLE_TIMEOUT_MS = 25 * 60 * 1000;
+  const MERCHANT_EXPIRED_MSG = "Sesi berakhir karena tidak ada aktivitas selama 25 menit. Silakan login kembali.";
+  let merchantIdleTimer = null;
+  let lastMerchantActivityWrite = 0;
   let merchantExpiredNoticePending = false;
 
-  function clearMerchantAwaySecurity() {
-    if (merchantAwayTimer) {
-      clearTimeout(merchantAwayTimer);
-      merchantAwayTimer = null;
+  function clearMerchantIdleSecurity() {
+    if (merchantIdleTimer) {
+      clearTimeout(merchantIdleTimer);
+      merchantIdleTimer = null;
     }
-    localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+    lastMerchantActivityWrite = 0;
+    localStorage.removeItem(MERCHANT_LAST_ACTIVE_KEY);
+    localStorage.removeItem("merchant_left_at");
   }
 
-  function recordMerchantLeftTimestamp() {
+  function scheduleMerchantIdleTimer(remainingMs = MERCHANT_IDLE_TIMEOUT_MS) {
+    if (merchantIdleTimer) {
+      clearTimeout(merchantIdleTimer);
+      merchantIdleTimer = null;
+    }
     if (!appState.currentMerchantId) return;
-    if (!localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
-      localStorage.setItem(MERCHANT_LEFT_AT_KEY, String(Date.now()));
+    if (currentMainViewId !== "view-merchant") return;
+
+    const delay = Math.max(1000, remainingMs);
+    merchantIdleTimer = setTimeout(() => {
+      merchantIdleTimer = null;
+      if (!appState.currentMerchantId || currentMainViewId !== "view-merchant") return;
+      const lastActive = Number(localStorage.getItem(MERCHANT_LAST_ACTIVE_KEY) || 0);
+      const elapsed = lastActive > 0 ? Date.now() - lastActive : MERCHANT_IDLE_TIMEOUT_MS;
+      if (elapsed >= MERCHANT_IDLE_TIMEOUT_MS - 500) {
+        expireMerchantSessionNow({ redirectToGateway: true });
+      } else {
+        scheduleMerchantIdleTimer(MERCHANT_IDLE_TIMEOUT_MS - elapsed);
+      }
+    }, delay);
+  }
+
+  function touchMerchantActivity(force = false) {
+    if (!appState.currentMerchantId) return;
+    const now = Date.now();
+    if (!force && now - lastMerchantActivityWrite < 4000) return;
+    lastMerchantActivityWrite = now;
+    localStorage.setItem(MERCHANT_LAST_ACTIVE_KEY, String(now));
+    if (currentMainViewId === "view-merchant") {
+      scheduleMerchantIdleTimer(MERCHANT_IDLE_TIMEOUT_MS);
     }
   }
 
   function expireMerchantSessionNow(options = {}) {
-    clearMerchantAwaySecurity();
+    clearMerchantIdleSecurity();
     if (!appState.currentMerchantId && !localStorage.getItem(SESSION_MERCHANT_KEY)) {
       return false;
     }
@@ -207,83 +261,59 @@
     return true;
   }
 
-  function checkMerchantAwayExpiration(options = {}) {
+  function checkMerchantIdleExpiration(options = {}) {
     if (!appState.currentMerchantId) {
-      localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+      clearMerchantIdleSecurity();
       return false;
     }
-    const raw = localStorage.getItem(MERCHANT_LEFT_AT_KEY);
-    if (!raw) return false;
-    const leftAt = Number(raw);
-    if (!Number.isFinite(leftAt)) {
-      localStorage.removeItem(MERCHANT_LEFT_AT_KEY);
+    const raw = localStorage.getItem(MERCHANT_LAST_ACTIVE_KEY);
+    if (!raw) {
+      touchMerchantActivity(true);
       return false;
     }
-    if (Date.now() - leftAt > MERCHANT_AWAY_TIMEOUT_MS) {
+    const lastActive = Number(raw);
+    if (!Number.isFinite(lastActive) || lastActive <= 0) {
+      touchMerchantActivity(true);
+      return false;
+    }
+    if (Date.now() - lastActive > MERCHANT_IDLE_TIMEOUT_MS) {
       return expireMerchantSessionNow(options);
     }
     return false;
   }
 
-  function startMerchantAwayCountdown() {
-    if (!appState.currentMerchantId) return;
-    recordMerchantLeftTimestamp();
-    const leftAt = Number(localStorage.getItem(MERCHANT_LEFT_AT_KEY) || Date.now());
-    const remaining = MERCHANT_AWAY_TIMEOUT_MS - (Date.now() - leftAt);
-
-    if (merchantAwayTimer) {
-      clearTimeout(merchantAwayTimer);
-      merchantAwayTimer = null;
-    }
-
-    if (remaining <= 0) {
-      expireMerchantSessionNow({
-        redirectToGateway: currentMainViewId === "view-merchant"
-      });
-      return;
-    }
-
-    merchantAwayTimer = setTimeout(() => {
-      merchantAwayTimer = null;
-      if (!appState.currentMerchantId) return;
-      if (currentMainViewId !== "view-merchant" || document.visibilityState === "hidden") {
-        expireMerchantSessionNow({
-          redirectToGateway: currentMainViewId === "view-merchant"
-        });
-      }
-    }, remaining + 30);
+  function lockMerchantScreenManual() {
+    clearMerchantIdleSecurity();
+    setMerchantProfileMenuOpen(false);
+    setMerchantSidebarOpen(false);
+    setActiveMerchantSession(null);
+    showToast("Layar Portal Pedagang dikunci.");
+    openMerchantAuthView("login", {
+      noticeText: "Layar dikunci secara manual. Silakan login kembali untuk melanjutkan."
+    });
   }
 
   function initMerchantSecurityListeners() {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") {
-        if (appState.currentMerchantId) {
-          recordMerchantLeftTimestamp();
-          if (merchantAwayTimer) {
-            clearTimeout(merchantAwayTimer);
-            merchantAwayTimer = null;
-          }
-        }
-        return;
-      }
+    localStorage.removeItem("merchant_left_at");
 
-      if (document.visibilityState === "visible" && appState.currentMerchantId) {
-        const shouldRedirect =
-          currentMainViewId === "view-merchant" || currentMainViewId === "view-merchant-auth";
-        const expired = checkMerchantAwayExpiration({ redirectToGateway: shouldRedirect });
-        if (!expired) {
-          if (currentMainViewId === "view-merchant") {
-            clearMerchantAwaySecurity();
-          } else if (localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
-            startMerchantAwayCountdown();
-          }
-        }
-      }
+    const onMerchantUserActivity = () => {
+      if (!appState.currentMerchantId || currentMainViewId !== "view-merchant") return;
+      touchMerchantActivity(false);
+    };
+
+    ["click", "keydown", "touchstart"].forEach((evtName) => {
+      document.addEventListener(evtName, onMerchantUserActivity, { passive: true });
     });
+    window.addEventListener("scroll", onMerchantUserActivity, { passive: true });
 
-    window.addEventListener("pagehide", () => {
-      if (appState.currentMerchantId) {
-        recordMerchantLeftTimestamp();
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (!appState.currentMerchantId || currentMainViewId !== "view-merchant") return;
+      const expired = checkMerchantIdleExpiration({ redirectToGateway: true });
+      if (!expired) {
+        const lastActive = Number(localStorage.getItem(MERCHANT_LAST_ACTIVE_KEY) || Date.now());
+        const remaining = MERCHANT_IDLE_TIMEOUT_MS - (Date.now() - lastActive);
+        scheduleMerchantIdleTimer(remaining);
       }
     });
   }
@@ -488,7 +518,7 @@
           persistMerchantSessionData(verifiedMerchant);
         } else {
           // Akun sudah tidak terdaftar/valid di database Supabase
-          clearMerchantAwaySecurity();
+          clearMerchantIdleSecurity();
           setMerchantProfileMenuOpen(false);
           setMerchantSidebarOpen(false);
           setActiveMerchantSession(null);
@@ -736,76 +766,127 @@
     pairs.forEach(([inputId, errId]) => setFieldError(inputId, errId, ""));
   }
 
-  // Validasi ketat ukuran file gambar antara 20 KB hingga 200 KB (untuk Foto Menu & QRIS Stand)
-  function validateAndReadImage20to200KB(file) {
+  // =========================================================
+  // KOMPRESI GAMBAR & UPLOAD TERPUSAT KE SUPABASE STORAGE
+  // =========================================================
+  const STORAGE_MEDIA_BUCKET = "yupienclick-media";
+  const ALLOWED_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  const MAX_COMPRESSED_BYTES = 2 * 1024 * 1024; // 2 MB
+
+  function validateImageFileType(file) {
+    if (!file) {
+      throw new Error("File gambar belum dipilih.");
+    }
+    if (!ALLOWED_IMAGE_MIME_TYPES.includes(file.type)) {
+      throw new Error("Format gambar wajib JPG, PNG, atau WEBP.");
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      throw new Error("Ukuran file gambar terlalu besar (maks. 15 MB sebelum kompresi).");
+    }
+  }
+
+  function decodeFileToImage(file) {
     return new Promise((resolve, reject) => {
-      if (!file) {
-        reject(new Error("File gambar belum dipilih."));
-        return;
-      }
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-      if (!allowedTypes.includes(file.type)) {
-        reject(new Error("Format gambar wajib JPG, PNG, atau WEBP."));
-        return;
-      }
-
-      const sizeKB = file.size / 1024;
-      if (sizeKB < 20 || sizeKB > 200) {
-        reject(
-          new Error(
-            `Ukuran file Anda ${sizeKB.toFixed(1)} KB. Wajib antara 20 KB – 200 KB.`
-          )
-        );
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
-      reader.onload = (e) => resolve(e.target.result);
-      reader.readAsDataURL(file);
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("File gambar rusak atau tidak dapat dibaca."));
+      };
+      img.src = objectUrl;
     });
   }
 
-  // Kompresi untuk bukti transfer QRIS pembeli (maks 2 MB)
-  function processTransferProofImage(file, maxWidth = 480, quality = 0.72) {
+  function canvasToJpegBlob(canvas, quality) {
     return new Promise((resolve, reject) => {
-      if (!file) {
-        reject(new Error("Bukti transfer belum dipilih."));
-        return;
-      }
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-      if (!allowedTypes.includes(file.type)) {
-        reject(new Error("Format bukti transfer wajib JPG, PNG, atau WEBP."));
-        return;
-      }
-      if (file.size > 2 * 1024 * 1024) {
-        reject(new Error("Ukuran file bukti transfer maksimal 2 MB."));
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("Gagal membaca bukti transfer."));
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onerror = () => reject(new Error("Gambar bukti transfer rusak."));
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          let width = img.width;
-          let height = img.height;
-          if (width > maxWidth) {
-            height = Math.round((height * maxWidth) / width);
-            width = maxWidth;
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error("Gagal mengompresi gambar di browser."));
+            return;
           }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL("image/jpeg", quality));
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
+          resolve(blob);
+        },
+        "image/jpeg",
+        quality
+      );
     });
+  }
+
+  async function compressImageToBlob(file, maxWidth = 1080, quality = 0.78) {
+    validateImageFileType(file);
+    const img = await decodeFileToImage(file);
+
+    const renderScaled = async (targetMaxWidth, targetQuality) => {
+      const canvas = document.createElement("canvas");
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      if (width > targetMaxWidth) {
+        height = Math.max(1, Math.round((height * targetMaxWidth) / width));
+        width = targetMaxWidth;
+      }
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      return canvasToJpegBlob(canvas, targetQuality);
+    };
+
+    let blob = await renderScaled(maxWidth, quality);
+    if (blob.size > MAX_COMPRESSED_BYTES) {
+      blob = await renderScaled(Math.min(maxWidth, 860), 0.65);
+    }
+    if (blob.size > MAX_COMPRESSED_BYTES) {
+      throw new Error("Ukuran gambar setelah kompresi masih melebihi 2 MB. Pilih gambar lain.");
+    }
+    return blob;
+  }
+
+  async function createLocalImagePreview(file, maxWidth = 480) {
+    const blob = await compressImageToBlob(file, maxWidth, 0.75);
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membuat pratinjau gambar."));
+      reader.onload = (e) => resolve(e.target.result);
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function uploadImageToStorage(file, folder) {
+    if (!db || !db.storage) {
+      throw new Error("Supabase Storage belum terhubung.");
+    }
+    const compressedBlob = await compressImageToBlob(file, 1080, 0.78);
+    const cleanFolder = String(folder || "uploads").replace(/[^a-z0-9_-]/gi, "") || "uploads";
+    const filePath = `${cleanFolder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+
+    const { error: uploadError } = await db.storage
+      .from(STORAGE_MEDIA_BUCKET)
+      .upload(filePath, compressedBlob, {
+        contentType: "image/jpeg",
+        cacheControl: "3600",
+        upsert: false
+      });
+
+    if (uploadError) {
+      throw new Error("Gagal mengunggah gambar ke Storage: " + uploadError.message);
+    }
+
+    const { data: urlData } = db.storage
+      .from(STORAGE_MEDIA_BUCKET)
+      .getPublicUrl(filePath);
+
+    const publicUrl = urlData?.publicUrl || "";
+    if (!publicUrl) {
+      throw new Error("Gagal memperoleh URL publik gambar dari Storage.");
+    }
+    return publicUrl;
   }
 
   function buildNavSnapshot() {
@@ -1213,13 +1294,10 @@
   }
 
   function switchMainView(viewId, options = {}) {
-    const prevViewId = currentMainViewId;
-
     if (viewId === "view-merchant") {
-      if (checkMerchantAwayExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
+      if (checkMerchantIdleExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
         return;
       }
-      clearMerchantAwaySecurity();
     }
 
     currentMainViewId = viewId;
@@ -1242,15 +1320,11 @@
     } else if (viewId === "view-merchant" || viewId === "view-merchant-auth" || viewId === "view-admin") {
       updateSafariThemeColor("merchant");
     }
-    if (
-      viewId !== "view-merchant" &&
-      appState.currentMerchantId &&
-      (prevViewId === "view-merchant" ||
-        viewId === "view-buyer" ||
-        viewId === "view-landing" ||
-        viewId === "view-admin")
-    ) {
-      startMerchantAwayCountdown();
+    if (viewId === "view-merchant" && appState.currentMerchantId) {
+      touchMerchantActivity(true);
+    } else if (merchantIdleTimer) {
+      clearTimeout(merchantIdleTimer);
+      merchantIdleTimer = null;
     }
     if (!options.skipHistory) {
       commitNavHistory(false);
@@ -2852,7 +2926,10 @@
           <p style="font-size:0.86rem; color:#5C6B62; margin-bottom:6px;">
             Pemilik: <strong>${escapeHtml(merchant.ownerName)}</strong> &bull;
             ${escapeHtml(formatCampusAreaLabel(merchant.area))} (${escapeHtml(merchant.lapak)}) &bull;
-            WA Stand: ${escapeHtml(merchant.phone)}
+            <span class="copyable-inline-group">
+              <span>WA Stand: ${escapeHtml(merchant.phone)}</span>
+              ${merchant.phone ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(merchant.phone)}" title="Salin nomor WhatsApp">Salin</button>` : ""}
+            </span>
           </p>
           <p style="font-size:0.85rem;">${escapeHtml(merchant.desc || "")}</p>
         </div>
@@ -3306,6 +3383,10 @@
     document.getElementById("qris-modal-stand-name").textContent = `${merchant.shopName} (${merchant.lapak})`;
     document.getElementById("qris-modal-img").src = merchant.qrisPhoto;
     document.getElementById("qris-modal-amount").textContent = formatRupiah(payload.total);
+    const copyQrisBtn = document.getElementById("btn-copy-qris-amount");
+    if (copyQrisBtn) {
+      copyQrisBtn.setAttribute("data-copy-text", String(Math.round(Number(payload.total) || 0)));
+    }
     document.getElementById("qris-modal-buyer-info").textContent =
       `Pemesan: ${payload.buyerName} (NPM ${payload.npm}) • Ambil ${payload.pickupTime} WIB`;
 
@@ -3344,10 +3425,14 @@
     }
 
     const submitBtn = document.getElementById("btn-submit-order-final");
-    if (submitBtn) submitBtn.disabled = true;
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mengunggah & Memproses...";
+    }
 
     try {
-      const compressedProof = await processTransferProofImage(file, 460, 0.72);
+      const proofPublicUrl = await uploadImageToStorage(file, "proofs");
 
       for (const item of pendingCheckoutPayload.items) {
         const { data: latestProd, error: fetchErr } = await db
@@ -3391,7 +3476,7 @@
         wa_confirmed: false,
         created_at_label: `${dateStr} • ${timeStr}`,
         date_key: dateStr,
-        proof_photo: compressedProof
+        proof_photo: proofPublicUrl
       });
 
       if (insertErr) throw insertErr;
@@ -3416,7 +3501,10 @@
       setFieldError("input-proof-file", "err-proof-file", err.message);
       showToast(err.message, "error");
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
     }
   }
 
@@ -3504,7 +3592,10 @@
         return `
           <article class="order-status-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-              <strong>#${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
+              <div class="copyable-inline-group">
+                <strong>#${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
+                <button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
+              </div>
               <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
             </div>
             <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px;">
@@ -3556,17 +3647,18 @@
                     <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
                       No. WhatsApp Tujuan Konfirmasi:
                     </label>
-                    <div style="display:flex; gap:8px;">
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                       <input
                         type="tel"
                         id="wa-target-${escapeHtml(o.id)}"
                         class="input-control wa-target-readonly"
-                        style="padding:7px 10px; font-size:0.84rem;"
+                        style="padding:7px 10px; font-size:0.84rem; flex:1; min-width:130px;"
                         value="${escapeHtml(defaultWa)}"
                         readonly
                         aria-readonly="true"
                         title="Nomor WhatsApp resmi pedagang (tidak dapat diubah)"
                       />
+                      ${defaultWa ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(defaultWa)}" title="Salin nomor WhatsApp">Salin WA</button>` : ""}
                       <button
                         type="button"
                         class="btn-soft btn-sm btn-direct-wa"
@@ -3581,8 +3673,11 @@
                 `
           }
 
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #E6E2D6;">
-              <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid #E6E2D6;">
+              <div class="copyable-inline-group">
+                <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
+                <button type="button" class="btn-copy-inline" data-copy-text="${Math.round(Number(o.total) || 0)}" title="Salin nominal transfer">Salin</button>
+              </div>
               <span style="font-size:0.78rem; font-weight:700; color:${isDone ? "#15803D" : isPrep ? "#1E40AF" : isRejected ? "#B91C1C" : "#854D0E"};">
                 ${isDone ? "&#10003; Siap Diambil" : isPrep ? "Sedang Diproses" : isRejected ? "Dibatalkan" : "Menunggu Verifikasi"}
               </span>
@@ -3897,7 +3992,7 @@
       valid = false;
     }
     if (!qrisFile) {
-      setFieldError("reg-qris-file", "err-reg-qris", "Gambar QRIS stand wajib diunggah (ukuran 20 KB – 200 KB).");
+      setFieldError("reg-qris-file", "err-reg-qris", "Gambar QRIS stand wajib diunggah (JPG/PNG/WEBP).");
       valid = false;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -3917,9 +4012,8 @@
       return;
     }
 
-    let qrisDataUrl = "";
     try {
-      qrisDataUrl = await validateAndReadImage20to200KB(qrisFile);
+      validateImageFileType(qrisFile);
     } catch (err) {
       setFieldError("reg-qris-file", "err-reg-qris", err.message);
       showToast(err.message, "error");
@@ -3932,11 +4026,16 @@
     }
 
     const submitBtn = document.querySelector('#form-merchant-register button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = true;
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mengunggah & Memproses...";
+    }
     const startedAt = Date.now();
-    showAuthStatusOverlay("Membuat Akun Stand...", "Menyimpan data stand ke Supabase");
+    showAuthStatusOverlay("Membuat Akun Stand...", "Mengunggah QRIS & menyimpan data stand ke Supabase");
 
     try {
+      const qrisPublicUrl = await uploadImageToStorage(qrisFile, "merchants");
       const newId = "m-" + Date.now();
       const { error } = await db.from("merchants").insert({
         id: newId,
@@ -3954,7 +4053,7 @@
         is_open: true,
         owner_photo: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", ownerName),
         shop_photo: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", shopName),
-        qris_photo: qrisDataUrl
+        qris_photo: qrisPublicUrl
       });
 
       if (error) {
@@ -3977,8 +4076,15 @@
       });
       hideAuthStatusOverlay();
       showToast(`Stand "${shopName}" berhasil didaftarkan! Silakan pilih Login untuk masuk.`);
+    } catch (err) {
+      hideAuthStatusOverlay();
+      setFieldError("reg-qris-file", "err-reg-qris", err.message);
+      showToast(err.message, "error");
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
     }
   }
 
@@ -4026,8 +4132,8 @@
         return;
       }
 
-      clearMerchantAwaySecurity();
       setActiveMerchantSession(data.id, mapMerchantFromDb(data));
+      touchMerchantActivity(true);
       document.getElementById("form-merchant-login").reset();
       await syncAllFromSupabase();
 
@@ -4392,7 +4498,7 @@
   }
 
   function logoutMerchantPortal() {
-    clearMerchantAwaySecurity();
+    clearMerchantIdleSecurity();
     setMerchantProfileMenuOpen(false);
     setMerchantSidebarOpen(false);
     setActiveMerchantSession(null);
@@ -4401,7 +4507,7 @@
   }
 
   function enterMerchantPortal(initialSubtab = "dashboard", options = {}) {
-    if (checkMerchantAwayExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
+    if (checkMerchantIdleExpiration({ redirectToGateway: true, skipHistory: options.skipHistory })) {
       return;
     }
     const merchant = getActiveMerchant();
@@ -4410,12 +4516,12 @@
       return;
     }
 
-    clearMerchantAwaySecurity();
     setMerchantProfileMenuOpen(false);
     setMerchantSidebarOpen(false);
     syncMerchantTopbar(merchant);
     switchMerchantSubtab(initialSubtab, { skipHistory: true });
     switchMainView("view-merchant", { skipHistory: options.skipHistory });
+    touchMerchantActivity(true);
   }
 
   let merchantDateTimer = null;
@@ -4627,7 +4733,7 @@
       await waitMs(900);
 
       resetChangePasswordForm();
-      clearMerchantAwaySecurity();
+      clearMerchantIdleSecurity();
       setMerchantProfileMenuOpen(false);
       setMerchantSidebarOpen(false);
       setActiveMerchantSession(null);
@@ -4835,8 +4941,11 @@
         return `
           <div class="incoming-card">
             <div>
-              <div style="display:flex; align-items:center; gap:8px; margin-bottom:5px;">
-                <strong>#${escapeHtml(o.id)}</strong>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
+                <span class="copyable-inline-group">
+                  <strong>#${escapeHtml(o.id)}</strong>
+                  <button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin</button>
+                </span>
                 <span>&bull; ${escapeHtml(o.buyerName)} (NPM ${escapeHtml(o.npm)})</span>
                 <span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
               </div>
@@ -4844,7 +4953,11 @@
                 ${o.items.map((i) => `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}`).join(" &bull; ")}
               </p>
               <small style="color:#5C6B62;">
-                Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull; WA Pembeli: ${escapeHtml(o.wa)}
+                Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull;
+                <span class="copyable-inline-group">
+                  <span>WA Pembeli: ${escapeHtml(o.wa)}</span>
+                  ${o.wa ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.wa)}" title="Salin nomor WhatsApp pembeli">Salin WA</button>` : ""}
+                </span>
                 ${o.note ? ` &bull; Catatan: "${escapeHtml(o.note)}"` : ""}
               </small>
             </div>
@@ -5051,7 +5164,7 @@
 
     // Wajib mengunggah gambar untuk setiap menu baru
     if (!editId && !photoFile) {
-      setFieldError("menu-photo-file", "err-menu-photo", "Setiap menu wajib mengunggah foto produk (20 KB – 200 KB).");
+      setFieldError("menu-photo-file", "err-menu-photo", "Setiap menu wajib mengunggah foto produk (JPG/PNG/WEBP).");
       valid = false;
     }
 
@@ -5065,10 +5178,17 @@
       return;
     }
 
+    const saveBtn = document.getElementById("btn-save-menu");
+    const origSaveBtnText = saveBtn ? saveBtn.textContent : "";
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Mengunggah & Memproses...";
+    }
+
     try {
       let photoData = null;
       if (photoFile) {
-        photoData = await validateAndReadImage20to200KB(photoFile);
+        photoData = await uploadImageToStorage(photoFile, "products");
       }
 
       if (editId) {
@@ -5112,6 +5232,11 @@
     } catch (err) {
       setFieldError("menu-photo-file", "err-menu-photo", err.message);
       showToast(err.message, "error");
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = origSaveBtnText || "Simpan Menu ke Etalase";
+      }
     }
   }
 
@@ -5852,7 +5977,7 @@
     showToast("Profil stand dan informasi toko berhasil disimpan!");
   }
 
-  // Upload Foto Pedagang, Foto Toko & QRIS Stand wajib 20 KB – 200 KB
+  // Upload Foto Pedagang, Foto Toko & QRIS Stand ke Supabase Storage (folder: merchants)
   function bindMediaSlotUpload(inputId, previewId, dbColumnName, labelName) {
     const input = document.getElementById(inputId);
     if (!input) return;
@@ -5860,20 +5985,30 @@
       const file = input.files?.[0];
       const merchant = getActiveMerchant();
       if (!file || !merchant || !db) return;
+
+      const statusEl = input.parentElement?.querySelector("small");
+      const origStatusText = statusEl ? statusEl.textContent : "";
+      input.disabled = true;
+      if (statusEl) statusEl.textContent = "Mengunggah & Memproses...";
+
       try {
-        const dataUrl = await validateAndReadImage20to200KB(file);
+        const publicUrl = await uploadImageToStorage(file, "merchants");
         const { error } = await db
           .from("merchants")
-          .update({ [dbColumnName]: dataUrl })
+          .update({ [dbColumnName]: publicUrl })
           .eq("id", merchant.id);
         if (error) throw error;
 
-        document.getElementById(previewId).src = dataUrl;
+        const previewImg = document.getElementById(previewId);
+        if (previewImg) previewImg.src = publicUrl;
         await syncAllFromSupabase();
         showToast(`${labelName} berhasil diperbarui!`);
       } catch (err) {
         input.value = "";
         showToast(err.message, "error");
+      } finally {
+        input.disabled = false;
+        if (statusEl) statusEl.textContent = origStatusText;
       }
     });
   }
@@ -6099,12 +6234,71 @@
     }
   }
 
-  function openAdminPanelView(options = {}) {
+  function parseAdminRpcResult(data) {
+    const row = Array.isArray(data) ? data[0] : data;
+    if (typeof row === "boolean") {
+      return { valid: row, token: "", message: "" };
+    }
+    if (row && typeof row === "object") {
+      return {
+        valid: Boolean(row.valid),
+        token: row.token ? String(row.token) : "",
+        message: row.message ? String(row.message) : ""
+      };
+    }
+    return { valid: false, token: "", message: "" };
+  }
+
+  async function validateAdminSessionFromServer() {
+    const token = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (!token || !db) {
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      isAdminPanelUnlocked = false;
+      renderAdminPinGateState();
+      return false;
+    }
+    if (isAdminSessionValidating) return isAdminPanelUnlocked;
+    isAdminSessionValidating = true;
+
+    try {
+      const { data, error } = await db.rpc("fn_validate_admin_session", { p_token: token });
+      const res = error ? { valid: false } : parseAdminRpcResult(data);
+      if (res.valid) {
+        isAdminPanelUnlocked = true;
+        renderAdminPinGateState();
+        return true;
+      }
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      isAdminPanelUnlocked = false;
+      renderAdminPinGateState();
+      const pinInput = document.getElementById("admin-pin-input");
+      if (pinInput) pinInput.value = "";
+      setFieldError("admin-pin-input", "err-admin-pin", "");
+      setTimeout(() => pinInput?.focus(), 100);
+      return false;
+    } catch (_err) {
+      sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+      isAdminPanelUnlocked = false;
+      renderAdminPinGateState();
+      return false;
+    } finally {
+      isAdminSessionValidating = false;
+    }
+  }
+
+  async function openAdminPanelView(options = {}) {
+    const savedToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (!savedToken) {
+      isAdminPanelUnlocked = false;
+    }
     renderAdminPinGateState();
     switchMainView("view-admin", { skipHistory: options.skipHistory });
 
-    if (isAdminPanelUnlocked) {
-      loadAdminPanelData();
+    if (savedToken) {
+      const isValid = await validateAdminSessionFromServer();
+      if (isValid) {
+        loadAdminPanelData();
+      }
     } else {
       const pinInput = document.getElementById("admin-pin-input");
       if (pinInput) pinInput.value = "";
@@ -6113,11 +6307,22 @@
     }
   }
 
-  function lockAdminPanel() {
+  async function lockAdminPanel() {
+    const token = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
     isAdminPanelUnlocked = false;
     closeAdminQrisZoomModal();
     closeAdminResetPassModal();
     renderAdminPinGateState();
+
+    if (token && db) {
+      try {
+        await db.rpc("fn_logout_admin_session", { p_token: token });
+      } catch (_err) {
+        // Token lokal tetap sudah dihapus
+      }
+    }
+
     const pinInput = document.getElementById("admin-pin-input");
     if (pinInput) pinInput.value = "";
     setFieldError("admin-pin-input", "err-admin-pin", "");
@@ -6125,9 +6330,10 @@
     setTimeout(() => pinInput?.focus(), 100);
   }
 
-  function handleAdminPinSubmit(evt) {
+  async function handleAdminPinSubmit(evt) {
     evt.preventDefault();
     const pinInput = document.getElementById("admin-pin-input");
+    const submitBtn = document.getElementById("btn-admin-pin-submit");
     const enteredPin = String(pinInput?.value || "").trim();
     setFieldError("admin-pin-input", "err-admin-pin", "");
 
@@ -6136,18 +6342,50 @@
       return;
     }
 
-    if (enteredPin !== ADMIN_PIN_CODE) {
-      setFieldError("admin-pin-input", "err-admin-pin", "PIN Pengelola salah. Akses ditolak.");
-      showToast("PIN Pengelola tidak cocok!", "error");
-      pinInput?.select();
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
       return;
     }
 
-    isAdminPanelUnlocked = true;
-    document.getElementById("form-admin-pin")?.reset();
-    renderAdminPinGateState();
-    showToast("Akses diterima. Selamat datang di Admin Pengelola Kantin.");
-    loadAdminPanelData();
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Memverifikasi...";
+    }
+
+    try {
+      const { data, error } = await db.rpc("fn_verify_admin_pin", { p_pin: enteredPin });
+      if (error) {
+        const msg = error.message || "Gagal memverifikasi PIN di server.";
+        setFieldError("admin-pin-input", "err-admin-pin", msg);
+        showToast(msg, "error");
+        return;
+      }
+
+      const res = parseAdminRpcResult(data);
+      if (res.valid === true && res.token) {
+        sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, res.token);
+        isAdminPanelUnlocked = true;
+        document.getElementById("form-admin-pin")?.reset();
+        renderAdminPinGateState();
+        showToast("Akses diterima. Selamat datang di Admin Pengelola Kantin.");
+        loadAdminPanelData();
+      } else {
+        const errMsg = res.message || "PIN Pengelola salah. Akses ditolak.";
+        setFieldError("admin-pin-input", "err-admin-pin", errMsg);
+        showToast(errMsg, "error");
+        pinInput?.select();
+      }
+    } catch (err) {
+      const msg = err?.message || "Terjadi gangguan saat memverifikasi PIN.";
+      setFieldError("admin-pin-input", "err-admin-pin", msg);
+      showToast(msg, "error");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
+    }
   }
 
   async function loadAdminPanelData(options = {}) {
@@ -7009,9 +7247,12 @@
           const statusLabel = order.status || "Menunggu Konfirmasi";
           const statusCls = getAdminOrderStatusClass(statusLabel);
           const waTarget = formatWhatsAppTarget(order.wa);
+          const waCopyBtn = order.wa
+            ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(order.wa)}" title="Salin nomor WhatsApp">Salin</button>`
+            : "";
           const waHtml = waTarget
-            ? `<a href="https://wa.me/${waTarget}" target="_blank" rel="noopener noreferrer" class="admin-wa-inline">WA: ${escapeHtml(order.wa || "-")} &nearr;</a>`
-            : `<span class="admin-cell-sub">WA: ${escapeHtml(order.wa || "-")}</span>`;
+            ? `<div class="copyable-inline-group"><a href="https://wa.me/${waTarget}" target="_blank" rel="noopener noreferrer" class="admin-wa-inline">WA: ${escapeHtml(order.wa || "-")} &nearr;</a>${waCopyBtn}</div>`
+            : `<div class="copyable-inline-group"><span class="admin-cell-sub">WA: ${escapeHtml(order.wa || "-")}</span>${waCopyBtn}</div>`;
 
           const itemsHtml =
             items.length > 0
@@ -7030,7 +7271,10 @@
           return `
                   <tr>
                     <td>
-                      <span class="admin-order-id-pill">#${escapeHtml(order.id || "-")}</span>
+                      <div class="copyable-inline-group">
+                        <span class="admin-order-id-pill">#${escapeHtml(order.id || "-")}</span>
+                        ${order.id ? `<button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(order.id)}" title="Salin ID Pesanan">Salin</button>` : ""}
+                      </div>
                       <span class="admin-cell-sub">${escapeHtml(formatAdminOrderTimestamp(order))}</span>
                       ${order.pickup_time ? `<span class="admin-cell-sub">Ambil: ${escapeHtml(order.pickup_time)} WIB</span>` : ""}
                     </td>
@@ -7170,7 +7414,10 @@
                 <div class="admin-detail-row">
                   <span>Nomor WhatsApp</span>
                   <div class="admin-wa-row">
-                    <strong>${escapeHtml(m.phone || "-")}</strong>
+                    <span class="copyable-inline-group">
+                      <strong>${escapeHtml(m.phone || "-")}</strong>
+                      ${m.phone ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(m.phone)}" title="Salin nomor WhatsApp">Salin</button>` : ""}
+                    </span>
                     ${waButtonHtml}
                   </div>
                 </div>
@@ -7635,11 +7882,13 @@
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const previewUrl = await processTransferProofImage(file, 420, 0.72);
+        const previewUrl = await createLocalImagePreview(file, 460);
         document.getElementById("proof-preview-img").src = previewUrl;
         document.getElementById("proof-preview-wrap").style.display = "block";
         setFieldError("input-proof-file", "err-proof-file", "");
       } catch (err) {
+        e.target.value = "";
+        document.getElementById("proof-preview-wrap").style.display = "none";
         setFieldError("input-proof-file", "err-proof-file", err.message);
       }
     });
@@ -7750,7 +7999,7 @@
 
     document.getElementById("link-cp-forgot-password")?.addEventListener("click", () => {
       resetChangePasswordForm();
-      clearMerchantAwaySecurity();
+      clearMerchantIdleSecurity();
       setMerchantProfileMenuOpen(false);
       setMerchantSidebarOpen(false);
       setActiveMerchantSession(null);
@@ -7810,6 +8059,7 @@
       });
     });
 
+    document.getElementById("btn-merchant-lock-screen")?.addEventListener("click", lockMerchantScreenManual);
     document.getElementById("btn-merchant-logout")?.addEventListener("click", logoutMerchantPortal);
 
     const profileMenuBtn = document.getElementById("btn-merchant-profile-menu");
@@ -7830,6 +8080,7 @@
       switchMerchantSubtab("dashboard");
     });
 
+    document.getElementById("btn-dropdown-lock")?.addEventListener("click", lockMerchantScreenManual);
     document.getElementById("btn-dropdown-logout")?.addEventListener("click", logoutMerchantPortal);
 
     document.addEventListener("click", (evt) => {
@@ -7869,12 +8120,12 @@
       renderAtTheStockTable();
     });
 
-    // Validasi langsung saat pedagang memilih foto menu (20 KB - 200 KB)
+    // Pratinjau langsung saat pedagang memilih foto menu (otomatis dikompresi sebelum diunggah ke Storage)
     document.getElementById("menu-photo-file")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
-        const preview = await validateAndReadImage20to200KB(file);
+        const preview = await createLocalImagePreview(file, 480);
         document.getElementById("menu-photo-preview").src = preview;
         document.getElementById("menu-photo-preview-box").style.display = "block";
         setFieldError("menu-photo-file", "err-menu-photo", "");
@@ -8855,18 +9106,14 @@
     const isMerchantPortalStartup = isMerchantStartup && !isAuthHashOnStartup;
     const isAdminStartup = startupHash === "#admin-pengelola";
 
-    const expiredOnLoad = checkMerchantAwayExpiration({
+    const expiredOnLoad = checkMerchantIdleExpiration({
       redirectToGateway: false,
       skipHistory: true
     });
     if (expiredOnLoad && isMerchantStartup) {
       merchantExpiredNoticePending = true;
-    } else if (!expiredOnLoad && appState.currentMerchantId) {
-      if (isMerchantPortalStartup) {
-        clearMerchantAwaySecurity();
-      } else if (localStorage.getItem(MERCHANT_LEFT_AT_KEY)) {
-        startMerchantAwayCountdown();
-      }
+    } else if (!expiredOnLoad && appState.currentMerchantId && isMerchantPortalStartup) {
+      touchMerchantActivity(true);
     }
 
     const skipSplashForDirectPortal =

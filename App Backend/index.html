@@ -36,8 +36,8 @@
           localStorage.getItem("yupien_merchant_session") ||
           localStorage.getItem("yupien_active_merchant_id")
         );
-        var leftAt = Number(localStorage.getItem("merchant_left_at") || 0);
-        var isExpired = leftAt > 0 && Date.now() - leftAt > 10000;
+        var lastActiveAt = Number(localStorage.getItem("yupien_merchant_last_active") || 0);
+        var isExpired = lastActiveAt > 0 && Date.now() - lastActiveAt > 1500000;
 
         if (isMerchantPortalHash && hasSession && !isExpired) {
           document.documentElement.classList.add("merchant-authenticated");
@@ -572,7 +572,13 @@
               <div class="qris-details-column">
                 <div class="qris-pay-meta-card">
                   <span class="qris-pay-label">Total Nominal Transfer</span>
-                  <strong id="qris-modal-amount">Rp0</strong>
+                  <div class="qris-amount-row">
+                    <strong id="qris-modal-amount">Rp0</strong>
+                    <button type="button" id="btn-copy-qris-amount" class="btn-copy-inline" data-copy-text="0"
+                      title="Salin nominal transfer">
+                      Salin
+                    </button>
+                  </div>
                   <small id="qris-modal-buyer-info">Pemesan: -</small>
                 </div>
 
@@ -847,11 +853,11 @@
             </div>
 
             <div class="form-group">
-              <label for="reg-qris-file">Unggah Gambar QRIS Stand (Wajib 20 KB – 200 KB) <span
+              <label for="reg-qris-file">Unggah Gambar QRIS Stand (JPG/PNG/WEBP, Maks. 2MB) <span
                   class="req">*</span></label>
               <input type="file" id="reg-qris-file" class="input-file-control"
                 accept="image/png, image/jpeg, image/webp" required />
-              <small class="field-hint">Format JPG/PNG/WEBP dengan ukuran file antara 20 KB hingga 200 KB.</small>
+              <small class="field-hint">Format JPG/PNG/WEBP. Gambar dikompresi otomatis &amp; disimpan ke Storage.</small>
               <small class="field-error" id="err-reg-qris"></small>
             </div>
 
@@ -1188,6 +1194,9 @@
               Buka Halaman Pembeli &nearr;
             </button>
           </div>
+          <button type="button" id="btn-merchant-lock-screen" class="btn-lock-sidebar">
+            &#128274; Kunci Layar
+          </button>
           <button type="button" id="btn-merchant-logout" class="btn-logout-sidebar">
             &larr; Keluar / Logout
           </button>
@@ -1259,6 +1268,14 @@
                     <rect x="14" y="14" width="7" height="7" rx="1.8"></rect>
                   </svg>
                   <span>Dashboard</span>
+                </button>
+                <button type="button" id="btn-dropdown-lock" class="profile-dropdown-item" role="menuitem">
+                  <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                  <span>Kunci Layar</span>
                 </button>
                 <button type="button" id="btn-dropdown-logout" class="profile-dropdown-item is-danger" role="menuitem">
                   <svg class="dropdown-item-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1465,10 +1482,10 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="menu-photo-file">Foto Produk (Wajib 20 KB – 200 KB) <span class="req">*</span></label>
+                  <label for="menu-photo-file">Foto Produk (JPG/PNG/WEBP, Maks. 2MB) <span class="req">*</span></label>
                   <input type="file" id="menu-photo-file" class="input-file-control"
                     accept="image/png, image/jpeg, image/webp" />
-                  <small class="field-hint">Format JPG/PNG/WEBP, ukuran file wajib antara 20 KB sampai 200 KB.</small>
+                  <small class="field-hint">Format JPG/PNG/WEBP, dikompresi otomatis sebelum diunggah.</small>
                   <small class="field-error" id="err-menu-photo"></small>
                   <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
                     <img id="menu-photo-preview" src="" alt="Preview Menu" />
@@ -1603,14 +1620,13 @@
           </div>
         </div>
 
-        <!-- M-TAB 5: PROFIL TOKO, FOTO STAND & QRIS PEMBAYARAN (20-200 KB) -->
+        <!-- M-TAB 5: PROFIL TOKO, FOTO STAND & QRIS PEMBAYARAN -->
         <div id="m-tab-profile" class="merchant-subview">
           <div class="m-page-header">
             <div>
               <span class="breadcrumb-tiny">TENANT / PROFIL TOKO</span>
               <h2>Profil Toko, Foto Stand & QRIS</h2>
-              <p>Semua unggahan gambar (Foto Pedagang, Foto Toko, QRIS Stand) wajib berukuran <strong>20 KB – 200
-                  KB</strong>.</p>
+              <p>Semua unggahan gambar (Foto Pedagang, Foto Toko, QRIS Stand) akan <strong>dikompresi otomatis</strong> dan disimpan ke cloud storage.</p>
             </div>
           </div>
 
@@ -1692,14 +1708,14 @@
 
             <div class="white-panel-card">
               <h3>Media Toko & QRIS Pembayaran</h3>
-              <p class="muted-sub">Wajib format JPG/PNG/WEBP dengan ukuran file <strong>20 KB – 200 KB</strong>.</p>
+              <p class="muted-sub">Format JPG/PNG/WEBP (otomatis dikompresi, maks. 2 MB).</p>
 
               <div class="media-upload-stack">
                 <div class="media-slot-card">
                   <img id="prev-prof-owner" src="" alt="Foto Pedagang" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>Foto Pedagang</strong>
-                    <small>Ukuran file: 20 KB – 200 KB</small>
+                    <small>JPG/PNG/WEBP (kompresi otomatis)</small>
                     <input type="file" id="file-prof-owner" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
@@ -1708,7 +1724,7 @@
                   <img id="prev-prof-shop" src="" alt="Foto Toko" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>Foto Toko / Stand</strong>
-                    <small>Ukuran file: 20 KB – 200 KB</small>
+                    <small>JPG/PNG/WEBP (kompresi otomatis)</small>
                     <input type="file" id="file-prof-shop" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
@@ -1717,7 +1733,7 @@
                   <img id="prev-prof-qris" src="" alt="QRIS Stand" class="media-thumb" />
                   <div class="media-slot-info">
                     <strong>QRIS Pembayaran Stand</strong>
-                    <small>Ukuran file: 20 KB – 200 KB</small>
+                    <small>JPG/PNG/WEBP (kompresi otomatis)</small>
                     <input type="file" id="file-prof-qris" accept="image/png, image/jpeg, image/webp" />
                   </div>
                 </div>
