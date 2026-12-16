@@ -1282,16 +1282,22 @@
       { emoji: "🍰", highlight: "#FDF5F7", bg: "#F2D0D9", shade: "#CF8A9C", border: "#B56576" }
     ];
 
+    const MAX_POOL_SIZE = 45;
+    const INITIAL_BALL_COUNT = 20;
     const MAX_DT_SEC = 0.033;
+    const POP_SHRINK_SEC = 0.15;
+    const DRAG_THRESHOLD_SQ = 64; // 8px kuadrat untuk membedakan tap/klik vs drag/lempar
     const SLEEP_SPEED_THRESHOLD = 0.05;
     const SLEEP_SPEED_SQ = SLEEP_SPEED_THRESHOLD * SLEEP_SPEED_THRESHOLD;
     const SLEEP_ANGULAR_THRESHOLD = 0.002;
     const MAX_THROW_SPEED = 22;
 
-    let toys = [];
+    const toys = []; // Object Pool tetap (maks 45 bola, tidak pernah dihapus/dibuat ulang)
     let pops = [];
     let score = 0;
     let draggedToy = null;
+    let pointerDownPos = { x: 0, y: 0 };
+    let hasDragged = false;
     let lastPointer = { x: 0, y: 0 };
     let viewWidth = window.innerWidth;
     let viewHeight = window.innerHeight;
@@ -1500,9 +1506,10 @@
       ctx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
       updateCanvasRect();
 
-      // Pastikan bola tetap berada di dalam batas viewport & gambar ulang bila sedang idle
+      // Pastikan bola aktif tetap berada di dalam batas viewport & gambar ulang bila sedang idle
       for (let i = 0; i < toys.length; i++) {
         const t = toys[i];
+        if (!t.active) continue;
         if (t.x < t.radius) t.x = t.radius;
         else if (t.x > viewWidth - t.radius) t.x = Math.max(t.radius, viewWidth - t.radius);
         if (t.y < t.radius) t.y = t.radius;
@@ -1530,18 +1537,18 @@
       img.src = src;
     }
 
-    function createToy(x, y) {
-      const paletteIdx = Math.floor(Math.random() * foodPalette.length);
+    function createPooledToy(index) {
+      const paletteIdx = index % foodPalette.length;
       const pick = foodPalette[paletteIdx];
-      const radius = Math.round(26 + Math.random() * 12);
+      const radius = Math.round(26 + (index * 7 % 13));
       const toy = {
-        x: x ?? Math.random() * Math.max(viewWidth - 100, 120) + 50,
-        y: y ?? Math.random() * Math.max(viewHeight - 100, 120) + 50,
-        vx: (Math.random() - 0.5) * 4.2,
-        vy: (Math.random() - 0.5) * 4.2,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
         radius,
-        angle: Math.random() * Math.PI * 2,
-        vAngle: (Math.random() - 0.5) * 0.045,
+        angle: 0,
+        vAngle: 0,
         paletteIdx,
         emoji: pick.emoji,
         img: null,
@@ -1552,7 +1559,11 @@
         shade: pick.shade,
         border: pick.border,
         scale: 1,
-        sleeping: false,
+        active: false,
+        visible: false,
+        popping: false,
+        popProgress: 0,
+        sleeping: true,
         shellSprite: null,
         iconSprite: null,
         glossSprite: null
@@ -1564,14 +1575,59 @@
       return toy;
     }
 
-    function resetToys(count = 20) {
-      toys = [];
+    function initToyPool() {
+      if (toys.length > 0) return;
+      for (let i = 0; i < MAX_POOL_SIZE; i++) {
+        toys.push(createPooledToy(i));
+      }
+    }
+
+    function activatePooledToy(t, x, y) {
+      const minX = t.radius + 16;
+      const maxX = Math.max(minX + 20, viewWidth - t.radius - 16);
+      const minY = t.radius + 16;
+      const maxY = Math.max(minY + 20, viewHeight - t.radius - 16);
+
+      t.x = x !== undefined ? Math.max(minX, Math.min(maxX, x)) : minX + Math.random() * (maxX - minX);
+      t.y = y !== undefined ? Math.max(minY, Math.min(maxY, y)) : minY + Math.random() * (maxY - minY);
+      t.vx = (Math.random() - 0.5) * 4.2;
+      t.vy = (Math.random() - 0.5) * 4.2;
+      t.angle = Math.random() * Math.PI * 2;
+      t.vAngle = (Math.random() - 0.5) * 0.045;
+      t.scale = 1;
+      t.active = true;
+      t.visible = true;
+      t.popping = false;
+      t.popProgress = 0;
+      t.sleeping = false;
+    }
+
+    function resetToys(count = INITIAL_BALL_COUNT) {
+      initToyPool();
+      draggedToy = null;
+      hasDragged = false;
       pops = [];
-      for (let i = 0; i < count; i++) {
-        toys.push(createToy());
+
+      const activeTarget = Math.min(count, toys.length);
+      for (let i = 0; i < toys.length; i++) {
+        const t = toys[i];
+        if (i < activeTarget) {
+          activatePooledToy(t);
+        } else {
+          t.active = false;
+          t.visible = false;
+          t.popping = false;
+          t.popProgress = 0;
+          t.vx = 0;
+          t.vy = 0;
+          t.vAngle = 0;
+          t.scale = 1;
+          t.sleeping = true;
+        }
       }
       score = 0;
       updateScoreDisplay();
+      renderFrame();
       startPlaygroundLoop();
     }
 
@@ -1599,15 +1655,17 @@
 
     function triggerShake(intensity = 1) {
       const power = Math.min(Math.max(intensity, 0.75), 1.75);
+      let wokeAny = false;
       for (let i = 0; i < toys.length; i++) {
         const t = toys[i];
-        if (t === draggedToy) continue;
+        if (!t.active || t === draggedToy) continue;
         t.vx = (Math.random() - 0.5) * 16 * power;
         t.vy = (-6 - Math.random() * 10) * power;
         t.vAngle = (Math.random() - 0.5) * 0.14 * power;
         t.sleeping = false;
+        wokeAny = true;
       }
-      startPlaygroundLoop();
+      if (wokeAny) startPlaygroundLoop();
 
       const shakeBtn = document.getElementById("btn-toy-shake");
       if (shakeBtn) {
@@ -1636,21 +1694,21 @@
       updateCanvasRect();
       const pos = getPointerPos(evt);
       lastPointer = pos;
+      pointerDownPos = pos;
+      hasDragged = false;
       for (let i = toys.length - 1; i >= 0; i--) {
         const t = toys[i];
+        if (!t.active || t.popping) continue;
         const dx = pos.x - t.x;
         const dy = pos.y - t.y;
         const hitR = t.radius + 8;
         // Squared distance tanpa Math.sqrt() untuk deteksi sentuh/klik bola
         if (dx * dx + dy * dy <= hitR * hitR) {
           draggedToy = t;
-          t.scale = 1.24;
+          t.scale = 1.12;
           t.vx = 0;
           t.vy = 0;
           wakeToy(t);
-          score += 1;
-          updateScoreDisplay();
-          spawnPopEffect(t.x, t.y, t.border);
           break;
         }
       }
@@ -1659,6 +1717,15 @@
     function handlePointerMove(evt) {
       if (!draggedToy) return;
       const pos = getPointerPos(evt);
+      if (!hasDragged) {
+        const mdx = pos.x - pointerDownPos.x;
+        const mdy = pos.y - pointerDownPos.y;
+        if (mdx * mdx + mdy * mdy <= DRAG_THRESHOLD_SQ) {
+          return;
+        }
+        hasDragged = true;
+        draggedToy.scale = 1.24;
+      }
       const rawVx = (pos.x - lastPointer.x) * 0.45;
       const rawVy = (pos.y - lastPointer.y) * 0.45;
       draggedToy.vx = Math.max(-MAX_THROW_SPEED, Math.min(MAX_THROW_SPEED, rawVx));
@@ -1671,17 +1738,34 @@
     }
 
     function handlePointerUp() {
-      if (draggedToy) {
-        draggedToy.scale = 1;
-        // Jika dilepas hampir diam, beri sedikit dorongan halus agar terasa responsif lalu tidur alami
-        if (draggedToy.vx * draggedToy.vx + draggedToy.vy * draggedToy.vy < SLEEP_SPEED_SQ) {
-          draggedToy.vx = (Math.random() - 0.5) * 1.4;
-          draggedToy.vy = (Math.random() - 0.5) * 1.4;
-        }
-        draggedToy.vAngle = Math.max(-0.15, Math.min(0.15, draggedToy.vx * 0.015));
-        wakeToy(draggedToy);
-        draggedToy = null;
+      if (!draggedToy) return;
+      const t = draggedToy;
+      draggedToy = null;
+
+      if (!hasDragged) {
+        // Klik / tap singkat: animasi mengecil cepat 150ms -> active=false, visible=false & Skor +1
+        t.active = false;
+        t.popping = true;
+        t.popProgress = 0;
+        t.vx = 0;
+        t.vy = 0;
+        t.vAngle = 0;
+        t.sleeping = false;
+        score += 1;
+        updateScoreDisplay();
+        spawnPopEffect(t.x, t.y, t.border);
+        startPlaygroundLoop();
+        return;
       }
+
+      hasDragged = false;
+      t.scale = 1;
+      if (t.vx * t.vx + t.vy * t.vy < SLEEP_SPEED_SQ) {
+        t.vx = (Math.random() - 0.5) * 1.4;
+        t.vy = (Math.random() - 0.5) * 1.4;
+      }
+      t.vAngle = Math.max(-0.15, Math.min(0.15, t.vx * 0.015));
+      wakeToy(t);
     }
 
     // --- Desktop: Deteksi Mouse Shake (gerakan kiri-kanan cepat) ---
@@ -1802,12 +1886,17 @@
     }
 
     document.getElementById("btn-toy-spawn")?.addEventListener("click", () => {
-      if (toys.length >= 45) {
+      let spawned = 0;
+      for (let i = 0; i < toys.length && spawned < 4; i++) {
+        const t = toys[i];
+        if (!t.active && !t.popping) {
+          activatePooledToy(t, viewWidth * 0.5 + (Math.random() - 0.5) * 260, 90);
+          spawned += 1;
+        }
+      }
+      if (spawned === 0) {
         showToast("Meja sudah penuh jajanan! Klik Reset jika ingin mulai ulang.", "warning");
         return;
-      }
-      for (let i = 0; i < 4; i++) {
-        toys.push(createToy(viewWidth * 0.5 + (Math.random() - 0.5) * 260, 90));
       }
       startPlaygroundLoop();
     });
@@ -1854,7 +1943,9 @@
     function renderFrame() {
       ctx.clearRect(0, 0, viewWidth, viewHeight);
       for (let i = 0; i < toys.length; i++) {
-        draw3DFoodSphere(toys[i]);
+        const t = toys[i];
+        if (!t.visible) continue;
+        draw3DFoodSphere(t);
       }
       for (let i = 0; i < pops.length; i++) {
         const p = pops[i];
@@ -1900,9 +1991,24 @@
 
       let activeBallCount = draggedToy ? 1 : 0;
 
-      // 1. Integrasi fisika & sleep/idle threshold (< 0.05)
+      // 1. Integrasi fisika, animasi menghilang 150ms, & sleep/idle threshold (< 0.05)
       for (let i = 0; i < toys.length; i++) {
         const t = toys[i];
+        if (t.popping) {
+          t.popProgress += dt / POP_SHRINK_SEC;
+          if (t.popProgress >= 1) {
+            t.popping = false;
+            t.visible = false;
+            t.scale = 0;
+            t.sleeping = true;
+          } else {
+            const ease = 1 - t.popProgress * t.popProgress;
+            t.scale = Math.max(0, 1.12 * ease);
+            activeBallCount += 1;
+          }
+          continue;
+        }
+        if (!t.active) continue;
         if (t === draggedToy || t.sleeping) continue;
 
         t.x += t.vx * dtFactor;
@@ -1940,12 +2046,14 @@
         }
       }
 
-      // 2. Deteksi tabrakan antar-bola dengan Squared Distance (tanpa Math.sqrt kecuali benar-benar bertumbukan)
+      // 2. Deteksi tabrakan antar-bola aktif dengan Squared Distance (tanpa Math.sqrt kecuali benar-benar bertumbukan)
       const count = toys.length;
       for (let i = 0; i < count; i++) {
         const a = toys[i];
+        if (!a.active) continue;
         for (let j = i + 1; j < count; j++) {
           const b = toys[j];
+          if (!b.active) continue;
           if (a.sleeping && b.sleeping && a !== draggedToy && b !== draggedToy) continue;
 
           const dx = b.x - a.x;
@@ -2031,11 +2139,11 @@
     syncLandingPlaygroundLoop = function () {
       if (isLandingActive() && isPageVisible()) {
         resizeCanvas();
-        // Bangunkan atau lanjutkan render hanya bila masih ada bola bergerak/partikel aktif
+        // Lanjutkan render hanya bila masih ada bola aktif bergerak, efek mengecil, atau partikel pop
         const hasActive =
           Boolean(draggedToy) ||
           pops.length > 0 ||
-          toys.some((t) => !t.sleeping);
+          toys.some((t) => t.popping || (t.active && !t.sleeping));
         if (hasActive) {
           startPlaygroundLoop();
         }
