@@ -5082,16 +5082,16 @@
       const rows =
         rollupEntries.length > 0
           ? rollupEntries
-              .map(
-                ([tgl, info]) => `
+            .map(
+              ([tgl, info]) => `
           <tr>
             <td>${escapeHtml(tgl)}</td>
             <td>${info.count} pesanan</td>
             <td><strong>${formatRupiah(info.sum)}</strong></td>
           </tr>
         `
-              )
-              .join("")
+            )
+            .join("")
           : `<tr><td colspan="3" class="empty-muted">Belum ada transaksi valid pada periode ${escapeHtml(periodSpec.rangeLabel)}.</td></tr>`;
 
       rollupBody.innerHTML =
@@ -6226,8 +6226,8 @@
             </thead>
             <tbody>
               ${merchantRows
-                .map(
-                  (row) => `
+          .map(
+            (row) => `
                   <tr>
                     <td>
                       <strong>${escapeHtml(row.shopName)}</strong>
@@ -6238,8 +6238,8 @@
                     <td class="admin-num-col"><span class="admin-money-val">${formatRupiah(row.revenue)}</span></td>
                   </tr>
                 `
-                )
-                .join("")}
+          )
+          .join("")}
             </tbody>
           </table>
         </div>
@@ -6257,10 +6257,10 @@
       topMenusEl.innerHTML = `
         <div class="admin-top-menu-list">
           ${topMenuRows
-            .map((item, idx) => {
-              const rank = idx + 1;
-              const rankClass = rank <= 3 ? `rank-${rank}` : "";
-              return `
+          .map((item, idx) => {
+            const rank = idx + 1;
+            const rankClass = rank <= 3 ? `rank-${rank}` : "";
+            return `
                 <div class="admin-top-menu-row">
                   <span class="admin-rank-badge ${rankClass}">#${rank}</span>
                   <div class="admin-top-menu-info">
@@ -6273,8 +6273,8 @@
                   </div>
                 </div>
               `;
-            })
-            .join("")}
+          })
+          .join("")}
         </div>
       `;
     }
@@ -6408,12 +6408,12 @@
     const menuTableRows =
       topMenuRows.length > 0
         ? topMenuRows.map((item, idx) => [
-            `#${idx + 1}`,
-            item.name,
-            `${item.standName} (${item.area})`,
-            `${item.qty} porsi`,
-            formatRupiah(item.subtotal)
-          ])
+          `#${idx + 1}`,
+          item.name,
+          `${item.standName} (${item.area})`,
+          `${item.qty} porsi`,
+          formatRupiah(item.subtotal)
+        ])
         : [["-", "Belum ada menu terjual", "-", "0 porsi", "Rp0"]];
 
     doc.autoTable({
@@ -6508,13 +6508,13 @@
       ["Peringkat", "Nama Menu", "Nama Stand", "Area", "Porsi Terjual", "Subtotal Omzet (Rp)"],
       ...(topMenuRows.length > 0
         ? topMenuRows.map((item, idx) => [
-            `#${idx + 1}`,
-            item.name,
-            item.standName,
-            item.area,
-            item.qty,
-            item.subtotal
-          ])
+          `#${idx + 1}`,
+          item.name,
+          item.standName,
+          item.area,
+          item.qty,
+          item.subtotal
+        ])
         : [["-", "Belum ada menu terjual", "-", "-", 0, 0]])
     ];
     const wsTopMenu = XLSX.utils.aoa_to_sheet(topMenuAoa);
@@ -6621,33 +6621,33 @@
           </thead>
           <tbody>
             ${filtered
-              .map((order) => {
-                const m = merchantMap.get(order.merchant_id);
-                const standName = m?.shop_name || order.merchant_id || "Stand Tidak Dikenal";
-                const standMeta = m ? `${formatCampusAreaLabel(m.area)} • ${m.lapak || "-"}` : "-";
-                const items = normalizeAdminOrderItems(order.items);
-                const statusLabel = order.status || "Menunggu Konfirmasi";
-                const statusCls = getAdminOrderStatusClass(statusLabel);
-                const waTarget = formatWhatsAppTarget(order.wa);
-                const waHtml = waTarget
-                  ? `<a href="https://wa.me/${waTarget}" target="_blank" rel="noopener noreferrer" class="admin-wa-inline">WA: ${escapeHtml(order.wa || "-")} &nearr;</a>`
-                  : `<span class="admin-cell-sub">WA: ${escapeHtml(order.wa || "-")}</span>`;
+        .map((order) => {
+          const m = merchantMap.get(order.merchant_id);
+          const standName = m?.shop_name || order.merchant_id || "Stand Tidak Dikenal";
+          const standMeta = m ? `${formatCampusAreaLabel(m.area)} • ${m.lapak || "-"}` : "-";
+          const items = normalizeAdminOrderItems(order.items);
+          const statusLabel = order.status || "Menunggu Konfirmasi";
+          const statusCls = getAdminOrderStatusClass(statusLabel);
+          const waTarget = formatWhatsAppTarget(order.wa);
+          const waHtml = waTarget
+            ? `<a href="https://wa.me/${waTarget}" target="_blank" rel="noopener noreferrer" class="admin-wa-inline">WA: ${escapeHtml(order.wa || "-")} &nearr;</a>`
+            : `<span class="admin-cell-sub">WA: ${escapeHtml(order.wa || "-")}</span>`;
 
-                const itemsHtml =
-                  items.length > 0
-                    ? items
-                        .map(
-                          (it) =>
-                            `<div class="admin-order-item-line"><span class="admin-order-item-qty">${it.qty}&times;</span> ${escapeHtml(it.name)}</div>`
-                        )
-                        .join("")
-                    : `<span class="admin-cell-sub">-</span>`;
+          const itemsHtml =
+            items.length > 0
+              ? items
+                .map(
+                  (it) =>
+                    `<div class="admin-order-item-line"><span class="admin-order-item-qty">${it.qty}&times;</span> ${escapeHtml(it.name)}</div>`
+                )
+                .join("")
+              : `<span class="admin-cell-sub">-</span>`;
 
-                const noteHtml = order.note
-                  ? `<div class="admin-order-note">Catatan: "${escapeHtml(order.note)}"</div>`
-                  : "";
+          const noteHtml = order.note
+            ? `<div class="admin-order-note">Catatan: "${escapeHtml(order.note)}"</div>`
+            : "";
 
-                return `
+          return `
                   <tr>
                     <td>
                       <span class="admin-order-id-pill">#${escapeHtml(order.id || "-")}</span>
@@ -6677,8 +6677,8 @@
                     </td>
                   </tr>
                 `;
-              })
-              .join("")}
+        })
+        .join("")}
           </tbody>
         </table>
       </div>
