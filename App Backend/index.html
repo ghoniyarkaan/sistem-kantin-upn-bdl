@@ -1215,7 +1215,7 @@
           </div>
           <div class="sidebar-help-box">
             <strong>Cek Etalase Pembeli</strong>
-            <p>Lihat tampilan stand & menu Anda di halaman mahasiswa.</p>
+            <p>Lihat tampilan stand &amp; menu Anda di halaman pembeli.</p>
             <button type="button" id="btn-merchant-preview-buyer" class="btn-link-green">
               Buka Halaman Pembeli &nearr;
             </button>
@@ -1258,6 +1258,11 @@
 
           <div class="topbar-right-info">
             <span id="topbar-date-label" class="topbar-date" aria-readonly="true"></span>
+            <button type="button" id="btn-merchant-sound-toggle" class="sound-pill-btn is-on"
+              aria-pressed="true" title="Aktifkan atau matikan suara notifikasi pesanan baru">
+              <span class="sound-ico" aria-hidden="true">&#128276;</span>
+              <span id="merchant-sound-toggle-text">Suara: Aktif</span>
+            </button>
             <button type="button" id="btn-topbar-status-toggle" class="status-pill-btn open">
               <span class="status-dot"></span>
               <span id="topbar-shop-status-text">Toko Buka</span>
@@ -1317,6 +1322,18 @@
           </div>
         </header>
 
+        <!-- BANNER NOTIFIKASI REALTIME PESANAN BARU -->
+        <div id="merchant-realtime-banner" class="merchant-realtime-banner" hidden role="status" aria-live="polite">
+          <div class="merchant-realtime-banner-left">
+            <span class="merchant-realtime-dot" aria-hidden="true"></span>
+            <span id="merchant-realtime-banner-text">Pesanan baru masuk!</span>
+          </div>
+          <div class="merchant-realtime-banner-actions">
+            <button type="button" id="btn-realtime-open-orders" class="btn-primary btn-sm">Lihat Pesanan &rarr;</button>
+            <button type="button" id="btn-realtime-dismiss" class="btn-soft btn-sm" aria-label="Tutup notifikasi">&times;</button>
+          </div>
+        </div>
+
         <!-- M-TAB 1: DASHBOARD PEDAGANG -->
         <div id="m-tab-dashboard" class="merchant-subview active">
           <div class="m-page-header">
@@ -1344,7 +1361,7 @@
             <div class="kpi-card">
               <span>Pesanan Selesai</span>
               <strong id="kpi-done-orders">0</strong>
-              <small>Sudah diambil mahasiswa</small>
+              <small>Sudah diambil pembeli</small>
             </div>
             <div class="kpi-card kpi-card-dark">
               <span>Pendapatan Terverifikasi</span>
@@ -1353,7 +1370,7 @@
             </div>
           </div>
 
-          <div class="dashboard-mid-grid">
+          <div class="dashboard-mid-grid" id="dashboard-mid-grid">
             <div class="white-panel-card">
               <div class="panel-card-head">
                 <div>
@@ -1365,15 +1382,14 @@
               <div id="weekly-bar-chart" class="bar-chart-area"></div>
             </div>
 
-            <div class="sage-highlight-card">
+            <div class="sage-highlight-card" id="merchant-onboarding-card">
               <span class="yellow-tag">LANGKAH AWAL TENANT</span>
-              <h3>Lengkapi Menu & Foto Produk</h3>
+              <h3>Lengkapi Menu &amp; Foto Produk</h3>
               <p>
-                Setiap menu wajib memiliki foto produk (ukuran <strong>20 KB – 200 KB</strong>) agar
-                tampil menarik di halaman pembeli.
+                Tambahkan menu pertama beserta foto produknya agar stand Anda langsung bisa dipesan oleh pembeli.
               </p>
               <button type="button" id="btn-dash-to-menu" class="btn-primary">
-                Kelola Menu Sekarang &rarr;
+                + Tambah Menu Pertama &rarr;
               </button>
             </div>
           </div>
@@ -1387,7 +1403,7 @@
               <table class="clean-table">
                 <thead>
                   <tr>
-                    <th>ID / Mahasiswa</th>
+                    <th>ID / Pembeli</th>
                     <th>Menu Dipesan</th>
                     <th>Jam Ambil</th>
                     <th>Total</th>
@@ -1429,104 +1445,43 @@
             </div>
           </div>
 
-          <div id="merchant-incoming-list" class="incoming-orders-stack"></div>
-        </div>
-
-        <!-- M-TAB 3: KELOLA MENU & AT THE STOCK -->
-        <div id="m-tab-menu" class="merchant-subview">
-          <div class="m-page-header">
-            <div>
-              <span class="breadcrumb-tiny">TENANT / KELOLA MENU</span>
-              <h2>Kelola Menu & Pengaturan Stok</h2>
-              <p>Setiap menu wajib mengunggah foto produk berukuran <strong>20 KB – 200 KB</strong>.</p>
+          <div class="orders-catalog-filter-bar" id="merchant-orders-catalog-filter" aria-label="Filter kategori dan menu pesanan">
+            <div class="orders-cat-chips-scroll" id="merchant-order-category-pills" role="tablist" aria-label="Filter kategori menu">
+              <button type="button" class="orders-cat-chip active" data-ocat="ALL" aria-selected="true">Semua Menu</button>
             </div>
-            <div class="menu-sub-tabs">
-              <button type="button" id="btn-sub-menu-list" class="sub-tab-btn active">Daftar & Tambah Menu</button>
-              <button type="button" id="btn-sub-at-stock" class="sub-tab-btn">At The Stock (Stok Cepat)</button>
+            <div class="orders-menu-select-wrap">
+              <select id="merchant-order-menu-select" class="input-control orders-menu-select" aria-label="Filter berdasarkan menu spesifik">
+                <option value="ALL">Semua Item Menu</option>
+              </select>
             </div>
           </div>
 
-          <div id="panel-menu-crud" class="menu-crud-grid">
-            <div class="white-panel-card">
-              <div class="panel-card-head">
-                <h3 id="menu-form-title">Tambah Menu Baru</h3>
-                <button type="button" id="btn-reset-menu-form" class="btn-link-danger" style="display: none;">
-                  Batal Edit
-                </button>
-              </div>
+          <div id="merchant-incoming-list" class="incoming-orders-stack"></div>
+        </div>
 
-              <form id="form-merchant-menu" novalidate autocomplete="off">
-                <input type="hidden" id="edit-menu-id" value="" />
-
-                <div class="form-group">
-                  <label for="menu-name">Nama Produk / Menu <span class="req">*</span></label>
-                  <input type="text" id="menu-name" class="input-control"
-                    placeholder="Contoh: Nasi Goreng Spesial / Es Teh Lemon" maxlength="60" required />
-                  <small class="field-error" id="err-menu-name"></small>
-                </div>
-
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label for="menu-category">Kategori <span class="req">*</span></label>
-                    <select id="menu-category" class="input-control" required>
-                      <option value="">-- Pilih Kategori --</option>
-                      <option value="Makanan">Makanan</option>
-                      <option value="Minuman">Minuman</option>
-                      <option value="Camilan">Camilan</option>
-                    </select>
-                    <small class="field-error" id="err-menu-category"></small>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="menu-price">Harga (Rp) <span class="req">*</span></label>
-                    <input type="number" id="menu-price" class="input-control" placeholder="Contoh: 15000" min="500"
-                      step="500" required />
-                    <small class="field-error" id="err-menu-price"></small>
-                  </div>
-                </div>
-
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label for="menu-stock">Stok Tersedia <span class="req">*</span></label>
-                    <input type="number" id="menu-stock" class="input-control" placeholder="Contoh: 20" min="0"
-                      required />
-                    <small class="field-error" id="err-menu-stock"></small>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="menu-max-order">Maks. Pemesanan / Transaksi <span class="req">*</span></label>
-                    <input type="number" id="menu-max-order" class="input-control" placeholder="Contoh: 5" min="1"
-                      required />
-                    <small class="field-error" id="err-menu-max"></small>
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label for="menu-note">Catatan / Deskripsi Produk</label>
-                  <textarea id="menu-note" class="input-control" rows="2" maxlength="160"
-                    placeholder="Contoh: Telur mata sapi, ayam suwir, kerupuk, dan lalapan."></textarea>
-                </div>
-
-                <div class="form-group">
-                  <label for="menu-photo-file">Foto Produk (JPG/PNG/WEBP, Maks. 2MB) <span class="req">*</span></label>
-                  <input type="file" id="menu-photo-file" class="input-file-control"
-                    accept="image/png, image/jpeg, image/webp" />
-                  <small class="field-hint">Format JPG/PNG/WEBP, dikompresi otomatis sebelum diunggah.</small>
-                  <small class="field-error" id="err-menu-photo"></small>
-                  <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
-                    <img id="menu-photo-preview" src="" alt="Preview Menu" />
-                  </div>
-                </div>
-
-                <button type="submit" id="btn-save-menu" class="btn-primary btn-block">
-                  Simpan Menu ke Etalase
-                </button>
-              </form>
+        <!-- M-TAB 3: KELOLA MENU & STOK (FULL-WIDTH + 1-KLIK STOK + MODAL MINIM KETIK) -->
+        <div id="m-tab-menu" class="merchant-subview">
+          <div class="m-page-header">
+            <div>
+              <span class="breadcrumb-tiny">TENANT / KELOLA MENU &amp; STOK</span>
+              <h2>Kelola Menu &amp; Kontrol Stok 1-Klik</h2>
+              <p>Atur stok langsung dengan tombol <strong>-5</strong>, <strong>+5</strong>, atau <strong>Habis</strong>, atau tambah menu baru secara cepat.</p>
             </div>
+            <div class="menu-header-actions">
+              <button type="button" id="btn-open-menu-modal" class="btn-primary btn-sm">
+                + Tambah Menu
+              </button>
+              <div class="menu-sub-tabs">
+                <button type="button" id="btn-sub-menu-list" class="sub-tab-btn active">Daftar Menu &amp; Stok</button>
+                <button type="button" id="btn-sub-at-stock" class="sub-tab-btn">At The Stock</button>
+              </div>
+            </div>
+          </div>
 
+          <div id="panel-menu-crud" class="menu-fullwidth-panel">
             <div class="white-panel-card">
               <div class="panel-card-head">
-                <h3>Daftar Menu Stand Anda</h3>
+                <h3>Daftar Menu &amp; Kontrol Stok Stand Anda</h3>
                 <span id="merchant-menu-count-chip" class="soft-chip">0 menu</span>
               </div>
               <div class="table-responsive">
@@ -1535,7 +1490,7 @@
                     <tr>
                       <th>Produk</th>
                       <th>Harga</th>
-                      <th>Stok</th>
+                      <th>Kontrol Stok (1-Klik)</th>
                       <th>Maks. Pesan</th>
                       <th>Aksi</th>
                     </tr>
@@ -1589,23 +1544,51 @@
             </div>
           </div>
 
-          <div class="white-panel-card merchant-period-bar" aria-label="Filter Periode Laporan Stand">
-            <div class="merchant-period-pills" role="tablist" aria-label="Pilih periode laporan">
-              <button type="button" class="merchant-period-btn" data-mperiod="daily" aria-selected="false">Harian</button>
-              <button type="button" class="merchant-period-btn" data-mperiod="weekly" aria-selected="false">Mingguan</button>
-              <button type="button" class="merchant-period-btn" data-mperiod="monthly" aria-selected="false">Bulanan</button>
-              <button type="button" class="merchant-period-btn active" data-mperiod="all" aria-selected="true">Semua</button>
+          <div class="white-panel-card olap-range-bar" aria-label="Rentang Waktu Analitik OLAP">
+            <div class="olap-range-left">
+              <strong class="olap-range-title">Analitik OLAP Stand</strong>
+              <span id="olap-rpc-status-badge" class="soft-chip">Rentang: 30 Hari Terakhir</span>
             </div>
-            <div class="merchant-period-date-controls">
-              <input type="date" id="merchant-history-date" class="input-control merchant-date-input"
-                aria-label="Pilih tanggal referensi laporan stand" />
-              <button type="button" id="btn-merchant-history-today" class="btn-soft btn-sm">Hari Ini</button>
+            <div class="olap-range-controls">
+              <div class="olap-days-pills" role="tablist" aria-label="Rentang hari OLAP">
+                <button type="button" class="olap-days-btn" data-olap-days="7" aria-selected="false">7 Hari</button>
+                <button type="button" class="olap-days-btn active" data-olap-days="30" aria-selected="true">30 Hari</button>
+                <button type="button" class="olap-days-btn" data-olap-days="90" aria-selected="false">90 Hari</button>
+              </div>
+              <button type="button" id="btn-refresh-olap" class="btn-soft btn-sm" title="Muat ulang analitik OLAP">
+                &#8635; Segarkan OLAP
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KARTU KPI OLAP -->
+          <div id="merchant-olap-kpi-grid" class="olap-kpi-grid">
+            <div class="olap-kpi-card is-accent">
+              <small>Total Omzet</small>
+              <strong id="olap-kpi-revenue">Rp0</strong>
+              <span id="olap-kpi-revenue-sub">Pesanan valid pada rentang terpilih</span>
+            </div>
+            <div class="olap-kpi-card">
+              <small>Pesanan Diproses / Selesai</small>
+              <strong id="olap-kpi-completed">0</strong>
+              <span id="olap-kpi-completed-sub">Transaksi terverifikasi</span>
+            </div>
+            <div class="olap-kpi-card">
+              <small>Rata-rata Transaksi</small>
+              <strong id="olap-kpi-avg">Rp0</strong>
+              <span id="olap-kpi-avg-sub">Nilai rata-rata per pesanan</span>
+            </div>
+            <div class="olap-kpi-card is-warn">
+              <small>Pesanan Ditolak</small>
+              <strong id="olap-kpi-rejected">0</strong>
+              <span id="olap-kpi-rejected-sub">Otomatis rollback stok</span>
             </div>
           </div>
 
           <div class="olap-two-col">
             <div class="white-panel-card">
-              <h3 id="merchant-rollup-title">Rekap Omzet &amp; Total (ROLLUP)</h3>
+              <h3 id="merchant-rollup-title">Omzet Harian &amp; Total (GROUP BY ROLLUP)</h3>
+              <div id="olap-daily-barchart" class="olap-barchart-wrap" aria-label="Grafik batang omzet harian"></div>
               <div class="table-responsive">
                 <table class="clean-table yellow-head-table">
                   <thead>
@@ -1626,7 +1609,91 @@
             </div>
           </div>
 
-          <div class="white-panel-card" style="margin-top: 20px;">
+          <!-- JAM AMBIL TERSIBUK & SEGMEN PEMBELI -->
+          <div class="olap-two-col" style="margin-top: 20px;">
+            <div class="white-panel-card">
+              <h3>Jam Ambil Tersibuk (Peak Hours)</h3>
+              <p class="muted-sub" style="margin-bottom: 12px;">Distribusi kepadatan pesanan berdasarkan slot jam pengambilan.</p>
+              <div id="olap-peak-hours-list" class="olap-bars-stack"></div>
+            </div>
+
+            <div class="white-panel-card">
+              <h3>Segmen Pembeli</h3>
+              <p class="muted-sub" style="margin-bottom: 12px;">Perbandingan pesanan dari Mahasiswa UPN, Dosen / Tendik, dan Umum.</p>
+              <div id="olap-segments-list" class="olap-bars-stack"></div>
+            </div>
+          </div>
+
+          <!-- AUDIT TRANSPARANSI: SCD TIPE 2 & LOG MUTASI STOK -->
+          <details class="white-panel-card olap-audit-collapsible" id="olap-audit-panel" style="margin-top: 20px;">
+            <summary class="olap-audit-summary">
+              <div>
+                <strong>Audit Harga &amp; Log Stok</strong>
+                <small>Klik untuk membuka riwayat perubahan harga (SCD2) dan log keluar-masuk stok.</small>
+              </div>
+              <span class="olap-audit-chevron" aria-hidden="true">&#9662;</span>
+            </summary>
+
+            <div class="olap-audit-body">
+              <div class="olap-audit-subtabs" role="tablist">
+                <button type="button" class="olap-audit-tab active" data-audit-tab="price" aria-selected="true">
+                  Riwayat Perubahan Harga (SCD Tipe 2)
+                </button>
+                <button type="button" class="olap-audit-tab" data-audit-tab="stock" aria-selected="false">
+                  Log Mutasi Stok
+                </button>
+              </div>
+
+              <div id="olap-audit-price-pane" class="olap-audit-pane active">
+                <div class="table-responsive">
+                  <table class="clean-table">
+                    <thead>
+                      <tr>
+                        <th>Menu</th>
+                        <th>Perubahan Harga</th>
+                        <th>Berlaku Mulai</th>
+                        <th>Status Versi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="olap-price-history-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="olap-audit-stock-pane" class="olap-audit-pane" hidden>
+                <div class="table-responsive">
+                  <table class="clean-table">
+                    <thead>
+                      <tr>
+                        <th>Waktu</th>
+                        <th>Menu</th>
+                        <th>Mutasi</th>
+                        <th>Stok Akhir</th>
+                        <th>Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="olap-stock-logs-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="white-panel-card merchant-period-bar" style="margin-top: 20px;" aria-label="Filter Periode Riwayat & Ekspor Stand">
+            <div class="merchant-period-pills" role="tablist" aria-label="Pilih periode laporan">
+              <button type="button" class="merchant-period-btn" data-mperiod="daily" aria-selected="false">Harian</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="weekly" aria-selected="false">Mingguan</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="monthly" aria-selected="false">Bulanan</button>
+              <button type="button" class="merchant-period-btn active" data-mperiod="all" aria-selected="true">Semua</button>
+            </div>
+            <div class="merchant-period-date-controls">
+              <input type="date" id="merchant-history-date" class="input-control merchant-date-input"
+                aria-label="Pilih tanggal referensi laporan stand" />
+              <button type="button" id="btn-merchant-history-today" class="btn-soft btn-sm">Hari Ini</button>
+            </div>
+          </div>
+
+          <div class="white-panel-card" style="margin-top: 14px;">
             <h3 id="merchant-history-table-title">Semua Riwayat Transaksi Stand Anda</h3>
             <div class="table-responsive">
               <table class="clean-table">
@@ -1634,7 +1701,7 @@
                   <tr>
                     <th>No. Transaksi</th>
                     <th>Waktu</th>
-                    <th>Mahasiswa (NPM)</th>
+                    <th>Pemesan</th>
                     <th>Item</th>
                     <th>Total</th>
                     <th>Status</th>
@@ -1658,78 +1725,88 @@
 
           <form id="form-merchant-profile" class="profile-layout-grid" novalidate>
             <div class="white-panel-card">
-              <h3>Informasi Toko & Pedagang</h3>
+              <h3>Informasi Utama Stand</h3>
 
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="prof-shop-name">Nama Warung / Stand <span class="req">*</span></label>
-                  <input type="text" id="prof-shop-name" class="input-control" required />
-                  <small class="field-error" id="err-prof-shop"></small>
-                </div>
-
-                <div class="form-group">
-                  <label for="prof-owner-name">Nama Pemilik (Owner) <span class="req">*</span></label>
-                  <input type="text" id="prof-owner-name" class="input-control" required />
-                  <small class="field-error" id="err-prof-owner"></small>
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="prof-shop-type">Jenis Toko <span class="req">*</span></label>
-                  <select id="prof-shop-type" class="input-control">
-                    <option value="Makanan">Makanan</option>
-                    <option value="Minuman">Minuman</option>
-                    <option value="Makanan & minuman">Makanan & minuman</option>
-                  </select>
-                </div>
-
-                <div class="form-group">
-                  <label for="prof-area">Area Kantin UPN <span class="req">*</span></label>
-                  <select id="prof-area" class="input-control">
-                    <option value="Kantin Pusat">Kantin Pusat</option>
-                    <option value="Kantin FP">Kantin FP</option>
-                    <option value="Kantin Asrama">Kantin Asrama</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="prof-lapak">Nomor Lapak <span class="req">*</span></label>
-                  <input type="text" id="prof-lapak" class="input-control" placeholder="Lapak A-04" required />
-                  <small class="field-error" id="err-prof-lapak"></small>
-                </div>
-
-                <div class="form-group">
-                  <label for="prof-phone">No. HP / WhatsApp Stand <span class="req">*</span></label>
-                  <input type="tel" id="prof-phone" class="input-control" inputmode="numeric" maxlength="14" required />
-                  <small class="field-error" id="err-prof-phone"></small>
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="prof-coord">Koordinat Lokasi (Lat, Lng)</label>
-                  <input type="text" id="prof-coord" class="input-control" placeholder="-7.3337, 112.7883" />
-                </div>
-
-                <div class="form-group">
-                  <label for="prof-sosmed">Sosial Media Toko (Opsional)</label>
-                  <input type="text" id="prof-sosmed" class="input-control" placeholder="@namastand.upn" />
-                </div>
+              <div class="form-group">
+                <label for="prof-shop-name">Nama Warung / Stand <span class="req">*</span></label>
+                <input type="text" id="prof-shop-name" class="input-control" required />
+                <small class="field-error" id="err-prof-shop"></small>
               </div>
 
               <div class="form-group">
-                <label for="prof-desc">Deskripsi Singkat Stand</label>
-                <input type="text" id="prof-desc" class="input-control"
-                  placeholder="Masakan rumahan hangat setiap hari." />
+                <label for="prof-phone">No. WhatsApp Stand <span class="req">*</span></label>
+                <input type="tel" id="prof-phone" class="input-control" inputmode="tel" maxlength="14" required />
+                <small class="field-error" id="err-prof-phone"></small>
               </div>
 
-              <div class="profile-form-actions">
+              <div class="profile-form-actions" style="margin-bottom: 16px;">
                 <button type="submit" class="btn-primary">Simpan Perubahan Profil</button>
-                <button type="button" id="btn-goto-change-password" class="btn-profile-outline">Ubah Password</button>
               </div>
+
+              <details class="profile-advanced-collapsible" id="profile-advanced-details">
+                <summary class="profile-advanced-summary">
+                  <span>Pengaturan Lanjutan &amp; Lokasi</span>
+                  <span class="olap-audit-chevron" aria-hidden="true">&#9662;</span>
+                </summary>
+
+                <div class="profile-advanced-body">
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="prof-owner-name">Nama Pemilik (Owner) <span class="req">*</span></label>
+                      <input type="text" id="prof-owner-name" class="input-control" required />
+                      <small class="field-error" id="err-prof-owner"></small>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="prof-shop-type">Jenis Toko <span class="req">*</span></label>
+                      <select id="prof-shop-type" class="input-control">
+                        <option value="Makanan">Makanan</option>
+                        <option value="Minuman">Minuman</option>
+                        <option value="Makanan & minuman">Makanan &amp; minuman</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="prof-area">Area Kantin UPN <span class="req">*</span></label>
+                      <select id="prof-area" class="input-control">
+                        <option value="Kantin Pusat">Kantin Pusat</option>
+                        <option value="Kantin FP">Kantin FP</option>
+                        <option value="Kantin Asrama">Kantin Asrama</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="prof-lapak">Nomor Lapak <span class="req">*</span></label>
+                      <input type="text" id="prof-lapak" class="input-control" placeholder="Lapak A-04" required />
+                      <small class="field-error" id="err-prof-lapak"></small>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="prof-coord">Koordinat Lokasi (Lat, Lng)</label>
+                      <input type="text" id="prof-coord" class="input-control" placeholder="-7.3337, 112.7883" />
+                    </div>
+
+                    <div class="form-group">
+                      <label for="prof-sosmed">Sosial Media Toko (Opsional)</label>
+                      <input type="text" id="prof-sosmed" class="input-control" placeholder="@namastand.upn" />
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="prof-desc">Deskripsi Singkat Stand</label>
+                    <input type="text" id="prof-desc" class="input-control"
+                      placeholder="Masakan rumahan hangat setiap hari." />
+                  </div>
+
+                  <div class="profile-form-actions">
+                    <button type="button" id="btn-goto-change-password" class="btn-profile-outline">Ubah Password</button>
+                  </div>
+                </div>
+              </details>
             </div>
 
             <div class="white-panel-card">
@@ -1877,11 +1954,157 @@
       <div class="modal-header">
         <div>
           <span class="eyebrow-badge">VERIFIKASI BUKTI QRIS</span>
-          <h3 id="receipt-modal-title">Bukti Transfer #ORD</h3>
+          <h3 id="receipt-modal-title">Bukti Transfer ORD</h3>
         </div>
         <button type="button" id="btn-close-receipt-modal" class="btn-icon-close">&times;</button>
       </div>
       <div class="modal-body" id="receipt-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT MENU MINIM KETIK (PEDAGANG) -->
+  <div id="modal-merchant-menu" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-badge">KELOLA ETALASE STAND</span>
+          <h3 id="menu-form-title">Tambah Menu Baru</h3>
+        </div>
+        <button type="button" id="btn-close-menu-modal" class="btn-icon-close" aria-label="Tutup form menu">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="form-merchant-menu" novalidate autocomplete="off">
+          <input type="hidden" id="edit-menu-id" value="" />
+          <input type="hidden" id="menu-category" value="Makanan" />
+
+          <div class="form-group">
+            <label for="menu-name">Nama Menu <span class="req">*</span></label>
+            <input type="text" id="menu-name" class="input-control"
+              placeholder="Contoh: Nasi Goreng / Es Teh" maxlength="60" required />
+            <small class="field-error" id="err-menu-name"></small>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>Kategori <span class="req">*</span></label>
+              <div class="menu-cat-toggle" role="radiogroup" aria-label="Pilih kategori menu">
+                <button type="button" class="menu-cat-pill active" data-mcat="Makanan" role="radio" aria-checked="true">Makanan</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Minuman" role="radio" aria-checked="false">Minuman</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Snack" role="radio" aria-checked="false">Snack</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Paket / Lainnya" role="radio" aria-checked="false">Paket / Lainnya</button>
+              </div>
+              <small class="field-error" id="err-menu-category"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="menu-price">Harga (Rp) <span class="req">*</span></label>
+              <input type="number" id="menu-price" class="input-control" placeholder="Contoh: 15000" min="500"
+                step="500" inputmode="numeric" required />
+              <small class="field-error" id="err-menu-price"></small>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="menu-stock">Stok Awal <span class="req">*</span></label>
+              <input type="number" id="menu-stock" class="input-control" value="20" min="0" inputmode="numeric" required />
+              <div class="menu-quick-chips">
+                <button type="button" class="menu-num-chip" data-chip-target="menu-stock" data-chip-val="10">10</button>
+                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-stock" data-chip-val="20">20</button>
+                <button type="button" class="menu-num-chip" data-chip-target="menu-stock" data-chip-val="50">50</button>
+              </div>
+              <small class="field-error" id="err-menu-stock"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="menu-max-order">Maks. Pesan <span class="req">*</span></label>
+              <input type="number" id="menu-max-order" class="input-control" value="5" min="1" inputmode="numeric" required />
+              <div class="menu-quick-chips">
+                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order" data-chip-val="3">3</button>
+                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-max-order" data-chip-val="5">5</button>
+                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order" data-chip-val="10">10</button>
+              </div>
+              <small class="field-error" id="err-menu-max"></small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="menu-photo-file">Foto Produk (JPG/PNG/WEBP) <span class="req">*</span></label>
+            <label for="menu-photo-file" class="menu-photo-tapzone">
+              <span class="menu-photo-tap-ico" aria-hidden="true">&#128247;</span>
+              <span class="menu-photo-tap-text">
+                <strong>Ketuk untuk pilih foto dari Galeri / Kamera</strong>
+                <small>Format JPG/PNG/WEBP &bull; Otomatis dikompresi ke Storage</small>
+              </span>
+              <input type="file" id="menu-photo-file" class="menu-photo-hidden-input"
+                accept="image/png, image/jpeg, image/webp" />
+            </label>
+            <small class="field-error" id="err-menu-photo"></small>
+            <div id="menu-photo-preview-box" class="mini-img-preview" style="display: none;">
+              <img id="menu-photo-preview" src="" alt="Preview Menu" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <button type="button" id="btn-toggle-menu-note" class="btn-link-green" style="margin-top: 0;">
+              + Tambah deskripsi (opsional)
+            </button>
+            <div id="menu-note-wrap" hidden style="margin-top: 8px;">
+              <textarea id="menu-note" class="input-control" rows="2" maxlength="160"
+                placeholder="Contoh: Telur mata sapi, ayam suwir, kerupuk, dan lalapan."></textarea>
+            </div>
+          </div>
+
+          <div class="modal-footer-actions">
+            <button type="button" id="btn-reset-menu-form" class="btn-soft">Batal</button>
+            <button type="submit" id="btn-save-menu" class="btn-primary">
+              Simpan Menu
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PENOLAKAN PESANAN 1-KLIK + AUTO-RESTOCK (PEDAGANG) -->
+  <div id="modal-merchant-reject" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-badge">TOLAK PESANAN &bull; AUTO-RESTOCK</span>
+          <h3 id="reject-modal-title">Tolak Pesanan</h3>
+        </div>
+        <button type="button" id="btn-close-reject-modal" class="btn-icon-close" aria-label="Tutup modal tolak">&times;</button>
+      </div>
+      <form id="form-merchant-reject" class="modal-body" novalidate>
+        <input type="hidden" id="reject-order-id" value="" />
+        <p class="muted-sub" style="margin-bottom: 12px;">
+          Klik langsung salah satu alasan cepat di bawah untuk menolak &amp; mengembalikan stok otomatis:
+        </p>
+
+        <div class="reject-quick-stack" role="group" aria-label="Pilihan cepat 1-klik penolakan">
+          <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Stok / bahan habis">
+            Stok / bahan habis &rarr;
+          </button>
+          <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Bukti transfer QRIS tidak valid">
+            Bukti transfer QRIS tidak valid &rarr;
+          </button>
+          <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Stand tutup lebih awal">
+            Stand tutup lebih awal &rarr;
+          </button>
+        </div>
+
+        <div class="reject-custom-row">
+          <input type="text" id="reject-reason-input" class="input-control" maxlength="160"
+            placeholder="Alasan lain (opsional)..." />
+          <button type="submit" id="btn-confirm-reject-order" class="btn-danger-solid btn-sm">Tolak</button>
+        </div>
+        <small class="field-error" id="err-reject-reason"></small>
+
+        <div class="modal-footer-actions" style="margin-top: 10px;">
+          <button type="button" id="btn-cancel-reject-modal" class="btn-soft btn-sm">Batal</button>
+        </div>
+      </form>
     </div>
   </div>
 

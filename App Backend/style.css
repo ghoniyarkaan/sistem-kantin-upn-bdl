@@ -8867,3 +8867,2344 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
     width: 100%;
   }
 }
+
+/* =========================================================
+   FASE 3: OLAP ANALYTICS, SCD TIPE 2, QUICK STOCK & NOTIF SUARA
+   ========================================================= */
+.sound-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(22, 63, 43, 0.22);
+  background: rgba(246, 250, 247, 0.92);
+  color: var(--forest-dark);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.sound-pill-btn:hover {
+  background: #e6f2ea;
+  border-color: rgba(22, 63, 43, 0.42);
+}
+
+.sound-pill-btn:active {
+  transform: scale(0.96);
+}
+
+.sound-pill-btn.is-off {
+  background: #f5f5f4;
+  border-color: #d6d3d1;
+  color: #57534e;
+}
+
+.merchant-realtime-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 24px 0;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.96) 0%, rgba(254, 243, 199, 0.92) 100%);
+  border: 1.5px solid rgba(200, 88, 39, 0.36);
+  box-shadow: 0 8px 22px rgba(200, 88, 39, 0.14);
+  color: #7c2d12;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.merchant-realtime-banner[hidden] {
+  display: none;
+}
+
+.merchant-realtime-banner-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.merchant-realtime-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c85827;
+  box-shadow: 0 0 0 4px rgba(200, 88, 39, 0.22);
+  flex-shrink: 0;
+}
+
+.merchant-realtime-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* OLAP Range & 4 KPI Cards */
+.olap-range-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 250, 247, 0.88) 100%);
+}
+
+.olap-range-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.olap-range-title {
+  font-size: 0.94rem;
+  color: var(--forest-dark);
+}
+
+.olap-range-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.olap-days-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #eff4f0;
+  border: 1px solid #d7e2da;
+}
+
+.olap-days-btn {
+  padding: 6px 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #365242;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.olap-days-btn:hover {
+  color: var(--forest-dark);
+}
+
+.olap-days-btn.active {
+  background: var(--forest-dark);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(22, 63, 43, 0.2);
+}
+
+.olap-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.olap-kpi-card {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(250, 248, 242, 0.9) 100%);
+  border: 1.5px solid #e4e0d5;
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 6px 18px rgba(19, 60, 41, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.olap-kpi-card small {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #5C6B62;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.olap-kpi-card strong {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--forest-dark);
+  line-height: 1.2;
+}
+
+.olap-kpi-card span {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.olap-kpi-card.is-accent {
+  background: linear-gradient(135deg, #163F2B 0%, #1f553a 100%);
+  border-color: #163F2B;
+}
+
+.olap-kpi-card.is-accent small,
+.olap-kpi-card.is-accent span {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.olap-kpi-card.is-accent strong {
+  color: #FFEA85;
+}
+
+.olap-kpi-card.is-warn strong {
+  color: #b91c1c;
+}
+
+/* Lightweight CSS Bar Chart (Omzet Harian) */
+.olap-barchart-wrap {
+  margin: 12px 0 16px;
+  padding: 14px 12px 10px;
+  border-radius: 14px;
+  background: #faf9f5;
+  border: 1px solid #e6e2d6;
+}
+
+.olap-barchart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 138px;
+  overflow-x: auto;
+  padding: 10px 4px 4px;
+}
+
+.olap-bar-col {
+  flex: 1 0 36px;
+  max-width: 64px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.olap-bar-val {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--forest-dark);
+  white-space: nowrap;
+}
+
+.olap-bar-track {
+  width: 100%;
+  max-width: 28px;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(22, 63, 43, 0.08);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.olap-bar-fill {
+  width: 100%;
+  border-radius: 8px 8px 3px 3px;
+  background: linear-gradient(180deg, #c85827 0%, #163F2B 100%);
+  min-height: 4px;
+  transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.olap-bar-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #5C6B62;
+  white-space: nowrap;
+}
+
+.olap-grand-total-row {
+  background: #DDF0C2 !important;
+  font-weight: 800;
+  color: #133C29;
+}
+
+.olap-grand-total-row td {
+  border-top: 2px solid rgba(22, 63, 43, 0.25);
+}
+
+/* Rank List Upgrade */
+.olap-rank-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #faf9f5;
+  border: 1px solid #e6e2d6;
+}
+
+.olap-rank-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.olap-rank-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #edf5ef;
+  color: var(--forest-dark);
+  flex-shrink: 0;
+}
+
+.olap-rank-num.rank-1 {
+  background: #fef08a;
+  color: #854d0e;
+}
+
+.olap-rank-num.rank-2 {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.olap-rank-num.rank-3 {
+  background: #fed7aa;
+  color: #9a3412;
+}
+
+.olap-rank-metrics {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.olap-rank-metrics strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--forest-dark);
+}
+
+.olap-rank-metrics small {
+  font-size: 0.74rem;
+  color: #5C6B62;
+  font-weight: 600;
+}
+
+/* Peak Hours & Segments Horizontal Bars */
+.olap-bars-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.olap-hbar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.olap-hbar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.olap-hbar-head strong {
+  color: var(--forest-dark);
+}
+
+.olap-hbar-head span {
+  color: #5C6B62;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.olap-hbar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: #edf2ee;
+  overflow: hidden;
+}
+
+.olap-hbar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #163F2B 0%, #5e9648 100%);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.olap-hbar-fill.is-orange {
+  background: linear-gradient(90deg, #c85827 0%, #f59e0b 100%);
+}
+
+/* Collapsible Audit Transparansi */
+.olap-audit-collapsible {
+  padding: 0;
+  overflow: hidden;
+}
+
+.olap-audit-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.olap-audit-summary::-webkit-details-marker {
+  display: none;
+}
+
+.olap-audit-summary strong {
+  display: block;
+  font-size: 0.98rem;
+  color: var(--forest-dark);
+}
+
+.olap-audit-summary small {
+  display: block;
+  font-size: 0.78rem;
+  color: #5C6B62;
+  margin-top: 2px;
+}
+
+.olap-audit-chevron {
+  font-size: 1rem;
+  color: var(--forest-dark);
+  transition: transform 0.22s ease;
+}
+
+.olap-audit-collapsible[open] .olap-audit-chevron {
+  transform: rotate(180deg);
+}
+
+.olap-audit-body {
+  padding: 0 20px 20px;
+  border-top: 1px solid #ece8dc;
+}
+
+.olap-audit-subtabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+
+.olap-audit-tab {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #d5ded8;
+  background: #f8faf8;
+  color: var(--forest-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.olap-audit-tab.active {
+  background: var(--forest-dark);
+  border-color: var(--forest-dark);
+  color: #ffffff;
+}
+
+.stock-delta-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.stock-delta-badge.is-plus {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.stock-delta-badge.is-minus {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Rejection Reason Modal & Box */
+.reject-reason-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reject-reason-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #fecaca;
+  background: #fff5f5;
+  color: #991b1b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.reject-reason-chip:hover,
+.reject-reason-chip.is-selected {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger-solid {
+  background: #dc2626;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.btn-danger-solid:hover {
+  background: #b91c1c;
+}
+
+.btn-danger-solid:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.order-rejection-box {
+  margin-top: 8px;
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+/* Quick Stock 1-Click Controls in Menu Table */
+.quick-stock-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.quick-stock-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.btn-qstock {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, transform 0.12s ease, opacity 0.16s ease;
+}
+
+.btn-qstock:active {
+  transform: scale(0.95);
+}
+
+.btn-qstock:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-qstock.is-empty-action {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.btn-qstock.is-empty-action:hover {
+  background: #fee2e2;
+}
+
+.btn-qstock.is-restock-action {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.btn-qstock.is-restock-action:hover {
+  background: #bbf7d0;
+}
+
+.btn-qstock.is-plus5 {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.btn-qstock.is-plus5:hover {
+  background: #dbeafe;
+}
+
+@media (max-width: 960px) {
+  .olap-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .olap-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .sound-pill-btn {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+  }
+  .merchant-realtime-banner {
+    margin: 10px 14px 0;
+  }
+}
+
+/* =========================================================
+   FASE 3 ZERO-TYPING UX: MODAL MENU, STOK 1-KLIK, PROFIL COLLAPSIBLE
+   ========================================================= */
+.dashboard-mid-grid.is-single-col {
+  grid-template-columns: 1fr;
+}
+
+.menu-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.menu-fullwidth-panel {
+  display: block;
+  width: 100%;
+}
+
+.quick-stock-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.quick-stock-count {
+  min-width: 64px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.btn-qstock.is-minus5 {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+.btn-qstock.is-minus5:hover {
+  background: #ffedd5;
+}
+
+.menu-cat-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.menu-cat-pill {
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid #d5ded8;
+  background: #f8faf8;
+  color: var(--text-main);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.menu-cat-pill.active {
+  background: var(--forest-dark);
+  border-color: var(--forest-dark);
+  color: #ffffff;
+}
+
+.menu-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.menu-num-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 63, 43, 0.22);
+  background: #f4f8f5;
+  color: var(--forest-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.menu-num-chip:hover,
+.menu-num-chip.is-selected {
+  background: var(--forest-dark);
+  border-color: var(--forest-dark);
+  color: #ffffff;
+}
+
+.reject-quick-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.reject-instant-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.reject-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reject-custom-row .input-control {
+  flex: 1;
+}
+
+.profile-advanced-collapsible {
+  border: 1.5px solid #e4e0d5;
+  border-radius: 14px;
+  background: #faf9f5;
+  overflow: hidden;
+}
+
+.profile-advanced-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--forest-dark);
+  cursor: pointer;
+  user-select: none;
+}
+
+.profile-advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.profile-advanced-collapsible[open] .olap-audit-chevron {
+  transform: rotate(180deg);
+}
+
+.profile-advanced-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid #e6e2d6;
+  background: #ffffff;
+}
+
+/* Kotak Sentuh Besar Upload Foto Menu (Ramah Galeri/Kamera HP) */
+.menu-photo-tapzone {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 2px dashed rgba(22, 63, 43, 0.32);
+  background: linear-gradient(135deg, #f6faf7 0%, #fffbf2 100%);
+  cursor: pointer;
+  margin-bottom: 4px !important;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+
+.menu-photo-tapzone:hover {
+  border-color: var(--forest-dark);
+  background: #edf5ef;
+}
+
+.menu-photo-tapzone:active {
+  transform: scale(0.99);
+}
+
+.menu-photo-tap-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 63, 43, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.menu-photo-tap-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-photo-tap-text strong {
+  font-size: 0.84rem;
+  color: var(--forest-dark);
+  line-height: 1.3;
+}
+
+.menu-photo-tap-text small {
+  font-size: 0.74rem;
+  color: #5C6B62;
+  font-weight: 500;
+}
+
+.menu-photo-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* =========================================================
+   FASE 3B: MOBILE MINIMALIS KONSISTEN DENGAN LAPTOP (<= 768px)
+   (Tetap pakai Hamburger + Sidebar Drawer, tanpa Bottom Nav)
+   ========================================================= */
+@media (max-width: 768px) {
+  #view-merchant,
+  #view-merchant .merchant-layout,
+  #view-merchant .merchant-main,
+  #view-merchant .merchant-subview {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  /* Background Portal Tenant Mobile Anti-Zoom:
+     Tampilkan gambar gedung utuh proporsional (100% auto) dengan fade halus ke warna dasar */
+  #view-merchant .merchant-main {
+    position: relative;
+    isolation: isolate;
+    padding: 0 14px 42px !important;
+    background-image: none !important;
+    background-attachment: scroll !important;
+    background-color: #f6f3ea;
+  }
+
+  #view-merchant .merchant-main::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100dvh;
+    z-index: -1;
+    pointer-events: none;
+    background-color: #f6f3ea;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(246, 243, 234, 0.24) 0px,
+        rgba(246, 243, 234, 0.38) calc(84px + 34vw),
+        rgba(246, 243, 234, 0.94) calc(84px + 50vw),
+        #f6f3ea calc(84px + 56vw)
+      ),
+      url("gedung-kantin.webp");
+    background-size: 100% 100%, 100% auto;
+    background-position: top center, top 84px center;
+    background-repeat: no-repeat, no-repeat;
+  }
+
+  #view-merchant .merchant-layout:has(.merchant-sidebar.sidebar-theme-dark) .merchant-main {
+    background-color: #13231c;
+  }
+
+  #view-merchant .merchant-layout:has(.merchant-sidebar.sidebar-theme-dark) .merchant-main::before {
+    background-color: #13231c;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(19, 35, 28, 0.42) 0px,
+        rgba(19, 35, 28, 0.62) calc(84px + 34vw),
+        rgba(19, 35, 28, 0.95) calc(84px + 50vw),
+        #13231c calc(84px + 56vw)
+      ),
+      url("gedung-kantin.webp");
+  }
+
+  /* Header Mobile 2 Baris Sejajar Rapi (Padding Horizontal Seragam 14px) */
+  #view-merchant .merchant-topbar {
+    display: flex;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    flex-wrap: nowrap !important;
+    margin: 0 -14px 18px !important;
+    padding: 10px 14px !important;
+    gap: 8px !important;
+  }
+
+  #view-merchant .topbar-left {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  #view-merchant .topbar-brand-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px !important;
+    margin-left: 0 !important;
+    flex-shrink: 0;
+  }
+
+  #view-merchant .merchant-hamburger-btn {
+    margin-left: 0 !important;
+    flex-shrink: 0;
+  }
+
+  #topbar-date-label {
+    display: none !important;
+  }
+
+  #view-merchant .topbar-portal-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.84rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  #view-merchant .topbar-right-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100%;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  #view-merchant .status-pill-btn {
+    padding: 5px 10px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #view-merchant .sound-pill-btn {
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #view-merchant .merchant-profile-menu-wrap {
+    flex: 0 1 auto !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #view-merchant .merchant-profile-chip {
+    width: auto !important;
+    max-width: 100%;
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #view-merchant .merchant-profile-chip img {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  #view-merchant .profile-chip-text {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  #view-merchant .profile-chip-text strong {
+    display: block;
+    font-size: 0.74rem;
+    max-width: 108px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #view-merchant .profile-chip-text small {
+    display: none;
+  }
+
+  /* Dashboard: 4 Kartu KPI menjadi Grid 2x2 */
+  #view-merchant .kpi-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  #view-merchant .kpi-card {
+    padding: 13px 12px;
+  }
+
+  #view-merchant .kpi-card strong {
+    font-size: 1.25rem;
+  }
+
+  /* Pesanan Masuk: ditangani oleh .incoming-acc-card & .incoming-actions-row di bawah */
+
+  /* Kelola Menu & Stok: Baris Tabel Menjadi Kartu Vertikal Bersih */
+  #panel-menu-crud .table-responsive {
+    overflow-x: visible;
+  }
+
+  #panel-menu-crud .clean-table thead {
+    display: none;
+  }
+
+  #panel-menu-crud .clean-table,
+  #panel-menu-crud .clean-table tbody,
+  #panel-menu-crud .clean-table tr,
+  #panel-menu-crud .clean-table td {
+    display: block;
+    width: 100%;
+  }
+
+  #panel-menu-crud .clean-table tr {
+    background: #faf9f5;
+    border: 1.5px solid #e6e2d6;
+    border-radius: 14px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  #panel-menu-crud .clean-table td {
+    padding: 5px 0;
+    border: none;
+  }
+
+  #panel-menu-crud .quick-stock-inline {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #panel-menu-crud .btn-qstock {
+    min-height: 40px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  #panel-menu-crud .btn-edit-menu,
+  #panel-menu-crud .btn-del-menu {
+    min-height: 42px;
+    flex: 1 1 0;
+    text-align: center;
+  }
+
+  /* Bottom Sheet Nyaman & Ringan untuk Modal Tambah Menu & Modal Tolak di HP */
+  #modal-merchant-menu,
+  #modal-merchant-reject {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(15, 28, 21, 0.56);
+    align-items: flex-end !important;
+    justify-content: center;
+    padding: 0 !important;
+  }
+
+  #modal-merchant-menu .modal-card,
+  #modal-merchant-reject .modal-card {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88dvh;
+    border-radius: 22px 22px 0 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  #modal-merchant-menu .modal-body,
+  #modal-merchant-reject .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #modal-merchant-receipt {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(15, 28, 21, 0.56);
+    padding: 12px;
+  }
+
+  #modal-merchant-receipt .modal-card {
+    width: calc(100% - 24px);
+    max-width: 100%;
+    max-height: 88dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #modal-merchant-receipt .modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* =========================================================
+   ACCORDION MINIMALIS PESANAN MASUK (DESKTOP & MOBILE)
+   ========================================================= */
+.incoming-card.incoming-acc-card {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1.5px solid #e4e0d5;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(19, 60, 41, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.incoming-card.incoming-acc-card.is-open {
+  border-color: rgba(22, 63, 43, 0.34);
+  box-shadow: 0 10px 26px rgba(19, 60, 41, 0.08);
+}
+
+.incoming-acc-trigger {
+  width: 100%;
+  min-height: 54px;
+  padding: 13px 18px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.16s ease;
+}
+
+.incoming-acc-trigger:hover {
+  background: #f8faf8;
+}
+
+.incoming-acc-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.incoming-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.incoming-status-dot.st-wait {
+  background: #eab308;
+  box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.2);
+}
+
+.incoming-status-dot.st-prep {
+  background: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+.incoming-status-dot.st-done {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+}
+
+.incoming-status-dot.st-reject {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+.incoming-acc-name {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--forest-dark);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.incoming-acc-chevron {
+  font-size: 1rem;
+  color: #5C6B62;
+  flex-shrink: 0;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
+}
+
+.incoming-acc-card.is-open .incoming-acc-chevron {
+  transform: rotate(180deg);
+  color: var(--forest-dark);
+}
+
+.incoming-acc-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+  transform: translateZ(0);
+}
+
+.incoming-acc-card.is-open .incoming-acc-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.incoming-acc-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.incoming-acc-content {
+  padding: 14px 18px 18px;
+  border-top: 1px solid #ece8dc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.incoming-row-id-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.incoming-order-code {
+  font-size: 0.92rem;
+  color: var(--forest-dark);
+}
+
+.incoming-row-identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.incoming-cat-subpill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f5f5f4;
+  border: 1px solid #e7e5e4;
+  color: #57534e;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.incoming-row-menus {
+  background: #faf9f5;
+  border: 1px solid #ece8dc;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.incoming-menu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.incoming-menu-li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.incoming-order-note-box {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.8rem;
+}
+
+.incoming-row-meta {
+  font-size: 0.84rem;
+  color: #4b5c52;
+  line-height: 1.45;
+}
+
+.incoming-row-meta strong {
+  color: var(--forest-dark);
+}
+
+.incoming-row-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid #ece8dc;
+  border-bottom: 1px solid #ece8dc;
+}
+
+.incoming-row-total span {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #5C6B62;
+}
+
+.incoming-row-total strong {
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--forest-dark);
+}
+
+.incoming-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.incoming-actions-row > button,
+.incoming-actions-row > a {
+  width: 100% !important;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 768px) {
+  .incoming-acc-trigger {
+    min-height: 52px;
+    padding: 12px 14px;
+  }
+
+  .incoming-acc-content {
+    padding: 12px 14px 16px;
+  }
+
+  .incoming-actions-row > button,
+  .incoming-actions-row > a {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+  }
+}
+
+/* =========================================================
+   RIWAYAT TRANSAKSI & TABEL OLAP MOBILE RINGKAS (<= 768px)
+   ========================================================= */
+.ht-buyer-wa {
+  color: #5C6B62;
+  font-size: 0.78rem;
+}
+
+.olap-old-price {
+  color: #6b7280;
+  text-decoration: line-through;
+}
+
+@media (max-width: 768px) {
+  /* 1. Semua Riwayat Transaksi Stand Anda -> Daftar Kartu Vertikal Ringkas */
+  #m-tab-history .table-responsive:has(#history-transactions-tbody) {
+    overflow-x: visible;
+  }
+
+  #m-tab-history table:has(#history-transactions-tbody) thead {
+    display: none;
+  }
+
+  #m-tab-history table:has(#history-transactions-tbody),
+  #m-tab-history #history-transactions-tbody {
+    display: block;
+    width: 100%;
+  }
+
+  #m-tab-history #history-transactions-tbody tr.history-tx-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id status"
+      "buyer buyer"
+      "time time"
+      "items items"
+      "total total";
+    gap: 5px 10px;
+    padding: 13px 14px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    border: 1.5px solid #e4e0d5;
+    background: #faf9f5;
+    box-shadow: 0 3px 10px rgba(19, 60, 41, 0.04);
+  }
+
+  #m-tab-history #history-transactions-tbody tr.history-tx-row td {
+    display: block;
+    border: none;
+    padding: 0;
+    min-width: 0;
+  }
+
+  /* Baris 1: Kode Transaksi kiri + Badge Status kanan */
+  #m-tab-history #history-transactions-tbody td.ht-col-id {
+    grid-area: id;
+    align-self: center;
+    font-size: 0.9rem;
+    color: var(--forest-dark);
+  }
+
+  #m-tab-history #history-transactions-tbody td.ht-col-status {
+    grid-area: status;
+    align-self: center;
+    text-align: right;
+  }
+
+  /* Baris 2: Nama Pembeli (+ NPM kecil) & Waktu */
+  #m-tab-history #history-transactions-tbody td.ht-col-buyer {
+    grid-area: buyer;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-top: 2px;
+  }
+
+  #m-tab-history #history-transactions-tbody td.ht-col-time {
+    grid-area: time;
+    font-size: 0.76rem;
+    color: #5C6B62;
+  }
+
+  /* Baris 3: Rincian Item ringkas */
+  #m-tab-history #history-transactions-tbody td.ht-col-items {
+    grid-area: items;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid #ece8dc;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-top: 3px;
+    word-break: break-word;
+  }
+
+  /* Baris 4: Footer Kartu — Label Total kiri & Nominal tebal kanan */
+  #m-tab-history #history-transactions-tbody td.ht-col-total {
+    grid-area: total;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px dashed rgba(22, 63, 43, 0.16);
+    font-size: 0.95rem;
+    color: var(--forest-dark);
+  }
+
+  #m-tab-history #history-transactions-tbody td.ht-col-total::before {
+    content: "Total";
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #5C6B62;
+  }
+
+  #m-tab-history #history-transactions-tbody tr:not(.history-tx-row),
+  #m-tab-history #history-transactions-tbody tr:not(.history-tx-row) td {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 14px 8px;
+  }
+
+  /* 2. Tabel Rekap Omzet (ROLLUP) Mobile: Rapi tanpa meluber */
+  #m-tab-history table:has(#olap-rollup-tbody) {
+    width: 100%;
+    table-layout: auto;
+  }
+
+  #m-tab-history table:has(#olap-rollup-tbody) th,
+  #m-tab-history table:has(#olap-rollup-tbody) td {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    vertical-align: middle;
+  }
+
+  #m-tab-history table:has(#olap-rollup-tbody) th:nth-child(2),
+  #m-tab-history table:has(#olap-rollup-tbody) td:nth-child(2) {
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  #m-tab-history table:has(#olap-rollup-tbody) th:nth-child(3),
+  #m-tab-history table:has(#olap-rollup-tbody) td:nth-child(3) {
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  /* 3. Peringkat Menu Terlaris (RANK) Mobile: Anti tabrakan teks */
+  #olap-rank-list .olap-rank-card {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  #olap-rank-list .olap-rank-left {
+    min-width: 0;
+    flex: 1;
+  }
+
+  #olap-rank-list .olap-rank-left strong {
+    font-size: 0.84rem;
+    word-break: break-word;
+  }
+
+  #olap-rank-list .olap-rank-metrics {
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  /* 4. Audit Harga (SCD2) & Log Stok Mobile -> Kartu Vertikal Bebas Overflow */
+  #olap-audit-panel .table-responsive {
+    overflow-x: visible;
+  }
+
+  #olap-audit-panel table thead {
+    display: none;
+  }
+
+  #olap-audit-panel table,
+  #olap-audit-panel tbody {
+    display: block;
+    width: 100%;
+  }
+
+  #olap-audit-panel tr.audit-mobile-card-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 12px;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    border: 1px solid #e4e0d5;
+    background: #faf9f5;
+  }
+
+  #olap-audit-panel tr.audit-mobile-card-row td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 0;
+    border: none;
+    font-size: 0.8rem;
+    text-align: right;
+    word-break: break-word;
+  }
+
+  #olap-audit-panel tr.audit-mobile-card-row td::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #5C6B62;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  #olap-audit-panel tr:not(.audit-mobile-card-row),
+  #olap-audit-panel tr:not(.audit-mobile-card-row) td {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 12px 6px;
+  }
+}
+
+/* =========================================================
+   AUDIT KONTRAS TEMA GELAP PORTAL TENANT (MANUAL & AUTO)
+   Cakupan: 5 Tab Portal Tenant + Seluruh Modal / Bottom Sheet
+   ========================================================= */
+#view-merchant.merchant-theme-dark .merchant-main {
+  background-color: #111e18;
+  background-image:
+    linear-gradient(180deg, rgba(17, 30, 24, 0.72) 0%, rgba(17, 30, 24, 0.86) 100%),
+    url("gedung-kantin.webp");
+  color: #F8FAFC;
+}
+
+#view-merchant.merchant-theme-dark .m-page-header h2 {
+  color: #F8FAFC !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+#view-merchant.merchant-theme-dark .m-page-header .breadcrumb-tiny {
+  color: #FDE68A !important;
+}
+
+#view-merchant.merchant-theme-dark .m-page-header p,
+#view-merchant.merchant-theme-dark .m-page-header p strong {
+  color: #E2E8F0 !important;
+}
+
+/* Panel & Kartu Utama */
+#view-merchant.merchant-theme-dark .white-panel-card,
+#view-merchant.merchant-theme-dark .onboarding-merchant-card {
+  background: rgba(24, 40, 33, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #F8FAFC !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+}
+
+#view-merchant.merchant-theme-dark .white-panel-card h3,
+#view-merchant.merchant-theme-dark .panel-card-head h3,
+#view-merchant.merchant-theme-dark .onboarding-merchant-card h3,
+#view-merchant.merchant-theme-dark .olap-range-title {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .panel-card-head small,
+#view-merchant.merchant-theme-dark .muted-sub,
+#view-merchant.merchant-theme-dark .empty-muted,
+#view-merchant.merchant-theme-dark .form-hint,
+#view-merchant.merchant-theme-dark .field-note,
+#view-merchant.merchant-theme-dark .ht-buyer-wa,
+#view-merchant.merchant-theme-dark .olap-old-price {
+  color: #CBD5E1 !important;
+}
+
+/* Kartu KPI Dashboard & OLAP */
+#view-merchant.merchant-theme-dark .kpi-card:not(.kpi-card-dark),
+#view-merchant.merchant-theme-dark .olap-kpi-card {
+  background: rgba(24, 40, 33, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .kpi-card:not(.kpi-card-dark) strong,
+#view-merchant.merchant-theme-dark .olap-kpi-card strong {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .kpi-card:not(.kpi-card-dark) span,
+#view-merchant.merchant-theme-dark .kpi-card:not(.kpi-card-dark) small,
+#view-merchant.merchant-theme-dark .olap-kpi-card span,
+#view-merchant.merchant-theme-dark .olap-kpi-card small {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-kpi-card.is-accent {
+  background: linear-gradient(135deg, #1b4332 0%, #245741 100%) !important;
+  border-color: rgba(253, 230, 138, 0.36) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-kpi-card.is-accent strong {
+  color: #FDE68A !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-kpi-card.is-warn {
+  background: rgba(69, 26, 26, 0.85) !important;
+  border-color: rgba(252, 165, 165, 0.34) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-kpi-card.is-warn strong {
+  color: #FCA5A5 !important;
+}
+
+/* Soft Chip, Pills Filter & Sub-tab */
+#view-merchant.merchant-theme-dark .soft-chip {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-days-pills,
+#view-merchant.merchant-theme-dark .merchant-period-pills,
+#view-merchant.merchant-theme-dark .olap-audit-subtabs {
+  background: rgba(15, 27, 22, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+#view-merchant.merchant-theme-dark .olap-days-btn,
+#view-merchant.merchant-theme-dark .merchant-period-btn,
+#view-merchant.merchant-theme-dark .olap-audit-tab {
+  color: #CBD5E1 !important;
+  background: transparent;
+}
+
+#view-merchant.merchant-theme-dark .olap-days-btn.active,
+#view-merchant.merchant-theme-dark .merchant-period-btn.active,
+#view-merchant.merchant-theme-dark .olap-audit-tab.active {
+  background: #235c40 !important;
+  color: #F8FAFC !important;
+  border-color: rgba(134, 239, 172, 0.4) !important;
+}
+
+/* Grafik Batang, Peringkat Menu, Peak Hours & Segmen */
+#view-merchant.merchant-theme-dark .bar-col span,
+#view-merchant.merchant-theme-dark .bar-val,
+#view-merchant.merchant-theme-dark .olap-bar-label,
+#view-merchant.merchant-theme-dark .olap-bar-val,
+#view-merchant.merchant-theme-dark .olap-prop-label,
+#view-merchant.merchant-theme-dark .olap-prop-val {
+  color: #E2E8F0 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-prop-track {
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-rank-card,
+#view-merchant.merchant-theme-dark .top-menu-row {
+  background: #1f332a !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-rank-left strong,
+#view-merchant.merchant-theme-dark .olap-rank-metrics strong,
+#view-merchant.merchant-theme-dark .top-menu-row strong {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-rank-metrics small,
+#view-merchant.merchant-theme-dark .top-menu-row small {
+  color: #CBD5E1 !important;
+}
+
+/* Tabel Umum, OLAP ROLLUP, TOTAL KESELURUHAN, Menu & Riwayat Transaksi */
+#view-merchant.merchant-theme-dark .clean-table {
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark .clean-table th {
+  background: rgba(15, 27, 22, 0.92) !important;
+  color: #E2E8F0 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+#view-merchant.merchant-theme-dark .clean-table td {
+  color: #F1F5F9 !important;
+  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+#view-merchant.merchant-theme-dark .clean-table td strong {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-grand-total-row,
+#view-merchant.merchant-theme-dark .olap-grand-total-row td {
+  background: rgba(35, 92, 64, 0.55) !important;
+  color: #FDE68A !important;
+  font-weight: 800;
+  border-top: 1.5px solid rgba(253, 230, 138, 0.45) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-grand-total-row td strong {
+  color: #FDE68A !important;
+}
+
+/* Kartu Mobile Tabel Menu, Riwayat Transaksi & Audit di Mode Gelap */
+#view-merchant.merchant-theme-dark #panel-menu-crud .clean-table tr,
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody tr.history-tx-row,
+#view-merchant.merchant-theme-dark #olap-audit-panel tr.audit-mobile-card-row {
+  background: #1f332a !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-id,
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-buyer,
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-total {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-time,
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-total::before,
+#view-merchant.merchant-theme-dark #olap-audit-panel tr.audit-mobile-card-row td::before {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-items {
+  background: rgba(15, 27, 22, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark #m-tab-history #history-transactions-tbody td.ht-col-total {
+  border-top-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Accordion Pesanan Masuk (Tertutup & Terbuka) */
+#view-merchant.merchant-theme-dark .incoming-card.incoming-acc-card {
+  background: #182821 !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-card.incoming-acc-card.is-open {
+  border-color: rgba(134, 239, 172, 0.42) !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-acc-trigger:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-acc-name,
+#view-merchant.merchant-theme-dark .incoming-order-code,
+#view-merchant.merchant-theme-dark .incoming-row-meta strong,
+#view-merchant.merchant-theme-dark .incoming-row-total strong,
+#view-merchant.merchant-theme-dark .incoming-menu-li {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-acc-chevron,
+#view-merchant.merchant-theme-dark .incoming-row-meta,
+#view-merchant.merchant-theme-dark .incoming-row-total span {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-acc-content {
+  border-top-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-row-menus {
+  background: #1f332a !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-row-total {
+  border-top-color: rgba(255, 255, 255, 0.14) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#view-merchant.merchant-theme-dark .incoming-order-note-box {
+  background: rgba(146, 64, 14, 0.28) !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  color: #FEF3C7 !important;
+}
+
+#view-merchant.merchant-theme-dark .order-rejection-box {
+  background: rgba(153, 27, 27, 0.34) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #FEE2E2 !important;
+}
+
+/* Panel Lipat Audit & Pengaturan Lanjutan */
+#view-merchant.merchant-theme-dark details.olap-audit-collapsible,
+#view-merchant.merchant-theme-dark details.profile-advanced-collapsible {
+  background: rgba(24, 40, 33, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-audit-summary,
+#view-merchant.merchant-theme-dark .olap-audit-summary strong,
+#view-merchant.merchant-theme-dark .olap-audit-chevron {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-audit-summary small {
+  color: #CBD5E1 !important;
+}
+
+/* Badge Status, NPM, Varian, Stock Delta & Tombol Salin */
+#view-merchant.merchant-theme-dark .btn-copy-inline {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-copy-inline:hover {
+  background: rgba(134, 239, 172, 0.22) !important;
+  border-color: rgba(134, 239, 172, 0.5) !important;
+}
+
+#view-merchant.merchant-theme-dark .buyer-category-pill,
+#view-merchant.merchant-theme-dark .incoming-cat-subpill {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark .order-item-varian-tag {
+  background: rgba(253, 230, 138, 0.18) !important;
+  border-color: rgba(253, 230, 138, 0.36) !important;
+  color: #FEF3C7 !important;
+}
+
+#view-merchant.merchant-theme-dark .status-badge.st-wait {
+  background: rgba(202, 138, 4, 0.28) !important;
+  color: #FEF08A !important;
+  border: 1px solid rgba(250, 204, 21, 0.42);
+}
+
+#view-merchant.merchant-theme-dark .status-badge.st-prep {
+  background: rgba(37, 99, 235, 0.3) !important;
+  color: #BFDBFE !important;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+}
+
+#view-merchant.merchant-theme-dark .status-badge.st-done,
+#view-merchant.merchant-theme-dark .badge-status.badge-open,
+#view-merchant.merchant-theme-dark .stock-delta-badge.is-plus {
+  background: rgba(22, 163, 74, 0.28) !important;
+  color: #BBF7D0 !important;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+#view-merchant.merchant-theme-dark .status-badge.st-reject,
+#view-merchant.merchant-theme-dark .badge-status.badge-closed,
+#view-merchant.merchant-theme-dark .stock-delta-badge.is-minus {
+  background: rgba(220, 38, 38, 0.28) !important;
+  color: #FECACA !important;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+/* Input, Select, Textarea, Label & Placeholder */
+#view-merchant.merchant-theme-dark label,
+#view-merchant.merchant-theme-dark .form-group label {
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#view-merchant.merchant-theme-dark select,
+#view-merchant.merchant-theme-dark textarea,
+#view-merchant.merchant-theme-dark .input-control {
+  background-color: #102019 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  color: #F8FAFC !important;
+  color-scheme: dark;
+}
+
+#view-merchant.merchant-theme-dark input::placeholder,
+#view-merchant.merchant-theme-dark textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1;
+}
+
+#view-merchant.merchant-theme-dark input:focus,
+#view-merchant.merchant-theme-dark select:focus,
+#view-merchant.merchant-theme-dark textarea:focus {
+  border-color: #86EFAC !important;
+  box-shadow: 0 0 0 3px rgba(134, 239, 172, 0.2) !important;
+}
+
+/* Tombol Sekunder / Outline & Dropdown Profil */
+#view-merchant.merchant-theme-dark .btn-soft,
+#view-merchant.merchant-theme-dark .btn-wa-outline,
+#view-merchant.merchant-theme-dark .btn-quick-stock {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.26) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-soft:hover,
+#view-merchant.merchant-theme-dark .btn-wa-outline:hover,
+#view-merchant.merchant-theme-dark .btn-quick-stock:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.42) !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-quick-stock.is-out {
+  background: rgba(220, 38, 38, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.5) !important;
+  color: #FECACA !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-quick-stock.is-restock {
+  background: rgba(22, 163, 74, 0.26) !important;
+  border-color: rgba(74, 222, 128, 0.5) !important;
+  color: #BBF7D0 !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-logout-sidebar {
+  background: rgba(220, 38, 38, 0.22) !important;
+  border: 1.5px solid rgba(248, 113, 113, 0.48) !important;
+  color: #FECACA !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-link-green {
+  color: #86EFAC !important;
+}
+
+#view-merchant.merchant-theme-dark .merchant-profile-dropdown {
+  background: #182821 !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48) !important;
+}
+
+#view-merchant.merchant-theme-dark .profile-dropdown-item {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .profile-dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Seluruh Modal & Bottom Sheet Portal Pedagang di Mode Gelap */
+body.merchant-portal-dark #modal-merchant-menu .modal-card,
+body.merchant-portal-dark #modal-merchant-reject .modal-card,
+body.merchant-portal-dark #modal-merchant-receipt .modal-card {
+  background: #182821 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .modal-header,
+body.merchant-portal-dark #modal-merchant-reject .modal-header,
+body.merchant-portal-dark #modal-merchant-receipt .modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu h3,
+body.merchant-portal-dark #modal-merchant-reject h3,
+body.merchant-portal-dark #modal-merchant-receipt h3,
+body.merchant-portal-dark #modal-merchant-menu label,
+body.merchant-portal-dark #modal-merchant-reject label,
+body.merchant-portal-dark #modal-merchant-receipt #receipt-modal-body {
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .eyebrow-badge,
+body.merchant-portal-dark #modal-merchant-reject .eyebrow-badge,
+body.merchant-portal-dark #modal-merchant-receipt .eyebrow-badge {
+  background: rgba(253, 230, 138, 0.18) !important;
+  color: #FDE68A !important;
+  border-color: rgba(253, 230, 138, 0.34) !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .btn-icon-close,
+body.merchant-portal-dark #modal-merchant-reject .btn-icon-close,
+body.merchant-portal-dark #modal-merchant-receipt .btn-icon-close {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .muted-sub,
+body.merchant-portal-dark #modal-merchant-reject .muted-sub,
+body.merchant-portal-dark #modal-merchant-receipt .muted-sub {
+  color: #CBD5E1 !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu input:not([type="file"]):not([type="hidden"]),
+body.merchant-portal-dark #modal-merchant-menu textarea,
+body.merchant-portal-dark #modal-merchant-reject input:not([type="hidden"]) {
+  background: #102019 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu input::placeholder,
+body.merchant-portal-dark #modal-merchant-menu textarea::placeholder,
+body.merchant-portal-dark #modal-merchant-reject input::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .menu-cat-pill,
+body.merchant-portal-dark #modal-merchant-menu .menu-num-chip,
+body.merchant-portal-dark #modal-merchant-reject .reject-reason-chip,
+body.merchant-portal-dark #modal-merchant-menu .btn-soft,
+body.merchant-portal-dark #modal-merchant-reject .btn-soft {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .menu-cat-pill.active,
+body.merchant-portal-dark #modal-merchant-menu .menu-num-chip.is-selected {
+  background: #235c40 !important;
+  border-color: rgba(134, 239, 172, 0.55) !important;
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .menu-photo-tapzone {
+  background: #1f332a !important;
+  border-color: rgba(134, 239, 172, 0.42) !important;
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .menu-photo-tap-text small {
+  color: #CBD5E1 !important;
+}
+
+body.merchant-portal-dark #modal-merchant-menu .btn-link-green {
+  color: #86EFAC !important;
+}
+
+/* =========================================================
+   GELEMBUNG ITEM PESANAN ANTI-MELEBER (TERANG & GELAP)
+   ========================================================= */
+.incoming-menu-li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ht-items-bubble-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.order-item-bubble {
+  display: inline-block;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-radius: 14px;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  font-size: 0.84rem;
+  font-weight: 600;
+  background: #14532D;
+  color: #FFFFFF;
+  border: 1px solid rgba(20, 83, 45, 0.28);
+  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.14);
+}
+
+.order-item-bubble strong {
+  color: #FDE68A !important;
+  font-weight: 800;
+}
+
+.order-item-bubble .order-item-varian-tag {
+  display: inline-block;
+  margin-left: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #FEF3C7;
+}
+
+#view-merchant.merchant-theme-dark .order-item-bubble {
+  background: #0F2E1E !important;
+  color: #F3F4F6 !important;
+  border: 1px solid rgba(110, 231, 183, 0.24) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+#view-merchant.merchant-theme-dark .order-item-bubble strong {
+  color: #86EFAC !important;
+}
+
+/* =========================================================
+   FILTER KATALOG & MENU DINAMIS (PESANAN MASUK)
+   ========================================================= */
+.orders-catalog-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #e4e0d5;
+  box-shadow: 0 4px 12px rgba(19, 60, 41, 0.05);
+}
+
+.orders-catalog-filter-bar[hidden] {
+  display: none !important;
+}
+
+.orders-cat-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.orders-cat-chip {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid #d9d4c7;
+  background: #faf9f5;
+  color: var(--forest-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.orders-cat-chip:hover {
+  border-color: var(--forest-dark);
+  background: #eff6f1;
+}
+
+.orders-cat-chip.active {
+  background: var(--forest-dark);
+  border-color: var(--forest-dark);
+  color: #FFFFFF;
+}
+
+.orders-menu-select-wrap {
+  flex-shrink: 0;
+  min-width: 190px;
+  max-width: 240px;
+}
+
+.orders-menu-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+#view-merchant.merchant-theme-dark .orders-catalog-filter-bar {
+  background: rgba(24, 40, 33, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+#view-merchant.merchant-theme-dark .orders-cat-chip {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark .orders-cat-chip:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+
+#view-merchant.merchant-theme-dark .orders-cat-chip.active {
+  background: #235c40 !important;
+  border-color: rgba(134, 239, 172, 0.55) !important;
+  color: #F8FAFC !important;
+}
+
+/* Modal Tambah/Edit Menu: Grid 2x2 untuk 4 Kategori 1-Klik */
+#modal-merchant-menu .menu-cat-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#modal-merchant-menu .menu-cat-pill {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+  .orders-catalog-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .orders-cat-chips-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .orders-cat-chips-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .orders-cat-chip {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+  }
+
+  .orders-menu-select-wrap {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .orders-menu-select {
+    min-height: 42px;
+    font-size: 0.84rem;
+  }
+
+  .order-item-bubble {
+    padding: 8px 12px;
+    font-size: 0.82rem;
+  }
+}

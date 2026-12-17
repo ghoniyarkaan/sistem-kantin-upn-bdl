@@ -171,6 +171,9 @@
   let selectedCartDeleteIds = new Set();
   let pendingCheckoutPayload = null;
   let merchantOrderFilter = "ALL";
+  let merchantOrderCategoryFilter = "ALL";
+  let merchantOrderMenuFilter = "ALL";
+  let lastCatalogFilterMerchantId = null;
   let tempStockEdits = {};
   let currentMainViewId = "view-landing";
   let currentBuyerSubtab = "home";
@@ -655,7 +658,8 @@
       createdAt: row.created_at_label,
       createdAtIso: row.created_at || "",
       dateKey: row.date_key,
-      proofPhoto: row.proof_photo
+      proofPhoto: row.proof_photo,
+      rejectionReason: row.rejection_reason || ""
     };
   }
 
@@ -727,6 +731,138 @@
     }
   }
 
+  // =========================================================
+  // NOTIFIKASI SUARA REALTIME PESANAN BARU (WEB AUDIO API)
+  // =========================================================
+  const MERCHANT_SOUND_PREF_KEY = "yupien_merchant_sound_enabled";
+  let merchantSoundEnabled = localStorage.getItem(MERCHANT_SOUND_PREF_KEY) !== "0";
+  let merchantAudioCtx = null;
+  let merchantAudioUnlocked = false;
+  const notifiedRealtimeOrderIds = new Set();
+
+  function getOrCreateMerchantAudioContext() {
+    const AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtxCtor) return null;
+    if (!merchantAudioCtx) {
+      merchantAudioCtx = new AudioCtxCtor();
+    }
+    return merchantAudioCtx;
+  }
+
+  function unlockMerchantAudioContext() {
+    if (merchantAudioUnlocked && merchantAudioCtx && merchantAudioCtx.state === "running") return;
+    try {
+      const ctx = getOrCreateMerchantAudioContext();
+      if (!ctx) return;
+      if (ctx.state === "suspended") {
+        ctx.resume().then(() => {
+          merchantAudioUnlocked = true;
+        }).catch(() => {});
+      } else {
+        merchantAudioUnlocked = true;
+      }
+    } catch (_err) {
+      // Abaikan jika browser membatasi AudioContext
+    }
+  }
+
+  function playNewOrderBellChime() {
+    if (!merchantSoundEnabled) return;
+    try {
+      const ctx = getOrCreateMerchantAudioContext();
+      if (!ctx) return;
+      const playNotes = () => {
+        const now = ctx.currentTime;
+        const notes = [
+          { freq: 880, start: 0, dur: 0.42, gain: 0.16 },
+          { freq: 1174.66, start: 0.16, dur: 0.56, gain: 0.18 }
+        ];
+        notes.forEach((n) => {
+          const osc = ctx.createOscillator();
+          const harmonic = ctx.createOscillator();
+          const gainNode = ctx.createGain();
+          const harmGain = ctx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+          harmonic.type = "triangle";
+          harmonic.frequency.setValueAtTime(n.freq * 2, now + n.start);
+
+          gainNode.gain.setValueAtTime(0.0001, now + n.start);
+          gainNode.gain.linearRampToValueAtTime(n.gain, now + n.start + 0.02);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+
+          harmGain.gain.setValueAtTime(0.0001, now + n.start);
+          harmGain.gain.linearRampToValueAtTime(n.gain * 0.28, now + n.start + 0.02);
+          harmGain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur * 0.8);
+
+          osc.connect(gainNode);
+          harmonic.connect(harmGain);
+          gainNode.connect(ctx.destination);
+          harmGain.connect(ctx.destination);
+
+          osc.start(now + n.start);
+          harmonic.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.03);
+          harmonic.stop(now + n.start + n.dur + 0.03);
+        });
+      };
+
+      if (ctx.state === "suspended") {
+        ctx.resume().then(playNotes).catch(() => {});
+      } else {
+        playNotes();
+      }
+    } catch (_err) {
+      // Abaikan jika perangkat memblokir audio
+    }
+  }
+
+  function syncMerchantSoundToggleUi() {
+    const btn = document.getElementById("btn-merchant-sound-toggle");
+    const txt = document.getElementById("merchant-sound-toggle-text");
+    const ico = btn?.querySelector(".sound-ico");
+    if (!btn) return;
+    btn.classList.toggle("is-on", merchantSoundEnabled);
+    btn.classList.toggle("is-off", !merchantSoundEnabled);
+    btn.setAttribute("aria-pressed", merchantSoundEnabled ? "true" : "false");
+    if (txt) {
+      txt.textContent = merchantSoundEnabled ? "Suara: Aktif" : "Suara: Mati";
+    }
+    if (ico) {
+      ico.innerHTML = merchantSoundEnabled ? "&#128276;" : "&#128277;";
+    }
+  }
+
+  function toggleMerchantSoundNotification() {
+    merchantSoundEnabled = !merchantSoundEnabled;
+    localStorage.setItem(MERCHANT_SOUND_PREF_KEY, merchantSoundEnabled ? "1" : "0");
+    syncMerchantSoundToggleUi();
+    if (merchantSoundEnabled) {
+      unlockMerchantAudioContext();
+      playNewOrderBellChime();
+      showToast("Suara notifikasi pesanan baru diaktifkan.");
+    } else {
+      showToast("Suara notifikasi pesanan baru dimatikan.");
+    }
+  }
+
+  function showMerchantRealtimeOrderBanner(newRow) {
+    const banner = document.getElementById("merchant-realtime-banner");
+    const textEl = document.getElementById("merchant-realtime-banner-text");
+    const oid = newRow?.id ? String(newRow.id) : "";
+    const buyer = newRow?.buyer_name ? String(newRow.buyer_name) : "";
+    const msg = oid && buyer
+      ? `Pesanan baru masuk! ${oid} dari ${buyer}`
+      : "Pesanan baru masuk!";
+
+    if (banner && textEl) {
+      textEl.textContent = msg;
+      banner.hidden = false;
+    }
+    showToast(msg);
+  }
+
   function subscribeSupabaseRealtime() {
     if (!db) return;
 
@@ -737,7 +873,28 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "products" }, () => {
         syncAllFromSupabase();
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, (payload) => {
+        const isInsert = payload?.eventType === "INSERT";
+        const newRow = payload?.new || null;
+        if (
+          isInsert &&
+          newRow &&
+          appState.currentMerchantId &&
+          newRow.merchant_id === appState.currentMerchantId
+        ) {
+          const orderKey = String(newRow.id || Date.now());
+          if (!notifiedRealtimeOrderIds.has(orderKey)) {
+            notifiedRealtimeOrderIds.add(orderKey);
+            if (notifiedRealtimeOrderIds.size > 80) {
+              const firstKey = notifiedRealtimeOrderIds.values().next().value;
+              notifiedRealtimeOrderIds.delete(firstKey);
+            }
+            if (merchantSoundEnabled) {
+              playNewOrderBellChime();
+            }
+            showMerchantRealtimeOrderBanner(newRow);
+          }
+        }
         syncAllFromSupabase();
       })
       .subscribe();
@@ -760,6 +917,9 @@
       renderMerchantMenuTable();
       renderAtTheStockTable();
       renderMerchantHistoryAndOlap();
+      if (document.getElementById("m-tab-history")?.classList.contains("active")) {
+        loadMerchantOlapAnalytics(merchantOlapDays, { silent: true });
+      }
       const profileForm = document.getElementById("form-merchant-profile");
       if (
         document.getElementById("m-tab-profile")?.classList.contains("active") &&
@@ -4245,6 +4405,10 @@
             <div class="order-stage-banner ${stageBannerClass}">
               ${stageBannerText}
             </div>
+            ${isRejected && o.rejectionReason
+            ? `<div class="order-rejection-box"><strong>Alasan Penolakan:</strong> ${escapeHtml(o.rejectionReason)}</div>`
+            : ""
+          }
 
             ${isDone
             ? `
@@ -5160,6 +5324,9 @@
 
     const sidebar = document.getElementById("merchant-sidebar");
     sidebar?.classList.toggle("sidebar-theme-dark", isDark);
+    const merchantView = document.getElementById("view-merchant");
+    merchantView?.classList.toggle("merchant-theme-dark", isDark);
+    document.body.classList.toggle("merchant-portal-dark", isDark);
 
     document.querySelectorAll(".sidebar-theme-btn").forEach((btn) => {
       const active = btn.dataset.sidebarTheme === normalized;
@@ -5351,7 +5518,10 @@
       renderMerchantMenuTable();
       renderAtTheStockTable();
     }
-    if (tabName === "history") renderMerchantHistoryAndOlap();
+    if (tabName === "history") {
+      renderMerchantHistoryAndOlap();
+      loadMerchantOlapAnalytics(merchantOlapDays);
+    }
     if (tabName === "profile") populateMerchantProfileForm();
     if (tabName === "change-password") resetChangePasswordForm();
 
@@ -5443,6 +5613,17 @@
     document.getElementById("kpi-done-orders").textContent = String(doneOrders.length);
     document.getElementById("kpi-revenue").textContent = formatRupiah(validRevenue);
 
+    // Sembunyikan otomatis kartu "Langkah Awal Tenant" jika stand sudah punya minimal 1 menu
+    const myMenuCount = appState.products.filter((p) => p.merchantId === merchant.id).length;
+    const onboardingCard = document.getElementById("merchant-onboarding-card");
+    const midGrid = document.getElementById("dashboard-mid-grid");
+    if (onboardingCard) {
+      onboardingCard.hidden = myMenuCount > 0;
+    }
+    if (midGrid) {
+      midGrid.classList.toggle("is-single-col", myMenuCount > 0);
+    }
+
     const chartEl = document.getElementById("weekly-bar-chart");
     if (chartEl) {
       const todayHeight = validRevenue > 0 ? Math.min(100, Math.max(25, Math.round(validRevenue / 1500))) : 12;
@@ -5497,114 +5678,347 @@
     return "st-wait";
   }
 
+  const expandedMerchantOrderIds = new Set();
+
+  function normalizeOrderItemName(name) {
+    return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function syncMerchantOrdersCatalogFilters(merchant) {
+    const pillsWrap = document.getElementById("merchant-order-category-pills");
+    const menuSelect = document.getElementById("merchant-order-menu-select");
+    const filterBar = document.getElementById("merchant-orders-catalog-filter");
+    if (!merchant) return { merchantProducts: [], byIdMap: new Map(), byNameMap: new Map() };
+
+    if (lastCatalogFilterMerchantId !== merchant.id) {
+      lastCatalogFilterMerchantId = merchant.id;
+      merchantOrderCategoryFilter = "ALL";
+      merchantOrderMenuFilter = "ALL";
+    }
+
+    const merchantProducts = appState.products.filter((p) => p.merchantId === merchant.id);
+    const byIdMap = new Map();
+    const byNameMap = new Map();
+    merchantProducts.forEach((p) => {
+      byIdMap.set(String(p.id), p);
+      const normName = normalizeOrderItemName(p.name);
+      if (normName && !byNameMap.has(normName)) {
+        byNameMap.set(normName, p);
+      }
+    });
+
+    if (filterBar) {
+      filterBar.hidden = merchantProducts.length === 0;
+    }
+
+    const catOrder = ["Makanan", "Minuman", "Snack", "Paket / Lainnya"];
+    const catSet = new Set();
+    merchantProducts.forEach((p) => {
+      const cat = String(p.category || "").trim();
+      if (cat) catSet.add(cat);
+    });
+    const categories = Array.from(catSet).sort((a, b) => {
+      const ia = catOrder.indexOf(a);
+      const ib = catOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, "id");
+    });
+
+    if (merchantOrderCategoryFilter !== "ALL" && !categories.includes(merchantOrderCategoryFilter)) {
+      merchantOrderCategoryFilter = "ALL";
+    }
+
+    if (pillsWrap) {
+      const allCats = [{ val: "ALL", label: "Semua Menu" }, ...categories.map((c) => ({ val: c, label: c }))];
+      pillsWrap.innerHTML = allCats
+        .map((c) => {
+          const active = merchantOrderCategoryFilter === c.val;
+          return `<button type="button" class="orders-cat-chip${active ? " active" : ""}" data-ocat="${escapeHtml(c.val)}" aria-selected="${active ? "true" : "false"}">${escapeHtml(c.label)}</button>`;
+        })
+        .join("");
+    }
+
+    const filteredProducts = merchantProducts
+      .filter((p) => merchantOrderCategoryFilter === "ALL" || String(p.category || "").trim() === merchantOrderCategoryFilter)
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "id"));
+
+    if (
+      merchantOrderMenuFilter !== "ALL" &&
+      !filteredProducts.some((p) => String(p.id) === String(merchantOrderMenuFilter))
+    ) {
+      merchantOrderMenuFilter = "ALL";
+    }
+
+    if (menuSelect) {
+      const defaultOptLabel =
+        merchantOrderCategoryFilter === "ALL"
+          ? "Semua Item Menu"
+          : `Semua ${merchantOrderCategoryFilter}`;
+      menuSelect.innerHTML = [
+        `<option value="ALL">${escapeHtml(defaultOptLabel)}</option>`,
+        ...filteredProducts.map(
+          (p) => `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.name)}</option>`
+        )
+      ].join("");
+      menuSelect.value = merchantOrderMenuFilter;
+    }
+
+    return { merchantProducts, byIdMap, byNameMap };
+  }
+
+  function resolveOrderItemProduct(item, byIdMap, byNameMap) {
+    const rawId = item?.productId ?? item?.product_id ?? item?.id;
+    if (rawId !== undefined && rawId !== null && String(rawId).trim() !== "") {
+      const byId = byIdMap.get(String(rawId));
+      if (byId) return byId;
+    }
+    const normName = normalizeOrderItemName(item?.name);
+    if (normName) {
+      const byName = byNameMap.get(normName);
+      if (byName) return byName;
+    }
+    return null;
+  }
+
   function renderMerchantOrders() {
     const merchant = getActiveMerchant();
     const container = document.getElementById("merchant-incoming-list");
     if (!merchant || !container) return;
 
-    const orders = appState.merchantOrders.filter(
-      (o) =>
-        o.merchantId === merchant.id &&
-        (merchantOrderFilter === "ALL" || o.status === merchantOrderFilter)
-    );
+    const { byIdMap, byNameMap } = syncMerchantOrdersCatalogFilters(merchant);
+    const selectedProduct =
+      merchantOrderMenuFilter !== "ALL" ? byIdMap.get(String(merchantOrderMenuFilter)) || null : null;
+    const selectedProductNormName = selectedProduct ? normalizeOrderItemName(selectedProduct.name) : "";
+
+    const orders = appState.merchantOrders.filter((o) => {
+      if (o.merchantId !== merchant.id) return false;
+      if (merchantOrderFilter !== "ALL" && o.status !== merchantOrderFilter) return false;
+
+      if (merchantOrderCategoryFilter !== "ALL" || merchantOrderMenuFilter !== "ALL") {
+        const items = Array.isArray(o.items) ? o.items : [];
+        const hasMatch = items.some((item) => {
+          const matchedProd = resolveOrderItemProduct(item, byIdMap, byNameMap);
+          if (merchantOrderCategoryFilter !== "ALL") {
+            const itemCat = matchedProd ? String(matchedProd.category || "").trim() : "";
+            if (itemCat !== merchantOrderCategoryFilter) return false;
+          }
+          if (merchantOrderMenuFilter !== "ALL") {
+            const rawId = item?.productId ?? item?.product_id ?? item?.id;
+            const idMatch =
+              (matchedProd && String(matchedProd.id) === String(merchantOrderMenuFilter)) ||
+              (rawId !== undefined && rawId !== null && String(rawId) === String(merchantOrderMenuFilter));
+            const nameMatch =
+              selectedProductNormName && normalizeOrderItemName(item?.name) === selectedProductNormName;
+            if (!idMatch && !nameMatch) return false;
+          }
+          return true;
+        });
+        if (!hasMatch) return false;
+      }
+
+      return true;
+    });
 
     if (orders.length === 0) {
-      container.innerHTML = `<div class="white-panel-card"><p class="empty-muted">Belum ada pesanan masuk pada filter status ini.</p></div>`;
+      const hasCatalogFilter = merchantOrderCategoryFilter !== "ALL" || merchantOrderMenuFilter !== "ALL";
+      container.innerHTML = `<div class="white-panel-card"><p class="empty-muted">${
+        hasCatalogFilter
+          ? "Belum ada pesanan yang cocok dengan kombinasi filter status, kategori, dan menu ini."
+          : "Belum ada pesanan masuk pada filter status ini."
+      }</p></div>`;
       return;
     }
 
     container.innerHTML = orders
       .map((o) => {
+        const isOpen = expandedMerchantOrderIds.has(o.id);
+        const statusCls = getStatusBadgeClass(o.status);
         const buyerIntlWa = formatWhatsAppTarget(o.wa) || "6281234567890";
         const npmLabel = formatBuyerNpmLabel(o);
+        const catTag =
+          o.kategoriPembeli === "dosen"
+            ? "Dosen / Tendik"
+            : o.kategoriPembeli === "mahasiswa_upn" && npmLabel
+              ? "Mahasiswa UPN"
+              : "";
+        const hasIdentityRow = Boolean(npmLabel || catTag);
+
         const waReplyText = encodeURIComponent(
           `Halo ${o.buyerName}${npmLabel ? ` (${npmLabel})` : ""}, pesanan *${o.id}* di *${merchant.shopName}* telah kami konfirmasi dan sedang disiapkan untuk diambil pukul ${o.pickupTime} WIB.`
         );
 
-        return `
-          <div class="incoming-card">
-            <div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
-                <span class="copyable-inline-group">
-                  <strong>${escapeHtml(o.id)}</strong>
-                  <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
-                </span>
-                <span>&bull; ${escapeHtml(o.buyerName)}</span>
-                ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : ""}
-                <span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
-              </div>
-              <p style="font-size:0.86rem; margin-bottom:4px;">
-                ${(o.items || [])
-                  .map((i) => {
-                    const itemNote = getOrderItemVarianNote(i);
-                    return `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}${itemNote ? ` <span class="order-item-varian-tag">${escapeHtml(itemNote)}</span>` : ""}`;
-                  })
-                  .join(" &bull; ")}
-              </p>
-              <small style="color:#5C6B62;">
-                Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull;
-                <span class="copyable-inline-group">
-                  <span>WA Pembeli: ${escapeHtml(o.wa)}</span>
-                  ${o.wa ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.wa)}" title="Salin nomor WhatsApp pembeli">Salin WA</button>` : ""}
-                </span>
-                ${o.note ? ` &bull; Catatan: "${escapeHtml(o.note)}"` : ""}
-              </small>
-            </div>
+        const itemsHtml = (o.items || [])
+          .map((i) => {
+            const itemNote = getOrderItemVarianNote(i);
+            return `
+              <li class="incoming-menu-li">
+                <span class="order-item-bubble"><strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}</span>
+                ${itemNote ? `<span class="order-item-varian-tag">${escapeHtml(itemNote)}</span>` : ""}
+              </li>
+            `;
+          })
+          .join("");
 
-            <div style="text-align:right;">
-              <strong style="display:block; font-size:1.15rem; color:#133C29; margin-bottom:8px;">
-                ${formatRupiah(o.total)}
-              </strong>
-              <div class="incoming-actions">
-                <button type="button" class="btn-soft btn-sm btn-view-proof" data-oid="${o.id}">
-                  Lihat Bukti TF QRIS
-                </button>
-                <a
-                  href="https://wa.me/${buyerIntlWa}?text=${waReplyText}"
-                  target="_blank"
-                  rel="noopener"
-                  class="btn-soft btn-sm"
-                  style="text-decoration:none;"
-                >
-                  Chat WA Pembeli &nearr;
-                </a>
-                ${o.status === "Menunggu Konfirmasi"
-            ? `
-                      <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${o.id}">
-                        Konfirmasi Pembayaran (Siapkan)
-                      </button>
-                      <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" style="width:auto;" data-oid="${o.id}">
-                        Tolak (Rollback)
-                      </button>
-                    `
+        let primaryActionsHtml = "";
+        if (o.status === "Menunggu Konfirmasi") {
+          primaryActionsHtml = `
+            <div class="incoming-actions-row incoming-actions-primary">
+              <button type="button" class="btn-primary btn-sm btn-accept-order" data-oid="${escapeHtml(o.id)}">
+                Konfirmasi Pembayaran (Siapkan)
+              </button>
+              <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" data-oid="${escapeHtml(o.id)}">
+                Tolak Pesanan
+              </button>
+            </div>
+          `;
+        } else if (o.status === "Sedang Disiapkan") {
+          primaryActionsHtml = `
+            <div class="incoming-actions-row incoming-actions-primary">
+              <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${escapeHtml(o.id)}">
+                Pesanan Selesai Dibuat
+              </button>
+              <button type="button" class="btn-logout-sidebar btn-sm btn-reject-order" data-oid="${escapeHtml(o.id)}">
+                Tolak Pesanan
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <article class="incoming-card incoming-acc-card${isOpen ? " is-open" : ""}" data-oid="${escapeHtml(o.id)}">
+            <button type="button" class="incoming-acc-trigger" aria-expanded="${isOpen ? "true" : "false"}">
+              <span class="incoming-acc-title-wrap">
+                <span class="incoming-status-dot ${statusCls}" aria-hidden="true"></span>
+                <strong class="incoming-acc-name">${escapeHtml(o.buyerName || "Pembeli")}</strong>
+              </span>
+              <span class="incoming-acc-chevron" aria-hidden="true">&#9662;</span>
+            </button>
+
+            <div class="incoming-acc-body">
+              <div class="incoming-acc-inner">
+                <div class="incoming-acc-content">
+                  <!-- 1. Baris ID & Status -->
+                  <div class="incoming-row-id-status">
+                    <span class="copyable-inline-group">
+                      <strong class="incoming-order-code">${escapeHtml(o.id)}</strong>
+                      <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
+                    </span>
+                    <span class="status-badge ${statusCls}">${escapeHtml(o.status)}</span>
+                  </div>
+
+                  <!-- 2. Identitas Pembeli (hanya jika ada NPM / kategori relevan) -->
+                  ${hasIdentityRow
+            ? `<div class="incoming-row-identity">
+                        ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : ""}
+                        ${catTag ? `<span class="incoming-cat-subpill">${escapeHtml(catTag)}</span>` : ""}
+                      </div>`
             : ""
           }
-                ${o.status === "Sedang Disiapkan"
-            ? `
-                      <button type="button" class="btn-primary btn-sm btn-finish-order" data-oid="${o.id}">
-                        Pesanan Selesai Dibuat
-                      </button>
-                    `
+
+                  <!-- 3. Rincian Menu Dipesan + Catatan / Alasan Tolak -->
+                  <div class="incoming-row-menus">
+                    <ul class="incoming-menu-list">${itemsHtml}</ul>
+                    ${o.note ? `<div class="incoming-order-note-box"><strong>Catatan Pesanan:</strong> "${escapeHtml(o.note)}"</div>` : ""}
+                    ${o.status === "Ditolak" && o.rejectionReason
+            ? `<div class="order-rejection-box"><strong>Alasan Penolakan:</strong> ${escapeHtml(o.rejectionReason)}</div>`
             : ""
           }
+                  </div>
+
+                  <!-- 4. Jam Ambil -->
+                  <div class="incoming-row-meta">
+                    <span>Jam Ambil: <strong>${escapeHtml(o.pickupTime)} WIB</strong></span>
+                  </div>
+
+                  <!-- 5. Kontak WhatsApp -->
+                  <div class="incoming-row-meta">
+                    <span class="copyable-inline-group">
+                      <span>WA Pembeli: <strong>${escapeHtml(o.wa || "-")}</strong></span>
+                      ${o.wa ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.wa)}" title="Salin nomor WhatsApp pembeli">Salin WA</button>` : ""}
+                    </span>
+                  </div>
+
+                  <!-- 6. Total Harga -->
+                  <div class="incoming-row-total">
+                    <span>Total Bayar</span>
+                    <strong>${formatRupiah(o.total)}</strong>
+                  </div>
+
+                  <!-- 7. Aksi Sekunder (2 kolom sejajar) -->
+                  <div class="incoming-actions-row incoming-actions-secondary">
+                    <button type="button" class="btn-soft btn-sm btn-view-proof" data-oid="${escapeHtml(o.id)}">
+                      Lihat Bukti TF QRIS
+                    </button>
+                    <a
+                      href="https://wa.me/${buyerIntlWa}?text=${waReplyText}"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn-soft btn-sm btn-chat-wa-buyer"
+                      style="text-decoration:none;"
+                    >
+                      Chat WA Pembeli &nearr;
+                    </a>
+                  </div>
+
+                  <!-- 8. Aksi Utama (2 kolom sejajar jika masih aktif) -->
+                  ${primaryActionsHtml}
+                </div>
               </div>
             </div>
-          </div>
+          </article>
         `;
       })
       .join("");
 
+    // Toggle Accordion hanya saat baris nama pemesan diklik
+    container.querySelectorAll(".incoming-acc-trigger").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const card = trigger.closest(".incoming-acc-card");
+        if (!card) return;
+        const oid = card.dataset.oid;
+        const nextOpen = !card.classList.contains("is-open");
+        card.classList.toggle("is-open", nextOpen);
+        trigger.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+        if (oid) {
+          if (nextOpen) expandedMerchantOrderIds.add(oid);
+          else expandedMerchantOrderIds.delete(oid);
+        }
+      });
+    });
+
+    // Pastikan klik di dalam konten detail / tombol aksi tidak menutup accordion
+    container.querySelectorAll(".incoming-acc-body").forEach((bodyEl) => {
+      bodyEl.addEventListener("click", (evt) => evt.stopPropagation());
+    });
+    container.querySelectorAll(".btn-chat-wa-buyer").forEach((a) => {
+      a.addEventListener("click", (evt) => evt.stopPropagation());
+    });
+
     container.querySelectorAll(".btn-view-proof").forEach((b) =>
-      b.addEventListener("click", () => openReceiptModal(b.dataset.oid))
+      b.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        openReceiptModal(b.dataset.oid);
+      })
     );
     container.querySelectorAll(".btn-accept-order").forEach((b) =>
-      b.addEventListener("click", () => updateMerchantOrderStatus(b.dataset.oid, "Sedang Disiapkan"))
+      b.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        updateMerchantOrderStatus(b.dataset.oid, "Sedang Disiapkan");
+      })
     );
     container.querySelectorAll(".btn-reject-order").forEach((b) =>
-      b.addEventListener("click", () => updateMerchantOrderStatus(b.dataset.oid, "Ditolak"))
+      b.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        openMerchantRejectModal(b.dataset.oid);
+      })
     );
     container.querySelectorAll(".btn-finish-order").forEach((b) =>
-      b.addEventListener("click", () => updateMerchantOrderStatus(b.dataset.oid, "Selesai"))
+      b.addEventListener("click", (evt) => {
+        evt.stopPropagation();
+        updateMerchantOrderStatus(b.dataset.oid, "Selesai");
+      })
     );
   }
 
@@ -5646,44 +6060,105 @@
     });
   }
 
-  async function updateMerchantOrderStatus(orderId, nextStatus) {
+  function openMerchantRejectModal(orderId) {
     const order = appState.merchantOrders.find((o) => o.id === orderId);
-    const merchant = getActiveMerchant();
-    if (!order || !merchant || !db) return;
+    const modal = document.getElementById("modal-merchant-reject");
+    if (!order || !modal) return;
+
+    const idInput = document.getElementById("reject-order-id");
+    const titleEl = document.getElementById("reject-modal-title");
+    const reasonInput = document.getElementById("reject-reason-input");
+    if (idInput) idInput.value = order.id;
+    if (titleEl) titleEl.textContent = `Tolak Pesanan ${order.id}`;
+    if (reasonInput) reasonInput.value = "";
+    setFieldError("reject-reason-input", "err-reject-reason", "");
+    modal.querySelectorAll(".reject-reason-chip").forEach((c) => c.classList.remove("is-selected"));
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => reasonInput?.focus(), 80);
+  }
+
+  function closeMerchantRejectModal() {
+    const modal = document.getElementById("modal-merchant-reject");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    setFieldError("reject-reason-input", "err-reject-reason", "");
+  }
+
+  async function executeQuickRejectOrder(reasonText, triggerBtn = null) {
+    const orderId = (document.getElementById("reject-order-id")?.value || "").trim();
+    const cleanReason = String(reasonText || "").trim();
+    setFieldError("reject-reason-input", "err-reject-reason", "");
+    if (!orderId) return;
+    if (!cleanReason) {
+      setFieldError("reject-reason-input", "err-reject-reason", "Pilih tombol alasan cepat atau tulis alasan singkat.");
+      return;
+    }
+
+    const modal = document.getElementById("modal-merchant-reject");
+    const allActionBtns = modal ? Array.from(modal.querySelectorAll(".reject-instant-btn, #btn-confirm-reject-order")) : [];
+    const origLabel = triggerBtn ? triggerBtn.textContent : "";
+    allActionBtns.forEach((b) => { b.disabled = true; });
+    if (triggerBtn) triggerBtn.textContent = "Memproses...";
 
     try {
-      if (nextStatus === "Ditolak" && order.status !== "Ditolak") {
-        for (const it of order.items) {
-          const prod = appState.products.find((p) => p.id === it.productId);
-          if (prod) {
-            await db
-              .from("products")
-              .update({ stock: prod.stock + it.qty })
-              .eq("id", prod.id);
-          }
-        }
+      const ok = await updateMerchantOrderStatus(orderId, "Ditolak", cleanReason);
+      if (ok) {
+        closeMerchantRejectModal();
       }
+    } finally {
+      allActionBtns.forEach((b) => { b.disabled = false; });
+      if (triggerBtn && origLabel) triggerBtn.textContent = origLabel;
+    }
+  }
 
-      const waConfirmed = nextStatus === "Sedang Disiapkan" ? true : order.waConfirmed;
-      const { error } = await db
-        .from("orders")
-        .update({ status: nextStatus, wa_confirmed: waConfirmed })
-        .eq("id", orderId)
-        .eq("merchant_id", merchant.id);
+  async function handleMerchantRejectSubmit(evt) {
+    evt.preventDefault();
+    const reason = (document.getElementById("reject-reason-input")?.value || "").trim();
+    const submitBtn = document.getElementById("btn-confirm-reject-order");
+    await executeQuickRejectOrder(reason, submitBtn);
+  }
+
+  async function updateMerchantOrderStatus(orderId, nextStatus, rejectionReason = null) {
+    const order = appState.merchantOrders.find((o) => o.id === orderId);
+    const merchant = getActiveMerchant();
+    if (!order || !merchant || !db) return false;
+
+    try {
+      const { data, error } = await db.rpc("fn_merchant_update_order_status", {
+        p_order_id: orderId,
+        p_merchant_id: merchant.id,
+        p_new_status: nextStatus,
+        p_rejection_reason: nextStatus === "Ditolak" ? (rejectionReason || null) : null
+      });
 
       if (error) throw error;
+
+      const res = Array.isArray(data) ? data[0] : data;
+      if (res && typeof res === "object" && res.success === false) {
+        showToast(res.message || "Gagal memperbarui status pesanan.", "error");
+        return false;
+      }
 
       await syncAllFromSupabase();
 
       if (nextStatus === "Ditolak") {
-        showToast(`Pesanan ${order.id} ditolak & stok dikembalikan otomatis.`, "warning");
+        const restockedQty = Number(res?.restocked_qty ?? 0);
+        const restockMsg =
+          restockedQty > 0
+            ? ` ${restockedQty} porsi stok berhasil dikembalikan otomatis.`
+            : " Stok berhasil dikembalikan otomatis.";
+        showToast(`Pesanan ${order.id} ditolak.${restockMsg}`, "warning");
       } else if (nextStatus === "Sedang Disiapkan") {
         showToast(`Pesanan ${order.id} diterima!`);
       } else if (nextStatus === "Selesai") {
         showToast(`Pesanan ${order.id} telah selesai diambil.`);
       }
+      return true;
     } catch (err) {
       showToast("Gagal memperbarui status pesanan: " + err.message, "error");
+      return false;
     }
   }
 
@@ -5818,6 +6293,7 @@
       }
 
       resetMenuForm();
+      closeMerchantMenuModal();
       await syncAllFromSupabase();
     } catch (err) {
       setFieldError("menu-photo-file", "err-menu-photo", err.message);
@@ -5825,17 +6301,97 @@
     } finally {
       if (saveBtn) {
         saveBtn.disabled = false;
-        saveBtn.textContent = origSaveBtnText || "Simpan Menu ke Etalase";
+        saveBtn.textContent = origSaveBtnText || "Simpan Menu";
       }
     }
   }
 
+  function setMenuCategoryPill(categoryValue) {
+    const raw = String(categoryValue || "").trim();
+    const lower = raw.toLowerCase();
+    let clean = "Makanan";
+    if (lower.includes("minum")) {
+      clean = "Minuman";
+    } else if (lower.includes("snack") || lower.includes("camil") || lower.includes("jajan")) {
+      clean = "Snack";
+    } else if (lower.includes("paket") || lower.includes("lain")) {
+      clean = "Paket / Lainnya";
+    }
+    const hiddenEl = document.getElementById("menu-category");
+    if (hiddenEl) hiddenEl.value = clean;
+    document.querySelectorAll(".menu-cat-pill").forEach((btn) => {
+      const isMatch = btn.dataset.mcat === clean;
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-checked", isMatch ? "true" : "false");
+    });
+    setFieldError("menu-category", "err-menu-category", "");
+  }
+
+  function syncMenuNumberChipHighlight(targetId, rawVal) {
+    const numStr = String(rawVal ?? "").trim();
+    document.querySelectorAll(`.menu-num-chip[data-chip-target="${targetId}"]`).forEach((chip) => {
+      chip.classList.toggle("is-selected", chip.dataset.chipVal === numStr);
+    });
+  }
+
+  function setMenuNoteVisible(visible) {
+    const wrap = document.getElementById("menu-note-wrap");
+    const toggleBtn = document.getElementById("btn-toggle-menu-note");
+    if (wrap) wrap.hidden = !visible;
+    if (toggleBtn) {
+      toggleBtn.textContent = visible ? "− Sembunyikan deskripsi" : "+ Tambah deskripsi (opsional)";
+    }
+  }
+
+  function openMerchantMenuModal(prodToEdit = null) {
+    resetMenuForm();
+    const modal = document.getElementById("modal-merchant-menu");
+    if (!modal) return;
+
+    if (prodToEdit) {
+      document.getElementById("edit-menu-id").value = prodToEdit.id;
+      document.getElementById("menu-name").value = prodToEdit.name;
+      setMenuCategoryPill(prodToEdit.category);
+      document.getElementById("menu-price").value = prodToEdit.price;
+      document.getElementById("menu-stock").value = prodToEdit.stock;
+      document.getElementById("menu-max-order").value = prodToEdit.maxOrder;
+      syncMenuNumberChipHighlight("menu-stock", prodToEdit.stock);
+      syncMenuNumberChipHighlight("menu-max-order", prodToEdit.maxOrder);
+      document.getElementById("menu-note").value = prodToEdit.note || "";
+      setMenuNoteVisible(Boolean(prodToEdit.note && prodToEdit.note.trim()));
+      document.getElementById("menu-form-title").textContent = `Edit Menu: ${prodToEdit.name}`;
+    } else {
+      document.getElementById("menu-form-title").textContent = "Tambah Menu Baru";
+    }
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    setTimeout(() => document.getElementById("menu-name")?.focus(), 80);
+  }
+
+  function closeMerchantMenuModal() {
+    const modal = document.getElementById("modal-merchant-menu");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
   function resetMenuForm() {
-    document.getElementById("form-merchant-menu").reset();
-    document.getElementById("edit-menu-id").value = "";
-    document.getElementById("menu-form-title").textContent = "Tambah Menu Baru";
-    document.getElementById("btn-reset-menu-form").style.display = "none";
-    document.getElementById("menu-photo-preview-box").style.display = "none";
+    document.getElementById("form-merchant-menu")?.reset();
+    const editIdEl = document.getElementById("edit-menu-id");
+    if (editIdEl) editIdEl.value = "";
+    setMenuCategoryPill("Makanan");
+    const stockEl = document.getElementById("menu-stock");
+    const maxEl = document.getElementById("menu-max-order");
+    if (stockEl) stockEl.value = "20";
+    if (maxEl) maxEl.value = "5";
+    syncMenuNumberChipHighlight("menu-stock", "20");
+    syncMenuNumberChipHighlight("menu-max-order", "5");
+    setMenuNoteVisible(false);
+    const titleEl = document.getElementById("menu-form-title");
+    if (titleEl) titleEl.textContent = "Tambah Menu Baru";
+    const previewBox = document.getElementById("menu-photo-preview-box");
+    if (previewBox) previewBox.style.display = "none";
     clearErrors([
       ["menu-name", "err-menu-name"],
       ["menu-category", "err-menu-category"],
@@ -5844,6 +6400,114 @@
       ["menu-max-order", "err-menu-max"],
       ["menu-photo-file", "err-menu-photo"]
     ]);
+  }
+
+  async function runMerchantQuickStock(productId, actionKind, triggerBtn) {
+    const merchant = getActiveMerchant();
+    const prod = appState.products.find((p) => p.id === productId && p.merchantId === merchant?.id);
+    if (!merchant || !prod || !db) return;
+
+    const currentStock = Number(prod.stock) || 0;
+    const isMarkEmpty = actionKind === "mark_empty";
+    const deltaVal =
+      actionKind === "add_10"
+        ? 10
+        : actionKind === "add_5"
+          ? 5
+          : actionKind === "sub_5"
+            ? -Math.min(5, currentStock)
+            : 0;
+    const targetStock = isMarkEmpty ? 0 : Math.max(0, currentStock + deltaVal);
+    if (!isMarkEmpty && targetStock === currentStock) return;
+
+    const reasonText = isMarkEmpty
+      ? "Tandai habis (1-klik)"
+      : deltaVal > 0
+        ? `Tambah stok +${deltaVal} (1-klik)`
+        : `Kurangi stok ${deltaVal} (1-klik)`;
+
+    const origText = triggerBtn ? triggerBtn.textContent : "";
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = "...";
+    }
+
+    try {
+      const attempts = [
+        {
+          p_product_id: prod.id,
+          p_merchant_id: merchant.id,
+          p_action: isMarkEmpty ? "mark_empty" : deltaVal >= 0 ? "add" : "sub",
+          p_delta: isMarkEmpty ? -currentStock : deltaVal,
+          p_new_stock: targetStock,
+          p_reason: reasonText
+        },
+        {
+          p_product_id: prod.id,
+          p_merchant_id: merchant.id,
+          p_delta: isMarkEmpty ? -currentStock : deltaVal,
+          p_set_zero: isMarkEmpty
+        },
+        {
+          p_product_id: prod.id,
+          p_merchant_id: merchant.id,
+          p_new_stock: targetStock
+        },
+        {
+          p_product_id: prod.id,
+          p_merchant_id: merchant.id,
+          p_mode: isMarkEmpty ? "set" : "add",
+          p_amount: isMarkEmpty ? 0 : deltaVal
+        }
+      ];
+
+      let rpcRes = null;
+      let lastError = null;
+      for (const params of attempts) {
+        const { data, error } = await db.rpc("fn_merchant_quick_stock", params);
+        if (!error) {
+          rpcRes = Array.isArray(data) ? data[0] : data;
+          lastError = null;
+          break;
+        }
+        lastError = error;
+        const errCode = String(error.code || "");
+        const errMsg = String(error.message || "");
+        if (errCode !== "PGRST202" && !errMsg.includes("Could not find the function")) {
+          break;
+        }
+      }
+
+      if (lastError) throw lastError;
+      if (rpcRes && typeof rpcRes === "object" && rpcRes.success === false) {
+        throw new Error(rpcRes.message || "Gagal memperbarui stok cepat.");
+      }
+
+      const nextStock =
+        rpcRes && typeof rpcRes === "object" && rpcRes.new_stock !== undefined && rpcRes.new_stock !== null
+          ? Number(rpcRes.new_stock)
+          : targetStock;
+      prod.stock = Math.max(0, nextStock);
+
+      renderMerchantMenuTable();
+      renderAtTheStockTable();
+      await syncAllFromSupabase();
+
+      if (isMarkEmpty) {
+        showToast(`"${prod.name}" ditandai habis (0 porsi).`, "warning");
+      } else if (deltaVal > 0) {
+        showToast(`Stok "${prod.name}" ditambah +${deltaVal} (sekarang ${prod.stock} porsi).`);
+      } else {
+        showToast(`Stok "${prod.name}" dikurangi ${Math.abs(deltaVal)} (sekarang ${prod.stock} porsi).`);
+      }
+    } catch (err) {
+      showToast("Gagal ubah stok cepat: " + err.message, "error");
+    } finally {
+      if (triggerBtn && document.body.contains(triggerBtn)) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origText;
+      }
+    }
   }
 
   function renderMerchantMenuTable() {
@@ -5856,17 +6520,19 @@
     if (chip) chip.textContent = `${myMenus.length} menu`;
 
     if (myMenus.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-muted">Belum ada menu. Silakan isi form di samping kiri untuk menambahkan menu pertama Anda.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-muted">Belum ada menu. Klik tombol <strong>+ Tambah Menu</strong> di atas untuk menambahkan menu pertama Anda.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = myMenus
       .map(
-        (p) => `
+        (p) => {
+          const isZero = (Number(p.stock) || 0) <= 0;
+          return `
         <tr>
           <td>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img src="${p.photo}" alt="${escapeHtml(p.name)}" style="width:42px; height:42px; border-radius:8px; object-fit:cover;" loading="lazy" decoding="async" />
+              <img src="${p.photo}" alt="${escapeHtml(p.name)}" style="width:44px; height:44px; border-radius:9px; object-fit:cover;" loading="lazy" decoding="async" />
               <div>
                 <strong>${escapeHtml(p.name)}</strong>
                 <small style="display:block; color:#5C6B62;">${escapeHtml(p.category)}</small>
@@ -5874,32 +6540,62 @@
             </div>
           </td>
           <td><strong>${formatRupiah(p.price)}</strong></td>
-          <td>${p.stock} porsi</td>
+          <td>
+            <div class="quick-stock-inline">
+              <button
+                type="button"
+                class="btn-qstock is-minus5 btn-quick-stock"
+                data-pid="${p.id}"
+                data-qaction="sub_5"
+                ${isZero ? "disabled" : ""}
+                title="Kurangi 5 porsi stok"
+              >
+                -5
+              </button>
+              <strong class="quick-stock-count" style="color:${isZero ? "#b91c1c" : "#133C29"};">${p.stock} porsi</strong>
+              <button
+                type="button"
+                class="btn-qstock is-plus5 btn-quick-stock"
+                data-pid="${p.id}"
+                data-qaction="add_5"
+                title="Tambah 5 porsi stok"
+              >
+                +5
+              </button>
+              <button
+                type="button"
+                class="btn-qstock ${isZero ? "is-restock-action" : "is-empty-action"} btn-quick-stock"
+                data-pid="${p.id}"
+                data-qaction="${isZero ? "add_10" : "mark_empty"}"
+              >
+                ${isZero ? "+10 Stok" : "Habis"}
+              </button>
+            </div>
+          </td>
           <td>Maks. ${p.maxOrder}</td>
           <td>
-            <div style="display:flex; gap:6px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
               <button type="button" class="btn-soft btn-sm btn-edit-menu" data-pid="${p.id}">Edit</button>
               <button type="button" class="btn-logout-sidebar btn-sm btn-del-menu" style="width:auto;" data-pid="${p.id}">Hapus</button>
             </div>
           </td>
         </tr>
-      `
+      `;
+        }
       )
       .join("");
+
+    tbody.querySelectorAll(".btn-quick-stock").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        runMerchantQuickStock(btn.dataset.pid, btn.dataset.qaction, btn);
+      });
+    });
 
     tbody.querySelectorAll(".btn-edit-menu").forEach((btn) => {
       btn.addEventListener("click", () => {
         const prod = appState.products.find((x) => x.id === btn.dataset.pid);
         if (!prod) return;
-        document.getElementById("edit-menu-id").value = prod.id;
-        document.getElementById("menu-name").value = prod.name;
-        document.getElementById("menu-category").value = prod.category;
-        document.getElementById("menu-price").value = prod.price;
-        document.getElementById("menu-stock").value = prod.stock;
-        document.getElementById("menu-max-order").value = prod.maxOrder;
-        document.getElementById("menu-note").value = prod.note;
-        document.getElementById("menu-form-title").textContent = `Edit Menu: ${prod.name}`;
-        document.getElementById("btn-reset-menu-form").style.display = "inline-block";
+        openMerchantMenuModal(prod);
       });
     });
 
@@ -6145,24 +6841,454 @@
     };
   }
 
+  // =========================================================
+  // ANALITIK OLAP PEDAGANG (fn_merchant_olap_analytics)
+  // =========================================================
+  let merchantOlapDays = 30;
+  let isMerchantOlapLoading = false;
+  let lastMerchantOlapKey = "";
+  let merchantOlapState = null;
+
+  function formatCompactRupiah(val) {
+    const num = Number(val) || 0;
+    if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, "")}jt`;
+    if (num >= 1000) return `${Math.round(num / 1000)}rb`;
+    return String(Math.round(num));
+  }
+
+  function formatAuditDateTime(rawTs) {
+    if (!rawTs) return "-";
+    const d = new Date(rawTs);
+    if (Number.isNaN(d.getTime())) return String(rawTs);
+    return d.toLocaleString("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  function formatSegmentDisplayName(rawSeg) {
+    const key = String(rawSeg || "").trim().toLowerCase();
+    if (key === "mahasiswa_upn" || key === "mahasiswa") return "Mahasiswa UPN";
+    if (key === "dosen" || key === "staff" || key === "tendik" || key === "dosen/tendik") return "Dosen / Tendik";
+    if (key === "umum" || key === "tamu") return "Umum";
+    return rawSeg ? String(rawSeg) : "Umum";
+  }
+
+  function buildLocalFallbackOlapPayload(merchant, days) {
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    const myOrders = appState.merchantOrders.filter((o) => {
+      if (o.merchantId !== merchant.id) return false;
+      if (!o.createdAtIso) return true;
+      const t = new Date(o.createdAtIso).getTime();
+      return Number.isNaN(t) || t >= cutoff;
+    });
+
+    const validOrders = myOrders.filter((o) => o.status !== "Ditolak");
+    const rejectedOrders = myOrders.filter((o) => o.status === "Ditolak");
+    const totalRevenue = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+    const avgTx = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
+
+    const byDate = new Map();
+    const menuAgg = new Map();
+    const hourAgg = new Map();
+    const segAgg = new Map();
+
+    validOrders.forEach((o) => {
+      const dk = o.dateKey || getAdminOrderDateISO(o) || "Hari Ini";
+      const dEntry = byDate.get(dk) || { date_label: dk, order_count: 0, revenue: 0, is_grand_total: false };
+      dEntry.order_count += 1;
+      dEntry.revenue += Number(o.total) || 0;
+      byDate.set(dk, dEntry);
+
+      (o.items || []).forEach((it) => {
+        const mName = String(it.name || "Menu");
+        const qty = Number(it.qty) || 1;
+        const sub = (Number(it.price) || 0) * qty;
+        const cur = menuAgg.get(mName) || { menu_name: mName, total_qty: 0, total_revenue: 0 };
+        cur.total_qty += qty;
+        cur.total_revenue += sub;
+        menuAgg.set(mName, cur);
+      });
+
+      const slot = String(o.pickupTime || "Lainnya").slice(0, 5);
+      hourAgg.set(slot, (hourAgg.get(slot) || 0) + 1);
+
+      const seg = o.kategoriPembeli || (o.npm ? "mahasiswa_upn" : "umum");
+      const sEntry = segAgg.get(seg) || { segment: seg, order_count: 0, total_revenue: 0 };
+      sEntry.order_count += 1;
+      sEntry.total_revenue += Number(o.total) || 0;
+      segAgg.set(seg, sEntry);
+    });
+
+    const dailyRollup = Array.from(byDate.values());
+    dailyRollup.push({
+      date_label: "TOTAL KESELURUHAN",
+      order_count: validOrders.length,
+      revenue: totalRevenue,
+      is_grand_total: true
+    });
+
+    const topMenus = Array.from(menuAgg.values())
+      .sort((a, b) => b.total_qty - a.total_qty || b.total_revenue - a.total_revenue)
+      .map((item, idx) => ({ rank: idx + 1, ...item }));
+
+    const peakHours = Array.from(hourAgg.entries())
+      .map(([pickup_slot, order_count]) => ({ pickup_slot, order_count }))
+      .sort((a, b) => b.order_count - a.order_count);
+
+    const buyerSegments = Array.from(segAgg.values()).sort((a, b) => b.order_count - a.order_count);
+
+    return {
+      kpi: {
+        total_revenue: totalRevenue,
+        completed_orders: validOrders.length,
+        avg_order_value: avgTx,
+        rejected_orders: rejectedOrders.length
+      },
+      daily_rollup: dailyRollup,
+      top_menus: topMenus,
+      peak_hours: peakHours,
+      buyer_segments: buyerSegments,
+      price_history: [],
+      stock_logs: []
+    };
+  }
+
+  function renderMerchantOlapPayload(rawData, days, isFallback = false) {
+    const payload = Array.isArray(rawData) ? rawData[0] || {} : rawData || {};
+    const statusChip = document.getElementById("olap-rpc-status-badge");
+    if (statusChip) {
+      statusChip.textContent = isFallback
+        ? `Rentang: ${days} Hari (Mode Lokal)`
+        : `OLAP Live • ${days} Hari Terakhir`;
+    }
+
+    // 1. 4 Kartu KPI
+    const kpi = payload.kpi || payload.summary || payload;
+    const totalRev = Number(kpi.total_revenue ?? kpi.total_omzet ?? kpi.omzet ?? 0) || 0;
+    const completedCount = Number(
+      kpi.completed_orders ?? kpi.processed_orders ?? kpi.valid_orders ?? kpi.total_orders ?? 0
+    ) || 0;
+    const avgVal = Number(
+      kpi.avg_order_value ?? kpi.avg_transaction ?? kpi.rata_rata_transaksi ?? (completedCount > 0 ? Math.round(totalRev / completedCount) : 0)
+    ) || 0;
+    const rejectedCount = Number(kpi.rejected_orders ?? kpi.pesanan_ditolak ?? 0) || 0;
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+    setTxt("olap-kpi-revenue", formatRupiah(totalRev));
+    setTxt("olap-kpi-completed", `${completedCount}`);
+    setTxt("olap-kpi-avg", formatRupiah(Math.round(avgVal)));
+    setTxt("olap-kpi-rejected", `${rejectedCount}`);
+
+    // 2. Omzet Harian (GROUP BY ROLLUP) — Bar Chart + Tabel
+    const rollupRaw =
+      payload.daily_rollup || payload.rollup || payload.daily_revenue || [];
+    const rollupList = Array.isArray(rollupRaw) ? rollupRaw : [];
+    const dailyOnly = rollupList.filter((r) => !r.is_grand_total && r.tanggal !== null && r.date_label !== "TOTAL KESELURUHAN");
+    const grandRow = rollupList.find((r) => Boolean(r.is_grand_total));
+
+    const barWrap = document.getElementById("olap-daily-barchart");
+    if (barWrap) {
+      if (dailyOnly.length === 0) {
+        barWrap.innerHTML = `<p class="empty-muted" style="text-align:center; padding:18px 0;">Belum ada grafik omzet pada rentang ${days} hari terakhir.</p>`;
+      } else {
+        const chartRows = dailyOnly.slice(-14);
+        const maxRev = Math.max(...chartRows.map((r) => Number(r.revenue ?? r.total_omzet ?? r.omzet ?? 0) || 0), 1);
+        barWrap.innerHTML = `
+          <div class="olap-barchart-bars">
+            ${chartRows
+              .map((r) => {
+                const rev = Number(r.revenue ?? r.total_omzet ?? r.omzet ?? 0) || 0;
+                const labelRaw = String(r.date_label || r.tanggal || r.date || "-");
+                const shortLbl = labelRaw.length > 10 ? labelRaw.slice(0, 6) : labelRaw.slice(5) || labelRaw;
+                const pct = Math.max(4, Math.round((rev / maxRev) * 100));
+                return `
+                  <div class="olap-bar-col" title="${escapeHtml(labelRaw)}: ${formatRupiah(rev)} (${Number(r.order_count ?? r.jumlah_pesanan ?? 0)} pesanan)">
+                    <span class="olap-bar-val">${formatCompactRupiah(rev)}</span>
+                    <div class="olap-bar-track">
+                      <div class="olap-bar-fill" style="height:${pct}%;"></div>
+                    </div>
+                    <span class="olap-bar-label">${escapeHtml(shortLbl)}</span>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        `;
+      }
+    }
+
+    const rollupTitleEl = document.getElementById("merchant-rollup-title");
+    if (rollupTitleEl) {
+      rollupTitleEl.textContent = `Omzet Harian ${days} Hari & Total (GROUP BY ROLLUP)`;
+    }
+
+    const rollupBody = document.getElementById("olap-rollup-tbody");
+    if (rollupBody) {
+      if (rollupList.length === 0) {
+        rollupBody.innerHTML = `<tr><td colspan="3" class="empty-muted">Belum ada data omzet pada rentang ${days} hari terakhir.</td></tr>`;
+      } else {
+        const sortedRollup = [
+          ...dailyOnly,
+          ...(grandRow
+            ? [grandRow]
+            : [
+                {
+                  date_label: "TOTAL KESELURUHAN",
+                  order_count: completedCount,
+                  revenue: totalRev,
+                  is_grand_total: true
+                }
+              ])
+        ];
+        rollupBody.innerHTML = sortedRollup
+          .map((r) => {
+            const isGrand = Boolean(r.is_grand_total);
+            const lbl = isGrand
+              ? "TOTAL KESELURUHAN"
+              : String(r.date_label || r.tanggal || r.date || "-");
+            const cnt = Number(r.order_count ?? r.jumlah_pesanan ?? r.total_orders ?? 0) || 0;
+            const rev = Number(r.revenue ?? r.total_omzet ?? r.omzet ?? 0) || 0;
+            return `
+              <tr class="${isGrand ? "olap-grand-total-row" : ""}">
+                <td>${escapeHtml(lbl)}</td>
+                <td>${cnt} pesanan</td>
+                <td><strong>${formatRupiah(rev)}</strong></td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    // 3. Peringkat Menu Terlaris (RANK())
+    const rankTitleEl = document.getElementById("merchant-rank-title");
+    if (rankTitleEl) {
+      rankTitleEl.textContent = `Peringkat Menu Terlaris — ${days} Hari (RANK)`;
+    }
+    const topRaw = payload.top_menus || payload.menu_ranking || payload.ranked_menus || [];
+    const topList = Array.isArray(topRaw) ? topRaw : [];
+    const rankList = document.getElementById("olap-rank-list");
+    if (rankList) {
+      if (topList.length === 0) {
+        rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan menu pada rentang ${days} hari terakhir.</p>`;
+      } else {
+        rankList.innerHTML = topList
+          .map((item, idx) => {
+            const rankNum = Number(item.rank ?? item.peringkat ?? idx + 1) || idx + 1;
+            const rankCls = rankNum === 1 ? "rank-1" : rankNum === 2 ? "rank-2" : rankNum === 3 ? "rank-3" : "";
+            const name = String(item.menu_name || item.nama_menu || item.name || "Menu");
+            const qty = Number(item.total_qty ?? item.total_terjual ?? item.qty ?? 0) || 0;
+            const rev = Number(item.total_revenue ?? item.total_omzet ?? item.revenue ?? 0) || 0;
+            return `
+              <div class="olap-rank-card">
+                <div class="olap-rank-left">
+                  <span class="olap-rank-num ${rankCls}">#${rankNum}</span>
+                  <strong>${escapeHtml(name)}</strong>
+                </div>
+                <div class="olap-rank-metrics">
+                  <strong>${formatRupiah(rev)}</strong>
+                  <small>${qty} porsi terjual</small>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    // 4. Jam Ambil Tersibuk (Peak Hours)
+    const peakRaw = payload.peak_hours || payload.busy_hours || [];
+    const peakList = Array.isArray(peakRaw) ? peakRaw : [];
+    const peakContainer = document.getElementById("olap-peak-hours-list");
+    if (peakContainer) {
+      if (peakList.length === 0) {
+        peakContainer.innerHTML = `<p class="empty-muted">Belum ada data jam ambil pada rentang ${days} hari terakhir.</p>`;
+      } else {
+        const totalPeak = peakList.reduce((s, x) => s + (Number(x.order_count ?? x.jumlah_pesanan ?? x.count ?? 0) || 0), 0) || 1;
+        const maxPeak = Math.max(...peakList.map((x) => Number(x.order_count ?? x.jumlah_pesanan ?? x.count ?? 0) || 0), 1);
+        peakContainer.innerHTML = peakList
+          .map((slot) => {
+            const label = String(slot.pickup_slot || slot.pickup_time || slot.jam_ambil || slot.hour_slot || "-");
+            const cnt = Number(slot.order_count ?? slot.jumlah_pesanan ?? slot.count ?? 0) || 0;
+            const sharePct = Math.round((cnt / totalPeak) * 100);
+            const barPct = Math.max(6, Math.round((cnt / maxPeak) * 100));
+            return `
+              <div class="olap-hbar-item">
+                <div class="olap-hbar-head">
+                  <strong>${escapeHtml(label)} WIB</strong>
+                  <span>${cnt} pesanan (${sharePct}%)</span>
+                </div>
+                <div class="olap-hbar-track">
+                  <div class="olap-hbar-fill is-orange" style="width:${barPct}%;"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    // 5. Segmen Pembeli
+    const segRaw = payload.buyer_segments || payload.segments || [];
+    const segList = Array.isArray(segRaw) ? segRaw : [];
+    const segContainer = document.getElementById("olap-segments-list");
+    if (segContainer) {
+      if (segList.length === 0) {
+        segContainer.innerHTML = `<p class="empty-muted">Belum ada data segmen pembeli pada rentang ${days} hari terakhir.</p>`;
+      } else {
+        const totalSeg = segList.reduce((s, x) => s + (Number(x.order_count ?? x.jumlah_pesanan ?? x.count ?? 0) || 0), 0) || 1;
+        segContainer.innerHTML = segList
+          .map((seg) => {
+            const label = formatSegmentDisplayName(seg.segment || seg.kategori_pembeli || seg.category);
+            const cnt = Number(seg.order_count ?? seg.jumlah_pesanan ?? seg.count ?? 0) || 0;
+            const rev = Number(seg.total_revenue ?? seg.total_omzet ?? seg.revenue ?? 0) || 0;
+            const pct = Math.round((cnt / totalSeg) * 100);
+            return `
+              <div class="olap-hbar-item">
+                <div class="olap-hbar-head">
+                  <strong>${escapeHtml(label)}</strong>
+                  <span>${cnt} pesanan (${pct}%)${rev > 0 ? ` • ${formatRupiah(rev)}` : ""}</span>
+                </div>
+                <div class="olap-hbar-track">
+                  <div class="olap-hbar-fill" style="width:${Math.max(4, pct)}%;"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    // 6. Audit Transparansi: Riwayat Perubahan Harga (SCD Tipe 2)
+    const priceRaw = payload.price_history || payload.scd_price_history || [];
+    const priceList = Array.isArray(priceRaw) ? priceRaw : [];
+    const priceTbody = document.getElementById("olap-price-history-tbody");
+    if (priceTbody) {
+      if (priceList.length === 0) {
+        priceTbody.innerHTML = `<tr><td colspan="4" class="empty-muted">Belum ada riwayat perubahan harga (SCD Tipe 2) pada rentang ini.</td></tr>`;
+      } else {
+        priceTbody.innerHTML = priceList
+          .map((row) => {
+            const menuName = String(row.product_name || row.menu_name || row.nama_produk || row.product_id || "-");
+            const oldPrice = row.old_price !== undefined && row.old_price !== null ? Number(row.old_price) : null;
+            const newPrice = Number(row.new_price ?? row.price ?? row.harga ?? 0) || 0;
+            const priceChangeHtml =
+              oldPrice !== null
+                ? `<span class="olap-old-price">${formatRupiah(oldPrice)}</span> &rarr; <strong>${formatRupiah(newPrice)}</strong>`
+                : `<strong>${formatRupiah(newPrice)}</strong>`;
+            const validFrom = formatAuditDateTime(row.valid_from || row.effective_from || row.changed_at || row.created_at);
+            const isCurrent = row.is_current !== undefined ? Boolean(row.is_current) : !row.valid_to;
+            return `
+              <tr class="audit-mobile-card-row">
+                <td data-label="Menu"><strong>${escapeHtml(menuName)}</strong></td>
+                <td data-label="Perubahan Harga">${priceChangeHtml}</td>
+                <td data-label="Berlaku Sejak">${escapeHtml(validFrom)}</td>
+                <td data-label="Status">
+                  <span class="badge-status ${isCurrent ? "badge-open" : "badge-closed"}">
+                    ${isCurrent ? "Harga Aktif" : "Arsip Versi"}
+                  </span>
+                </td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+    }
+
+    // 7. Audit Transparansi: Log Mutasi Stok
+    const stockRaw = payload.stock_logs || payload.stock_mutations || [];
+    const stockList = Array.isArray(stockRaw) ? stockRaw : [];
+    const stockTbody = document.getElementById("olap-stock-logs-tbody");
+    if (stockTbody) {
+      if (stockList.length === 0) {
+        stockTbody.innerHTML = `<tr><td colspan="5" class="empty-muted">Belum ada log mutasi stok pada rentang ini.</td></tr>`;
+      } else {
+        stockTbody.innerHTML = stockList
+          .map((row) => {
+            const ts = formatAuditDateTime(row.created_at || row.logged_at || row.waktu);
+            const menuName = String(row.product_name || row.menu_name || row.nama_produk || row.product_id || "-");
+            const delta = Number(row.delta ?? row.change_qty ?? row.qty_change ?? 0) || 0;
+            const isPlus = delta >= 0;
+            const deltaStr = isPlus ? `+${delta}` : `${delta}`;
+            const afterStock = row.stock_after ?? row.new_stock ?? row.stok_akhir ?? "-";
+            const reason = String(row.reason || row.change_type || row.keterangan || "-");
+            return `
+              <tr class="audit-mobile-card-row">
+                <td data-label="Waktu">${escapeHtml(ts)}</td>
+                <td data-label="Menu"><strong>${escapeHtml(menuName)}</strong></td>
+                <td data-label="Mutasi"><span class="stock-delta-badge ${isPlus ? "is-plus" : "is-minus"}">${escapeHtml(deltaStr)}</span></td>
+                <td data-label="Stok Akhir"><strong>${escapeHtml(String(afterStock))}</strong></td>
+                <td data-label="Keterangan">${escapeHtml(reason)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+      }
+    }
+  }
+
+  async function loadMerchantOlapAnalytics(days = merchantOlapDays, options = {}) {
+    const merchant = getActiveMerchant();
+    if (!merchant || !db) return;
+
+    const validDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    merchantOlapDays = validDays;
+
+    document.querySelectorAll(".olap-days-btn").forEach((btn) => {
+      const isMatch = Number(btn.dataset.olapDays) === validDays;
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+    });
+
+    if (isMerchantOlapLoading && options.silent) return;
+    isMerchantOlapLoading = true;
+
+    const statusChip = document.getElementById("olap-rpc-status-badge");
+    if (statusChip && !options.silent) {
+      statusChip.textContent = `Memuat OLAP ${validDays} Hari...`;
+    }
+
+    try {
+      const { data, error } = await db.rpc("fn_merchant_olap_analytics", {
+        p_merchant_id: merchant.id,
+        p_days: validDays
+      });
+
+      if (error) throw error;
+
+      merchantOlapState = data;
+      lastMerchantOlapKey = `${merchant.id}:${validDays}`;
+      renderMerchantOlapPayload(data, validDays, false);
+    } catch (err) {
+      console.warn("OLAP RPC fallback:", err);
+      const fallbackData = buildLocalFallbackOlapPayload(merchant, validDays);
+      merchantOlapState = fallbackData;
+      renderMerchantOlapPayload(fallbackData, validDays, true);
+      if (!options.silent) {
+        showToast("Analitik OLAP menampilkan data lokal sementara (" + err.message + ").", "warning");
+      }
+    } finally {
+      isMerchantOlapLoading = false;
+    }
+  }
+
   function renderMerchantHistoryAndOlap() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const { allOrders, validOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
+    const { allOrders, validOrders, periodSpec } =
       computeMerchantAnalytics(merchant);
 
     const periodLabelEl = document.getElementById("merchant-history-period-label");
     if (periodLabelEl) {
-      periodLabelEl.textContent = `Periode: ${periodSpec.fullLabel} • ${allOrders.length} transaksi (${validOrders.length} valid)`;
-    }
-    const rollupTitleEl = document.getElementById("merchant-rollup-title");
-    if (rollupTitleEl) {
-      rollupTitleEl.textContent = `Rekap Omzet ${periodSpec.periodTitle} & Total (ROLLUP)`;
-    }
-    const rankTitleEl = document.getElementById("merchant-rank-title");
-    if (rankTitleEl) {
-      rankTitleEl.textContent = `Peringkat Menu Terlaris — ${periodSpec.periodTitle} (RANK)`;
+      periodLabelEl.textContent = `Riwayat periode ${periodSpec.fullLabel} • ${allOrders.length} transaksi (${validOrders.length} valid)`;
     }
     const historyTitleEl = document.getElementById("merchant-history-table-title");
     if (historyTitleEl) {
@@ -6172,50 +7298,14 @@
           : `Riwayat Transaksi Stand Anda (${periodSpec.periodTitle})`;
     }
 
-    const rollupBody = document.getElementById("olap-rollup-tbody");
-    if (rollupBody) {
-      const rows =
-        rollupEntries.length > 0
-          ? rollupEntries
-            .map(
-              ([tgl, info]) => `
-          <tr>
-            <td>${escapeHtml(tgl)}</td>
-            <td>${info.count} pesanan</td>
-            <td><strong>${formatRupiah(info.sum)}</strong></td>
-          </tr>
-        `
-            )
-            .join("")
-          : `<tr><td colspan="3" class="empty-muted">Belum ada transaksi valid pada periode ${escapeHtml(periodSpec.rangeLabel)}.</td></tr>`;
-
-      rollupBody.innerHTML =
-        rows +
-        `
-        <tr style="background:#DDF0C2; font-weight:800;">
-          <td>Total ${escapeHtml(periodSpec.periodTitle)} (ROLLUP)</td>
-          <td>${grandCount} pesanan</td>
-          <td>${formatRupiah(grandTotal)}</td>
-        </tr>
-      `;
-    }
-
-    const rankList = document.getElementById("olap-rank-list");
-    if (rankList) {
-      if (rankedMenus.length === 0) {
-        rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan menu pada periode ${escapeHtml(periodSpec.rangeLabel)}.</p>`;
-      } else {
-        rankList.innerHTML = rankedMenus
-          .map(
-            ([name, qty], i) => `
-            <div class="rank-row-item">
-              <span><strong>#${i + 1}</strong> ${escapeHtml(name)}</span>
-              <span class="badge-status badge-open">${qty} porsi terjual</span>
-            </div>
-          `
-          )
-          .join("");
-      }
+    // Jika OLAP belum pernah dimuat untuk stand ini, tarik otomatis dari fn_merchant_olap_analytics
+    const expectedKey = `${merchant.id}:${merchantOlapDays}`;
+    if (
+      document.getElementById("m-tab-history")?.classList.contains("active") &&
+      lastMerchantOlapKey !== expectedKey &&
+      !isMerchantOlapLoading
+    ) {
+      loadMerchantOlapAnalytics(merchantOlapDays, { silent: true });
     }
 
     const histBody = document.getElementById("history-transactions-tbody");
@@ -6228,16 +7318,16 @@
             (o) => {
               const npmLabel = formatBuyerNpmLabel(o);
               return `
-            <tr>
-              <td><strong>${escapeHtml(o.id)}</strong></td>
-              <td>${escapeHtml(o.createdAt)}</td>
-              <td>${escapeHtml(o.buyerName)} ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : `<small style="color:#5C6B62;">(${escapeHtml(o.wa || "-")})</small>`}</td>
-              <td>${(o.items || []).map((i) => {
+            <tr class="history-tx-row">
+              <td class="ht-col-id"><strong>${escapeHtml(o.id)}</strong></td>
+              <td class="ht-col-time">${escapeHtml(o.createdAt)}</td>
+              <td class="ht-col-buyer"><span class="ht-buyer-name">${escapeHtml(o.buyerName)}</span> ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : `<small class="ht-buyer-wa">(${escapeHtml(o.wa || "-")})</small>`}</td>
+              <td class="ht-col-items"><div class="ht-items-bubble-list">${(o.items || []).map((i) => {
                 const noteTxt = getOrderItemVarianNote(i);
-                return `${i.qty}&times; ${escapeHtml(i.name)}${noteTxt ? ` <span class="order-item-varian-tag">${escapeHtml(noteTxt)}</span>` : ""}`;
-              }).join(", ")}</td>
-              <td><strong>${formatRupiah(o.total)}</strong></td>
-              <td><span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
+                return `<span class="order-item-bubble"><strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}${noteTxt ? ` <span class="order-item-varian-tag">${escapeHtml(noteTxt)}</span>` : ""}</span>`;
+              }).join("")}</div></td>
+              <td class="ht-col-total"><strong>${formatRupiah(o.total)}</strong></td>
+              <td class="ht-col-status"><span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
             </tr>
           `;
             }
@@ -8766,9 +9856,48 @@
 
     document.getElementById("btn-quick-add-menu")?.addEventListener("click", () => {
       switchMerchantSubtab("menu");
+      openMerchantMenuModal(null);
     });
     document.getElementById("btn-dash-to-menu")?.addEventListener("click", () => {
       switchMerchantSubtab("menu");
+      openMerchantMenuModal(null);
+    });
+    document.getElementById("btn-open-menu-modal")?.addEventListener("click", () => {
+      openMerchantMenuModal(null);
+    });
+    document.getElementById("btn-close-menu-modal")?.addEventListener("click", closeMerchantMenuModal);
+    document.getElementById("modal-merchant-menu")?.addEventListener("click", (evt) => {
+      if (evt.target === evt.currentTarget) {
+        closeMerchantMenuModal();
+      }
+    });
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && document.getElementById("modal-merchant-menu")?.classList.contains("open")) {
+        closeMerchantMenuModal();
+      }
+    });
+
+    document.querySelectorAll(".menu-cat-pill").forEach((pill) => {
+      pill.addEventListener("click", () => setMenuCategoryPill(pill.dataset.mcat));
+    });
+    document.querySelectorAll(".menu-num-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const targetId = chip.dataset.chipTarget;
+        const val = chip.dataset.chipVal;
+        const input = document.getElementById(targetId);
+        if (input) input.value = val;
+        syncMenuNumberChipHighlight(targetId, val);
+      });
+    });
+    document.getElementById("menu-stock")?.addEventListener("input", (e) => {
+      syncMenuNumberChipHighlight("menu-stock", e.target.value);
+    });
+    document.getElementById("menu-max-order")?.addEventListener("input", (e) => {
+      syncMenuNumberChipHighlight("menu-max-order", e.target.value);
+    });
+    document.getElementById("btn-toggle-menu-note")?.addEventListener("click", () => {
+      const wrap = document.getElementById("menu-note-wrap");
+      setMenuNoteVisible(Boolean(wrap?.hidden));
     });
     document.getElementById("btn-dash-all-orders")?.addEventListener("click", () => {
       switchMerchantSubtab("orders");
@@ -8849,10 +9978,23 @@
       });
     });
 
+    document.getElementById("merchant-order-category-pills")?.addEventListener("click", (evt) => {
+      const chip = evt.target.closest(".orders-cat-chip");
+      if (!chip) return;
+      merchantOrderCategoryFilter = chip.dataset.ocat || "ALL";
+      merchantOrderMenuFilter = "ALL";
+      renderMerchantOrders();
+    });
+
+    document.getElementById("merchant-order-menu-select")?.addEventListener("change", (evt) => {
+      merchantOrderMenuFilter = evt.target.value || "ALL";
+      renderMerchantOrders();
+    });
+
     document.getElementById("btn-sub-menu-list")?.addEventListener("click", () => {
       document.getElementById("btn-sub-menu-list").classList.add("active");
       document.getElementById("btn-sub-at-stock").classList.remove("active");
-      document.getElementById("panel-menu-crud").style.display = "grid";
+      document.getElementById("panel-menu-crud").style.display = "block";
       document.getElementById("panel-at-the-stock").style.display = "none";
     });
 
@@ -8882,7 +10024,10 @@
     });
 
     document.getElementById("form-merchant-menu")?.addEventListener("submit", handleSaveMerchantMenu);
-    document.getElementById("btn-reset-menu-form")?.addEventListener("click", resetMenuForm);
+    document.getElementById("btn-reset-menu-form")?.addEventListener("click", () => {
+      resetMenuForm();
+      closeMerchantMenuModal();
+    });
 
     document.getElementById("btn-export-pdf")?.addEventListener("click", exportMerchantReportPdf);
     document.getElementById("btn-export-xlsx")?.addEventListener("click", exportMerchantReportExcel);
@@ -8916,6 +10061,80 @@
 
     document.getElementById("btn-close-receipt-modal")?.addEventListener("click", () => {
       document.getElementById("modal-merchant-receipt").classList.remove("open");
+    });
+
+    // Fase 3: Kontrol OLAP (7/30/90 Hari) & Sub-tab Audit Transparansi (SCD Tipe 2 & Stok)
+    document.querySelectorAll(".olap-days-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        loadMerchantOlapAnalytics(Number(btn.dataset.olapDays) || 30);
+      });
+    });
+    document.getElementById("btn-refresh-olap")?.addEventListener("click", () => {
+      loadMerchantOlapAnalytics(merchantOlapDays);
+    });
+    document.querySelectorAll(".olap-audit-tab").forEach((tabBtn) => {
+      tabBtn.addEventListener("click", () => {
+        const target = tabBtn.dataset.auditTab;
+        document.querySelectorAll(".olap-audit-tab").forEach((b) => {
+          const isMatch = b.dataset.auditTab === target;
+          b.classList.toggle("active", isMatch);
+          b.setAttribute("aria-selected", isMatch ? "true" : "false");
+        });
+        const pricePane = document.getElementById("olap-audit-price-pane");
+        const stockPane = document.getElementById("olap-audit-stock-pane");
+        if (pricePane) {
+          pricePane.hidden = target !== "price";
+          pricePane.classList.toggle("active", target === "price");
+        }
+        if (stockPane) {
+          stockPane.hidden = target !== "stock";
+          stockPane.classList.toggle("active", target === "stock");
+        }
+      });
+    });
+
+    // Fase 3: Modal Penolakan Pesanan 1-Klik (tanpa wajib mengetik)
+    document.querySelectorAll(".reject-instant-btn").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        executeQuickRejectOrder(chip.dataset.reason || "", chip);
+      });
+    });
+    document.getElementById("form-merchant-reject")?.addEventListener("submit", handleMerchantRejectSubmit);
+    document.getElementById("btn-close-reject-modal")?.addEventListener("click", closeMerchantRejectModal);
+    document.getElementById("btn-cancel-reject-modal")?.addEventListener("click", closeMerchantRejectModal);
+    document.getElementById("modal-merchant-reject")?.addEventListener("click", (evt) => {
+      if (evt.target === evt.currentTarget) {
+        closeMerchantRejectModal();
+      }
+    });
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape" && document.getElementById("modal-merchant-reject")?.classList.contains("open")) {
+        closeMerchantRejectModal();
+      }
+    });
+
+    // Fase 3: Toggle Suara Notif & Unlock AudioContext pada Interaksi Pertama (Kompatibel Safari)
+    document.getElementById("btn-merchant-sound-toggle")?.addEventListener("click", toggleMerchantSoundNotification);
+    ["click", "touchstart", "keydown"].forEach((evtName) => {
+      document.addEventListener(
+        evtName,
+        () => {
+          if (currentMainViewId === "view-merchant" && merchantSoundEnabled) {
+            unlockMerchantAudioContext();
+          }
+        },
+        { passive: true }
+      );
+    });
+
+    document.getElementById("btn-realtime-open-orders")?.addEventListener("click", () => {
+      const banner = document.getElementById("merchant-realtime-banner");
+      if (banner) banner.hidden = true;
+      switchMerchantSubtab("orders");
+    });
+    document.getElementById("btn-realtime-dismiss")?.addEventListener("click", () => {
+      const banner = document.getElementById("merchant-realtime-banner");
+      if (banner) banner.hidden = true;
     });
 
     // Accordion Syarat & Ketentuan Halaman Pembeli (hover otomatis di desktop + anti-flicker 60ms, tetap mendukung tap/klik di HP)
@@ -9892,6 +11111,7 @@
     initNavLogoBubbleEffect();
     initMerchantDateClock();
     initMerchantSidebarTheme();
+    syncMerchantSoundToggleUi();
     initMerchantSecurityListeners();
     bindAllEvents();
     applySavedBuyerProfileToForm({ onlyIfEmpty: true });
