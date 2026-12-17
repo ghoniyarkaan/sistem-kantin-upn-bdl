@@ -472,16 +472,183 @@
     };
   }
 
+  const BUYER_PROFILE_STORAGE_KEY = "yupien_buyer_profile";
+  const BUYER_RECENT_ORDERS_KEY = "yupien_buyer_recent_orders";
+  let latestCheckoutReceipt = null;
+  let refreshPickupClockAvailability = null;
+
+  function getOrderNpmValue(orderOrIdentity) {
+    if (orderOrIdentity && typeof orderOrIdentity === "object") {
+      const raw = orderOrIdentity.nomorIdentitas ?? orderOrIdentity.nomor_identitas ?? orderOrIdentity.npm ?? "";
+      return String(raw || "").trim();
+    }
+    return String(orderOrIdentity || "").trim();
+  }
+
+  function formatBuyerNpmLabel(nomorIdentitas) {
+    const cleanId = getOrderNpmValue(nomorIdentitas);
+    return cleanId ? `NPM: ${cleanId}` : "";
+  }
+
+  function getOrderItemVarianNote(item) {
+    if (!item || typeof item !== "object") return "";
+    if (item.varian && typeof item.varian === "object" && item.varian.catatan) {
+      return String(item.varian.catatan).trim();
+    }
+    if (typeof item.catatan === "string" && item.catatan.trim()) {
+      return item.catatan.trim();
+    }
+    return "";
+  }
+
+  function readBuyerProfileFromStorage() {
+    try {
+      const raw = localStorage.getItem(BUYER_PROFILE_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch (_err) {
+      // Abaikan JSON rusak
+    }
+    return null;
+  }
+
+  function saveBuyerProfileToStorage(profile) {
+    try {
+      const rawCat = String(profile?.kategori_pembeli || "").trim().toLowerCase();
+      const validCat = ["mahasiswa_upn", "dosen", "umum"].includes(rawCat) ? rawCat : "";
+      const cleanNpm = validCat === "mahasiswa_upn" ? String(profile?.nomor_identitas || "").trim() : "";
+      const payload = {
+        nama: String(profile?.nama || "").trim(),
+        kategori_pembeli: validCat,
+        nomor_identitas: cleanNpm || null,
+        wa: String(profile?.wa || "").trim()
+      };
+      localStorage.setItem(BUYER_PROFILE_STORAGE_KEY, JSON.stringify(payload));
+    } catch (_err) {
+      // Abaikan jika storage penuh
+    }
+  }
+
+  function readRecentBuyerOrders() {
+    try {
+      const raw = localStorage.getItem(BUYER_RECENT_ORDERS_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function saveRecentBuyerOrder(entry) {
+    try {
+      if (!entry || !entry.orderId) return;
+      const existing = readRecentBuyerOrders().filter((x) => x && x.orderId !== entry.orderId);
+      existing.unshift({
+        orderId: String(entry.orderId),
+        total: Number(entry.total) || 0,
+        shopName: String(entry.shopName || "Stand Kantin"),
+        wa: String(entry.wa || ""),
+        createdAt: String(entry.createdAt || "")
+      });
+      localStorage.setItem(BUYER_RECENT_ORDERS_KEY, JSON.stringify(existing.slice(0, 15)));
+    } catch (_err) {
+      // Abaikan jika storage penuh
+    }
+  }
+
+  function getCurrentWibTimeInfo() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).formatToParts(new Date());
+      const hour = Number(parts.find((p) => p.type === "hour")?.value || 0);
+      const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
+      const totalMinutes = hour * 60 + minute;
+      const formatted = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+      const MIN_OP = 9 * 60;
+      const MAX_OP = 15 * 60;
+      const isBeforeOpen = totalMinutes < MIN_OP;
+      const isAfterClose = totalMinutes > MAX_OP;
+      let minSelectableMinutes = MIN_OP;
+      if (!isBeforeOpen && !isAfterClose) {
+        const rounded = Math.ceil(totalMinutes / 5) * 5;
+        minSelectableMinutes = Math.min(MAX_OP, Math.max(MIN_OP, rounded));
+      } else if (isAfterClose) {
+        minSelectableMinutes = null;
+      }
+      return {
+        hour,
+        minute,
+        totalMinutes,
+        formatted,
+        MIN_OP,
+        MAX_OP,
+        isBeforeOpen,
+        isAfterClose,
+        minSelectableMinutes
+      };
+    } catch (_err) {
+      const d = new Date();
+      const hour = d.getHours();
+      const minute = d.getMinutes();
+      const totalMinutes = hour * 60 + minute;
+      return {
+        hour,
+        minute,
+        totalMinutes,
+        formatted: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+        MIN_OP: 540,
+        MAX_OP: 900,
+        isBeforeOpen: totalMinutes < 540,
+        isAfterClose: totalMinutes > 900,
+        minSelectableMinutes: totalMinutes > 900 ? null : Math.max(540, Math.min(900, Math.ceil(totalMinutes / 5) * 5))
+      };
+    }
+  }
+
   function mapOrderFromDb(row) {
+    let parsedItems = [];
+    if (Array.isArray(row.items)) {
+      parsedItems = row.items;
+    } else if (typeof row.items === "string") {
+      try {
+        const tmp = JSON.parse(row.items);
+        if (Array.isArray(tmp)) parsedItems = tmp;
+      } catch (_err) {
+        parsedItems = [];
+      }
+    }
+    const rawIdentity =
+      row.nomor_identitas !== undefined && row.nomor_identitas !== null && String(row.nomor_identitas).trim() !== ""
+        ? String(row.nomor_identitas).trim()
+        : row.npm !== undefined && row.npm !== null && String(row.npm).trim() !== ""
+          ? String(row.npm).trim()
+          : null;
+    const rawCat = String(row.kategori_pembeli || "").trim().toLowerCase();
+    const kategoriPembeli = ["mahasiswa_upn", "dosen", "umum"].includes(rawCat)
+      ? rawCat
+      : rawIdentity
+        ? "mahasiswa_upn"
+        : "umum";
+
     return {
-      id: row.id,
+      id: row.id || row.order_id,
       merchantId: row.merchant_id,
+      merchantName: row.merchant_name || row.shop_name || "",
+      merchantPhone: row.merchant_phone || row.shop_phone || "",
       buyerName: row.buyer_name,
-      npm: row.npm,
+      kategoriPembeli,
+      nomorIdentitas: rawIdentity,
+      npm: rawIdentity || "",
       wa: row.wa,
       pickupTime: row.pickup_time,
       note: row.note || "",
-      items: Array.isArray(row.items) ? row.items : [],
+      items: parsedItems,
       total: Number(row.total),
       status: row.status,
       waConfirmed: Boolean(row.wa_confirmed),
@@ -544,16 +711,11 @@
         appState.merchantOrders = [];
       }
 
-      // PRIVASI PEMBELI: Tarik pesanan HANYA jika NPM 11 digit diketik
-      const buyerNpmLookup = (document.getElementById("filter-order-npm")?.value || "").trim();
-      if (/^\d{11}$/.test(buyerNpmLookup)) {
-        const { data: boData, error: boErr } = await db
-          .from("orders")
-          .select("*")
-          .eq("npm", buyerNpmLookup)
-          .order("created_at", { ascending: false });
-        if (boErr) throw boErr;
-        appState.buyerOrders = (boData || []).map(mapOrderFromDb);
+      // PELACAKAN PEMBELI: Tarik pesanan via RPC fn_track_buyer_orders (berbasis No. WA / Kode Pesanan)
+      const buyerWaLookup = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+      const buyerCodeLookup = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+      if (buyerWaLookup.length >= 10 || buyerCodeLookup.length >= 4) {
+        await fetchBuyerTrackedOrders({ silent: true, skipRender: true });
       } else {
         appState.buyerOrders = [];
       }
@@ -2772,6 +2934,10 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (tabName === "checkout") {
       document.getElementById("buyer-tab-checkout")?.classList.add("active");
+      applySavedBuyerProfileToForm({ onlyIfEmpty: true });
+      if (typeof refreshPickupClockAvailability === "function") {
+        refreshPickupClockAvailability(true);
+      }
       renderCheckoutSummary();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (tabName === "qris") {
@@ -2779,7 +2945,16 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (tabName === "orders") {
       document.getElementById("buyer-tab-orders")?.classList.add("active");
-      renderBuyerOrders();
+      autoFillBuyerTrackingInput();
+      renderRecentBuyerOrderChips();
+      renderLatestCheckoutReceipt();
+      const waInputVal = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+      const codeInputVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+      if (waInputVal.length >= 10 || codeInputVal.length >= 4) {
+        fetchBuyerTrackedOrders({ silent: true });
+      } else {
+        renderBuyerOrders();
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -2937,10 +3112,12 @@
       initSmoothImageReveal(banner);
     }
 
-    document.getElementById("form-buyer-checkout")?.reset();
-    updateNpmCounterHint("");
+    const buyerNoteEl = document.getElementById("buyer-note");
+    if (buyerNoteEl) buyerNoteEl.value = "";
+    applySavedBuyerProfileToForm({ onlyIfEmpty: true });
     clearErrors([
       ["buyer-name", "err-buyer-name"],
+      ["buyer-category", "err-buyer-npm"],
       ["buyer-npm", "err-buyer-npm"],
       ["buyer-wa", "err-buyer-wa"],
       ["buyer-pickup", "err-buyer-pickup"]
@@ -3071,7 +3248,8 @@
         name: product.name,
         price: product.price,
         qty: 1,
-        maxOrder: product.maxOrder
+        maxOrder: product.maxOrder,
+        varian: { catatan: "" }
       });
     }
 
@@ -3122,9 +3300,13 @@
       .map((item) => {
         const sub = item.price * item.qty;
         total += sub;
+        const itemNote = getOrderItemVarianNote(item);
         return `
           <div class="checkout-summary-item">
-            <span>${item.qty}&times; ${escapeHtml(item.name)}</span>
+            <div>
+              <span>${item.qty}&times; ${escapeHtml(item.name)}</span>
+              ${itemNote ? `<small class="checkout-item-note">Catatan: ${escapeHtml(itemNote)}</small>` : ""}
+            </div>
             <strong>${formatRupiah(sub)}</strong>
           </div>
         `;
@@ -3249,6 +3431,17 @@
                 </svg>
               </button>
             </div>
+            <div class="cart-item-note-wrap">
+              <input
+                type="text"
+                class="cart-item-note-input"
+                data-note-cid="${item.productId}"
+                maxlength="100"
+                value="${escapeHtml(getOrderItemVarianNote(item))}"
+                placeholder="Catatan/varian (opsional, mis: pedas, tanpa timun)"
+                aria-label="Catatan atau varian untuk ${escapeHtml(item.name)}"
+              />
+            </div>
           </div>
         `;
       })
@@ -3256,6 +3449,15 @@
 
     totalEl.textContent = formatRupiah(total);
     renderCheckoutSummary();
+
+    listEl.querySelectorAll(".cart-item-note-input").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const targetItem = buyerCart.find((i) => i.productId === inp.dataset.noteCid);
+        if (!targetItem) return;
+        targetItem.varian = { catatan: inp.value };
+        renderCheckoutSummary();
+      });
+    });
 
     listEl.querySelectorAll("button[data-cid]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -3285,16 +3487,102 @@
     }
   }
 
+  function syncCheckoutCategoryState() {
+    const rowEl = document.getElementById("checkout-npm-pickup-row");
+    const catSelect = document.getElementById("buyer-category");
+    const npmLabel = document.getElementById("buyer-npm-label");
+    const npmInput = document.getElementById("buyer-npm");
+    const cat = String(catSelect?.value || "").trim();
+    const isNonStudent = cat === "dosen" || cat === "umum";
+
+    if (catSelect) catSelect.classList.remove("is-invalid");
+    setFieldError("buyer-npm", "err-buyer-npm", "");
+
+    if (rowEl) {
+      rowEl.classList.toggle("is-compact-no-npm", isNonStudent);
+    }
+
+    if (npmLabel) {
+      npmLabel.innerHTML =
+        cat === "mahasiswa_upn"
+          ? 'NPM <span class="req req-star">*</span>'
+          : "NPM";
+    }
+    if (npmInput) {
+      npmInput.required = cat === "mahasiswa_upn";
+      if (isNonStudent) {
+        npmInput.value = "";
+      }
+      npmInput.placeholder =
+        cat === "mahasiswa_upn"
+          ? "Contoh: 25081010203"
+          : "Opsional (kosongkan jika tidak ada)";
+    }
+    updateNpmCounterHint(npmInput?.value || "");
+  }
+
+  function applySavedBuyerProfileToForm(options = {}) {
+    const saved = readBuyerProfileFromStorage();
+    const onlyIfEmpty = Boolean(options.onlyIfEmpty);
+    const nameEl = document.getElementById("buyer-name");
+    const catEl = document.getElementById("buyer-category");
+    const idEl = document.getElementById("buyer-npm");
+    const waEl = document.getElementById("buyer-wa");
+
+    if (!saved) {
+      syncCheckoutCategoryState();
+      return;
+    }
+
+    if (nameEl && (!onlyIfEmpty || !nameEl.value.trim()) && saved.nama) {
+      nameEl.value = saved.nama;
+    }
+    if (catEl && (!onlyIfEmpty || !catEl.value)) {
+      const savedCat = String(saved.kategori_pembeli || "").trim().toLowerCase();
+      if (["mahasiswa_upn", "dosen", "umum"].includes(savedCat)) {
+        catEl.value = savedCat;
+      }
+    }
+    if (idEl && (!onlyIfEmpty || !idEl.value.trim())) {
+      const savedNpm = saved.nomor_identitas ? String(saved.nomor_identitas).replace(/\D/g, "").slice(0, 11) : "";
+      if (savedNpm || !onlyIfEmpty) {
+        idEl.value = savedNpm;
+      }
+    }
+    if (waEl && (!onlyIfEmpty || !waEl.value.trim()) && saved.wa) {
+      waEl.value = saved.wa;
+    }
+    syncCheckoutCategoryState();
+  }
+
+  function autoFillBuyerTrackingInput() {
+    const waFilterEl = document.getElementById("filter-order-wa");
+    if (!waFilterEl || waFilterEl.value.trim()) return;
+    const saved = readBuyerProfileFromStorage();
+    if (saved && saved.wa) {
+      waFilterEl.value = String(saved.wa).replace(/\D/g, "").slice(0, 14);
+    }
+  }
+
   function updateNpmCounterHint(val) {
     const hintEl = document.getElementById("npm-digit-counter");
     if (!hintEl) return;
-    hintEl.textContent = `Harus tepat 11 digit angka (${val.length}/11 digit).`;
+    const cat = String(document.getElementById("buyer-category")?.value || "").trim();
+    const clean = String(val || "").trim();
+    if (cat === "mahasiswa_upn") {
+      hintEl.textContent = `Wajib 10–11 digit angka (${clean.length}/11 digit).`;
+    } else if (cat === "dosen" || cat === "umum") {
+      hintEl.textContent = "Opsional — kosongkan jika tidak menggunakan NPM.";
+    } else {
+      hintEl.textContent = "Pilih kategori pembeli terlebih dahulu.";
+    }
   }
 
-  // Validasi Form Pembeli: NPM wajib pas 11 digit angka
+  // Validasi Form Checkout + Dropdown Kategori + Aturan Wajib NPM Khusus Mahasiswa
   function validateBuyerCheckoutForm() {
     clearErrors([
       ["buyer-name", "err-buyer-name"],
+      ["buyer-category", "err-buyer-npm"],
       ["buyer-npm", "err-buyer-npm"],
       ["buyer-wa", "err-buyer-wa"],
       ["buyer-pickup", "err-buyer-pickup"]
@@ -3306,7 +3594,8 @@
     }
 
     const name = document.getElementById("buyer-name").value.trim();
-    const npm = document.getElementById("buyer-npm").value.trim();
+    const kategoriRaw = String(document.getElementById("buyer-category")?.value || "").trim();
+    const rawNpm = (document.getElementById("buyer-npm")?.value || "").trim();
     const wa = document.getElementById("buyer-wa").value.trim();
     const pickup = document.getElementById("buyer-pickup").value.trim();
     const note = document.getElementById("buyer-note").value.trim();
@@ -3314,24 +3603,43 @@
     let isValid = true;
 
     if (!name) {
-      setFieldError("buyer-name", "err-buyer-name", "Nama lengkap wajib diisi sendiri.");
+      setFieldError("buyer-name", "err-buyer-name", "Nama lengkap wajib diisi.");
       isValid = false;
     } else if (name.length < 3 || !/^[a-zA-Z\s.'-]+$/.test(name)) {
       setFieldError("buyer-name", "err-buyer-name", "Nama lengkap wajib huruf (minimal 3 karakter, tanpa angka/simbol).");
       isValid = false;
     }
 
-    if (!npm) {
-      setFieldError("buyer-npm", "err-buyer-npm", "NPM wajib diisi (tepat 11 digit angka).");
+    if (!["mahasiswa_upn", "dosen", "umum"].includes(kategoriRaw)) {
+      setFieldError(
+        "buyer-category",
+        "err-buyer-npm",
+        "Silakan pilih kategori (Mahasiswa, Dosen/Tendik, atau Umum)."
+      );
       isValid = false;
-    } else if (!/^\d{11}$/.test(npm)) {
+    } else if (kategoriRaw === "mahasiswa_upn") {
+      if (!rawNpm) {
+        setFieldError("buyer-npm", "err-buyer-npm", "NPM wajib diisi (10–11 digit angka) untuk Mahasiswa.");
+        isValid = false;
+      } else if (!/^\d{10,11}$/.test(rawNpm)) {
+        setFieldError(
+          "buyer-npm",
+          "err-buyer-npm",
+          `NPM wajib 10–11 digit angka (saat ini ${rawNpm.length} digit).`
+        );
+        isValid = false;
+      }
+    } else if (rawNpm && !/^\d{10,11}$/.test(rawNpm)) {
       setFieldError(
         "buyer-npm",
         "err-buyer-npm",
-        `NPM wajib pas 11 digit angka, tidak boleh kurang atau lebih (saat ini ${npm.length} digit).`
+        `Jika diisi, NPM harus 10–11 digit angka (saat ini ${rawNpm.length} digit).`
       );
       isValid = false;
     }
+
+    const kategoriPembeli = ["mahasiswa_upn", "dosen", "umum"].includes(kategoriRaw) ? kategoriRaw : "umum";
+    const nomorIdentitas = kategoriPembeli === "mahasiswa_upn" && rawNpm ? rawNpm : null;
 
     if (!wa) {
       setFieldError("buyer-wa", "err-buyer-wa", "Nomor WhatsApp Anda wajib diisi.");
@@ -3341,18 +3649,29 @@
       isValid = false;
     }
 
-    if (!pickup) {
+    const wibNow = getCurrentWibTimeInfo();
+    if (wibNow.isAfterClose) {
+      setFieldError(
+        "buyer-pickup",
+        "err-buyer-pickup",
+        `Di luar jam operasional (sekarang ${wibNow.formatted} WIB). Pemesanan pengambilan tersedia pukul 09:00 – 15:00 WIB.`
+      );
+      isValid = false;
+    } else if (!pickup) {
       setFieldError("buyer-pickup", "err-buyer-pickup", "Silakan pilih jam pengambilan pesanan.");
       isValid = false;
     } else if (!/^(0\d|1\d|2[0-3]):[0-5]\d$/.test(pickup) || pickup < "09:00" || pickup > "15:00") {
-      setFieldError("buyer-pickup", "err-buyer-pickup", "Jam pengambilan hanya tersedia pukul 09.00 – 15.00.");
+      setFieldError("buyer-pickup", "err-buyer-pickup", "Jam pengambilan hanya tersedia pukul 09.00 – 15.00 WIB.");
       isValid = false;
-    }
-
-    for (const item of buyerCart) {
-      const latestProd = appState.products.find((p) => p.id === item.productId);
-      if (!latestProd || latestProd.stock < item.qty) {
-        showToast(`Stok "${item.name}" tidak mencukupi.`, "error");
+    } else {
+      const [ph, pm] = pickup.split(":").map(Number);
+      const chosenMinutes = ph * 60 + pm;
+      if (!wibNow.isBeforeOpen && chosenMinutes < wibNow.totalMinutes) {
+        setFieldError(
+          "buyer-pickup",
+          "err-buyer-pickup",
+          `Slot ${pickup} WIB sudah terlewat (sekarang ${wibNow.formatted} WIB). Pilih jam ambil berikutnya.`
+        );
         isValid = false;
       }
     }
@@ -3362,15 +3681,32 @@
       return null;
     }
 
+    // Simpan profil pembeli terakhir ke localStorage untuk auto-isi berikutnya
+    saveBuyerProfileToStorage({
+      nama: name,
+      kategori_pembeli: kategoriPembeli,
+      nomor_identitas: nomorIdentitas,
+      wa
+    });
+
     const total = buyerCart.reduce((acc, item) => acc + item.price * item.qty, 0);
     return {
       merchantId: activeStandId,
       buyerName: name,
-      npm,
+      kategoriPembeli,
+      nomorIdentitas,
+      npm: nomorIdentitas || "",
       wa,
       pickupTime: pickup,
       note,
-      items: JSON.parse(JSON.stringify(buyerCart)),
+      items: buyerCart.map((it) => ({
+        productId: it.productId,
+        product_id: it.productId,
+        name: it.name,
+        price: Number(it.price) || 0,
+        qty: Number(it.qty) || 1,
+        varian: { catatan: getOrderItemVarianNote(it) }
+      })),
       total
     };
   }
@@ -3387,8 +3723,9 @@
     if (copyQrisBtn) {
       copyQrisBtn.setAttribute("data-copy-text", String(Math.round(Number(payload.total) || 0)));
     }
+    const npmLabel = formatBuyerNpmLabel(payload.nomorIdentitas);
     document.getElementById("qris-modal-buyer-info").textContent =
-      `Pemesan: ${payload.buyerName} (NPM ${payload.npm}) • Ambil ${payload.pickupTime} WIB`;
+      `Pemesan: ${payload.buyerName} (${npmLabel || payload.wa}) • Ambil ${payload.pickupTime} WIB`;
 
     document.getElementById("form-upload-proof")?.reset();
     const previewWrap = document.getElementById("proof-preview-wrap");
@@ -3403,6 +3740,66 @@
 
   function closeQrisModalAfterSuccess() {
     // Transisi langsung ke halaman status pesanan setelah bukti QRIS tersimpan
+  }
+
+  function buildOrderWhatsAppUrl(order, mode = "confirm") {
+    const merchant = appState.merchants.find((m) => m.id === order.merchantId);
+    const shopName = merchant?.shopName || order.merchantName || "Stand Kantin";
+    const merchantWa = (merchant?.phone || order.merchantPhone || "").trim();
+    const intlPhone = formatWhatsAppTarget(merchantWa);
+    if (!intlPhone) return null;
+
+    const itemLines = (order.items || [])
+      .map((it) => {
+        const itemNote = getOrderItemVarianNote(it);
+        const noteSuffix = itemNote ? ` [Catatan: ${itemNote}]` : "";
+        return `• ${it.qty}x ${it.name}${noteSuffix} (${formatRupiah((Number(it.price) || 0) * (Number(it.qty) || 1))})`;
+      })
+      .join("\n");
+
+    const isPickupMode = mode === "pickup" || order.status === "Selesai";
+    const npmValue = getOrderNpmValue(order);
+    const messageLines = [
+      isPickupMode
+        ? "*YUPIEN CLICK! — BUKTI PENGAMBILAN PESANAN*"
+        : "*YUPIEN CLICK! — KONFIRMASI PESANAN*",
+      "",
+      isPickupMode
+        ? `Halo *${shopName}*, saya ingin mengambil pesanan yang sudah siap berikut:`
+        : `Halo *${shopName}*, mohon izin mengonfirmasi pesanan berikut:`,
+      "",
+      `*ID Pesanan:* ${order.id}`,
+      `*Nama Pemesan:* ${order.buyerName}`,
+      ...(npmValue ? [`*NPM:* ${npmValue}`] : []),
+      `*No. WhatsApp:* ${order.wa}`,
+      `*Jadwal Ambil:* ${order.pickupTime} WIB`,
+      "",
+      "*Rincian Pesanan:*",
+      itemLines,
+      ...(order.note ? ["", `*Catatan Tambahan:* ${order.note}`] : []),
+      "",
+      `*Total Bayar (QRIS):* ${formatRupiah(order.total)}`,
+      "Bukti transfer sudah diunggah di portal YupienClick.",
+      "",
+      isPickupMode
+        ? "Terima kasih, saya sedang menuju stand untuk mengambil pesanan."
+        : "Terima kasih, mohon konfirmasinya ya."
+    ];
+
+    return `https://wa.me/${intlPhone}?text=${encodeURIComponent(messageLines.join("\n"))}`;
+  }
+
+  function parseCheckoutRpcResult(data) {
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row && typeof row === "object") {
+      return {
+        success: Boolean(row.success),
+        order_id: row.order_id ? String(row.order_id) : "",
+        total: row.total !== undefined && row.total !== null ? Number(row.total) : null,
+        message: row.message ? String(row.message) : ""
+      };
+    }
+    return { success: false, order_id: "", total: null, message: "Respons server checkout tidak dikenali." };
   }
 
   async function finalizeOrderWithProof(evt) {
@@ -3432,70 +3829,116 @@
     }
 
     try {
+      // 1. Unggah bukti bayar ke Supabase Storage (folder proofs) via helper Fase 1
       const proofPublicUrl = await uploadImageToStorage(file, "proofs");
 
-      for (const item of pendingCheckoutPayload.items) {
-        const { data: latestProd, error: fetchErr } = await db
-          .from("products")
-          .select("id, name, stock")
-          .eq("id", item.productId)
-          .single();
-
-        if (fetchErr || !latestProd || latestProd.stock < item.qty) {
-          throw new Error(`Transaksi dibatalkan otomatis: stok "${item.name}" tidak mencukupi.`);
-        }
-      }
-
-      for (const item of pendingCheckoutPayload.items) {
-        const currentProd = appState.products.find((p) => p.id === item.productId);
-        const nextStock = Math.max(0, (currentProd ? currentProd.stock : item.qty) - item.qty);
-        const { error: stockErr } = await db
-          .from("products")
-          .update({ stock: nextStock })
-          .eq("id", item.productId);
-        if (stockErr) throw stockErr;
-      }
-
-      const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
       const now = new Date();
       const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
       const dateStr = now.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-      const buyerNpm = pendingCheckoutPayload.npm;
+      const createdAtLabel = `${dateStr} • ${timeStr}`;
 
-      const { error: insertErr } = await db.from("orders").insert({
-        id: orderId,
-        merchant_id: pendingCheckoutPayload.merchantId,
-        buyer_name: pendingCheckoutPayload.buyerName,
-        npm: buyerNpm,
-        wa: pendingCheckoutPayload.wa,
-        pickup_time: pendingCheckoutPayload.pickupTime,
-        note: pendingCheckoutPayload.note,
-        items: pendingCheckoutPayload.items,
-        total: pendingCheckoutPayload.total,
-        status: "Menunggu Konfirmasi",
-        wa_confirmed: false,
-        created_at_label: `${dateStr} • ${timeStr}`,
-        date_key: dateStr,
-        proof_photo: proofPublicUrl
+      const rpcItems = pendingCheckoutPayload.items.map((it) => ({
+        productId: it.productId,
+        product_id: it.productId,
+        name: it.name,
+        price: Number(it.price) || 0,
+        qty: Number(it.qty) || 1,
+        varian: { catatan: getOrderItemVarianNote(it) }
+      }));
+
+      // 2. Panggil RPC ACID server-side (fn_checkout_acid_lock)
+      const selectedCat = ["mahasiswa_upn", "dosen", "umum"].includes(pendingCheckoutPayload.kategoriPembeli)
+        ? pendingCheckoutPayload.kategoriPembeli
+        : "umum";
+      const cleanNpm =
+        selectedCat === "mahasiswa_upn"
+          ? getOrderNpmValue(pendingCheckoutPayload.nomorIdentitas)
+          : "";
+      const { data: rpcData, error: rpcErr } = await db.rpc("fn_checkout_acid_lock", {
+        p_merchant_id: pendingCheckoutPayload.merchantId,
+        p_buyer_name: pendingCheckoutPayload.buyerName,
+        p_kategori_pembeli: selectedCat,
+        p_nomor_identitas: cleanNpm || null,
+        p_wa: pendingCheckoutPayload.wa,
+        p_pickup_time: pendingCheckoutPayload.pickupTime,
+        p_note: pendingCheckoutPayload.note || "",
+        p_proof_photo: proofPublicUrl,
+        p_items: rpcItems,
+        p_created_at_label: createdAtLabel,
+        p_date_key: dateStr
       });
 
-      if (insertErr) throw insertErr;
+      if (rpcErr) {
+        throw new Error(rpcErr.message || "Gagal memproses transaksi di server.");
+      }
 
+      const res = parseCheckoutRpcResult(rpcData);
+      if (!res.success) {
+        // JANGAN kosongkan keranjang jika transaksi ditolak (mis. stok habis berebut)
+        const serverMsg = res.message || "Checkout ditolak oleh server (stok mungkin berubah).";
+        setFieldError("input-proof-file", "err-proof-file", serverMsg);
+        showToast(serverMsg, "error");
+        await syncAllFromSupabase();
+        return;
+      }
+
+      const serverOrderId = res.order_id || "ORD-SERVER";
+      const serverTotal = res.total !== null && Number.isFinite(res.total) ? res.total : pendingCheckoutPayload.total;
+      const merchant = appState.merchants.find((m) => m.id === pendingCheckoutPayload.merchantId);
+      const shopName = merchant ? merchant.shopName : "Stand Kantin";
+
+      // Simpan profil & riwayat order_id terbaru ke localStorage
+      saveBuyerProfileToStorage({
+        nama: pendingCheckoutPayload.buyerName,
+        kategori_pembeli: pendingCheckoutPayload.kategoriPembeli,
+        nomor_identitas: pendingCheckoutPayload.nomorIdentitas,
+        wa: pendingCheckoutPayload.wa
+      });
+      saveRecentBuyerOrder({
+        orderId: serverOrderId,
+        total: serverTotal,
+        shopName,
+        wa: pendingCheckoutPayload.wa,
+        createdAt: createdAtLabel
+      });
+
+      // Siapkan kartu struk & status lengkap untuk langsung ditampilkan
+      latestCheckoutReceipt = {
+        id: serverOrderId,
+        merchantId: pendingCheckoutPayload.merchantId,
+        merchantName: shopName,
+        merchantPhone: merchant?.phone || "",
+        buyerName: pendingCheckoutPayload.buyerName,
+        kategoriPembeli: pendingCheckoutPayload.kategoriPembeli,
+        nomorIdentitas: pendingCheckoutPayload.nomorIdentitas,
+        wa: pendingCheckoutPayload.wa,
+        pickupTime: pendingCheckoutPayload.pickupTime,
+        note: pendingCheckoutPayload.note || "",
+        items: rpcItems,
+        total: serverTotal,
+        status: "Menunggu Konfirmasi",
+        createdAt: createdAtLabel
+      };
+
+      const buyerWa = pendingCheckoutPayload.wa;
       buyerCart = [];
       isCartEditMode = false;
       selectedCartDeleteIds.clear();
       pendingCheckoutPayload = null;
       closeQrisModalAfterSuccess();
-      document.getElementById("form-buyer-checkout")?.reset();
-      updateNpmCounterHint("");
+      const buyerNoteEl = document.getElementById("buyer-note");
+      if (buyerNoteEl) buyerNoteEl.value = "";
+      applySavedBuyerProfileToForm({ onlyIfEmpty: false });
       renderBuyerCart();
 
-      // Otomatis isi pencarian NPM pribadi agar pembeli langsung melihat pesanannya & klik WA
-      const npmFilterEl = document.getElementById("filter-order-npm");
-      if (npmFilterEl) npmFilterEl.value = buyerNpm;
+      // Auto-isi pelacakan WA dan tampilkan halaman Status Pesanan + Struk
+      const waFilterEl = document.getElementById("filter-order-wa");
+      const codeFilterEl = document.getElementById("filter-order-code");
+      if (waFilterEl) waFilterEl.value = buyerWa;
+      if (codeFilterEl) codeFilterEl.value = "";
 
       await syncAllFromSupabase();
-      showToast(`Pesanan ${orderId} tersimpan! Silakan ketik/cek nomor WA dan klik tombol WhatsApp.`);
+      showToast(`Pesanan ${serverOrderId} berhasil dibuat! Silakan konfirmasi via WhatsApp.`);
       switchBuyerSubtab("orders");
     } catch (err) {
       setFieldError("input-proof-file", "err-proof-file", err.message);
@@ -3508,6 +3951,166 @@
     }
   }
 
+  let isTrackingBuyerOrders = false;
+
+  function normalizeOrderCodeInput(rawCode) {
+    return String(rawCode || "").trim().replace(/^#+/, "").toUpperCase();
+  }
+
+  async function fetchBuyerTrackedOrders(options = {}) {
+    if (!db) return;
+    const waRaw = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+    const codeRaw = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+
+    if (waRaw.length < 10 && codeRaw.length < 4) {
+      appState.buyerOrders = [];
+      updateBuyerOrderBadge();
+      if (!options.skipRender) renderBuyerOrders();
+      return;
+    }
+
+    if (isTrackingBuyerOrders && options.silent) return;
+    isTrackingBuyerOrders = true;
+
+    try {
+      const { data, error } = await db.rpc("fn_track_buyer_orders", {
+        p_wa: waRaw || null,
+        p_order_id: codeRaw || null
+      });
+      if (error) throw error;
+
+      let rows = [];
+      if (Array.isArray(data)) {
+        rows = data;
+      } else if (data && typeof data === "object" && Array.isArray(data.orders)) {
+        rows = data.orders;
+      } else if (data && typeof data === "object" && (data.id || data.order_id)) {
+        rows = [data];
+      }
+
+      appState.buyerOrders = rows.map(mapOrderFromDb);
+      updateBuyerOrderBadge();
+      if (!options.skipRender) renderBuyerOrders();
+    } catch (err) {
+      if (!options.silent) {
+        showToast("Gagal melacak pesanan: " + err.message, "error");
+      }
+    } finally {
+      isTrackingBuyerOrders = false;
+    }
+  }
+
+  function renderRecentBuyerOrderChips() {
+    const wrap = document.getElementById("buyer-recent-orders-chips");
+    if (!wrap) return;
+    const recents = readRecentBuyerOrders();
+    if (recents.length === 0) {
+      wrap.hidden = true;
+      wrap.innerHTML = "";
+      return;
+    }
+    wrap.hidden = false;
+    wrap.innerHTML = `
+      <span class="buyer-recent-label">Riwayat Kode Pesanan Terbaru:</span>
+      ${recents
+        .slice(0, 6)
+        .map(
+          (r) => `
+            <button type="button" class="buyer-recent-chip" data-recent-oid="${escapeHtml(r.orderId)}" data-recent-wa="${escapeHtml(r.wa || "")}">
+              ${escapeHtml(r.orderId)} &bull; ${escapeHtml(r.shopName)}
+            </button>
+          `
+        )
+        .join("")}
+    `;
+    wrap.querySelectorAll(".buyer-recent-chip").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const waEl = document.getElementById("filter-order-wa");
+        const codeEl = document.getElementById("filter-order-code");
+        if (waEl && btn.dataset.recentWa) waEl.value = btn.dataset.recentWa;
+        if (codeEl) codeEl.value = btn.dataset.recentOid || "";
+        await fetchBuyerTrackedOrders();
+      });
+    });
+  }
+
+  function renderLatestCheckoutReceipt() {
+    const wrap = document.getElementById("buyer-latest-receipt-wrap");
+    if (!wrap) return;
+    if (!latestCheckoutReceipt) {
+      wrap.hidden = true;
+      wrap.innerHTML = "";
+      return;
+    }
+
+    const r = latestCheckoutReceipt;
+    const npmLabel = formatBuyerNpmLabel(r.nomorIdentitas);
+    const waUrl = buildOrderWhatsAppUrl(r, "confirm");
+    wrap.hidden = false;
+    wrap.innerHTML = `
+      <div class="buyer-receipt-card">
+        <div class="buyer-receipt-head">
+          <div>
+            <span class="buyer-receipt-badge">&#10003; PESANAN BERHASIL DIBUAT (ACID VERIFIED)</span>
+            <h3 style="color:#133C29; font-size:1.1rem; margin:0;">Struk &amp; Status Pesanan ${escapeHtml(r.id)}</h3>
+            <small style="color:#5C6B62;">${escapeHtml(r.merchantName)} &bull; ${escapeHtml(r.createdAt || "Baru saja")}</small>
+          </div>
+          <button type="button" id="btn-dismiss-latest-receipt" class="btn-soft btn-sm" aria-label="Tutup kartu struk">Tutup Struk</button>
+        </div>
+
+        <div class="buyer-receipt-grid">
+          <div class="buyer-receipt-field">
+            <small>ID Pesanan</small>
+            <div class="copyable-inline-group">
+              <strong>${escapeHtml(r.id)}</strong>
+              <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(r.id)}">Salin ID</button>
+            </div>
+          </div>
+          <div class="buyer-receipt-field">
+            <small>Total Bayar (Server)</small>
+            <div class="copyable-inline-group">
+              <strong>${formatRupiah(r.total)}</strong>
+              <button type="button" class="btn-copy-inline" data-copy-text="${Math.round(Number(r.total) || 0)}">Salin Nominal</button>
+            </div>
+          </div>
+          <div class="buyer-receipt-field">
+            <small>Pemesan</small>
+            <strong>${escapeHtml(r.buyerName)}</strong>
+            ${npmLabel ? `<div style="margin-top:2px;"><span class="buyer-category-pill">${escapeHtml(npmLabel)}</span></div>` : ""}
+          </div>
+          <div class="buyer-receipt-field">
+            <small>Jadwal Ambil &amp; WhatsApp</small>
+            <strong>${escapeHtml(r.pickupTime)} WIB &bull; ${escapeHtml(r.wa)}</strong>
+          </div>
+        </div>
+
+        <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:12px;">
+          ${(r.items || [])
+            .map((it) => {
+              const itemNote = getOrderItemVarianNote(it);
+              return `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah((Number(it.price) || 0) * (Number(it.qty) || 1))})${itemNote ? ` <span class="order-item-varian-tag">Catatan: ${escapeHtml(itemNote)}</span>` : ""}</li>`;
+            })
+            .join("")}
+        </ul>
+
+        <div class="buyer-receipt-actions">
+          ${
+            waUrl
+              ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn-primary btn-sm" style="text-decoration:none;">Konfirmasi via WhatsApp &nearr;</a>`
+              : ""
+          }
+          <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(r.id)}">Salin ID Pesanan</button>
+          <button type="button" class="btn-copy-inline" data-copy-text="${Math.round(Number(r.total) || 0)}">Salin Nominal</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("btn-dismiss-latest-receipt")?.addEventListener("click", () => {
+      latestCheckoutReceipt = null;
+      renderLatestCheckoutReceipt();
+    });
+  }
+
   function updateBuyerOrderBadge() {
     const badge = document.getElementById("buyer-order-count");
     if (badge) {
@@ -3518,20 +4121,24 @@
     }
   }
 
-  // Render Pesanan Pembeli (Privat 11 Digit NPM + Input Nomor WA Sendiri + Klik Langsung)
+  // Render Pesanan Pembeli (Berbasis No. WhatsApp + Opsional Kode Pesanan via fn_track_buyer_orders)
   function renderBuyerOrders() {
     const container = document.getElementById("buyer-orders-list");
     if (!container) return;
 
-    const npmQuery = (document.getElementById("filter-order-npm")?.value || "").trim();
+    renderRecentBuyerOrderChips();
+    renderLatestCheckoutReceipt();
 
-    if (!/^\d{11}$/.test(npmQuery)) {
+    const waQuery = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+    const codeQuery = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+
+    if (waQuery.length < 10 && codeQuery.length < 4) {
       container.innerHTML = `
         <div class="empty-state-banner">
-          <h3>Masukkan 11 Digit NPM Anda</h3>
+          <h3>Lacak Pesanan dengan No. WhatsApp Anda</h3>
           <p>
-            Demi privasi, daftar pesanan tidak ditampilkan secara umum. Ketik tepat <strong>11 digit NPM Anda</strong>
-            (${npmQuery.length}/11 digit) pada kolom pencarian di atas untuk melihat pesanan Anda dan mengirim konfirmasi WhatsApp.
+            Masukkan <strong>No. WhatsApp Anda</strong> (minimal 10 digit, mis. <code>08xxxxxxxxxx</code>) atau
+            <strong>Kode Pesanan</strong> pada kolom di atas lalu klik <strong>Lacak</strong> untuk memantau tahapan pesanan secara real-time.
           </p>
         </div>
       `;
@@ -3539,10 +4146,11 @@
     }
 
     if (appState.buyerOrders.length === 0) {
+      const labelFilter = [waQuery ? `WA ${waQuery}` : "", codeQuery ? `Kode ${codeQuery}` : ""].filter(Boolean).join(" • ");
       container.innerHTML = `
         <div class="empty-state-banner">
-          <h3>Tidak Ada Pesanan untuk NPM ${escapeHtml(npmQuery)}</h3>
-          <p>Pastikan 11 digit NPM sudah sesuai dengan yang Anda masukkan saat checkout.</p>
+          <h3>Tidak Ada Pesanan untuk ${escapeHtml(labelFilter)}</h3>
+          <p>Pastikan nomor WhatsApp atau kode pesanan sudah sesuai dengan yang Anda masukkan saat checkout.</p>
         </div>
       `;
       return;
@@ -3551,8 +4159,9 @@
     container.innerHTML = appState.buyerOrders
       .map((o) => {
         const merchant = appState.merchants.find((m) => m.id === o.merchantId);
-        const shopName = merchant ? merchant.shopName : "Stand Kantin";
-        const defaultWa = merchant ? merchant.phone : "";
+        const shopName = merchant ? merchant.shopName : o.merchantName || "Stand Kantin";
+        const defaultWa = merchant ? merchant.phone : o.merchantPhone || "";
+        const npmLabel = formatBuyerNpmLabel(o);
 
         const isWait = o.status === "Menunggu Konfirmasi";
         const isPrep = o.status === "Sedang Disiapkan";
@@ -3593,17 +4202,25 @@
           <article class="order-status-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
               <div class="copyable-inline-group">
-                <strong>#${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
-                <button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
+                <strong>${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
+                <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
               </div>
               <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
             </div>
-            <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px;">
-              Pemesan: <strong>${escapeHtml(o.buyerName)}</strong> (NPM ${escapeHtml(o.npm)}) &bull; Ambil <strong>${escapeHtml(o.pickupTime)} WIB</strong>
+            <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span>Pemesan: <strong>${escapeHtml(o.buyerName)}</strong></span>
+              ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : `<span>&bull; WA: ${escapeHtml(o.wa || "-")}</span>`}
+              <span>&bull; Ambil <strong>${escapeHtml(o.pickupTime)} WIB</strong></span>
             </p>
             <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:10px;">
-              ${o.items.map((it) => `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah(it.price * it.qty)})</li>`).join("")}
+              ${(o.items || [])
+                .map((it) => {
+                  const itemNote = getOrderItemVarianNote(it);
+                  return `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah((Number(it.price) || 0) * (Number(it.qty) || 1))})${itemNote ? ` <span class="order-item-varian-tag">Catatan: ${escapeHtml(itemNote)}</span>` : ""}</li>`;
+                })
+                .join("")}
             </ul>
+            ${o.note ? `<p style="font-size:0.8rem; color:#5C6B62; margin-bottom:10px;">Catatan Pesanan: <em>"${escapeHtml(o.note)}"</em></p>` : ""}
 
             ${!isRejected
             ? `
@@ -3695,47 +4312,12 @@
         const order = appState.buyerOrders.find((x) => x.id === oid);
         if (!order) return;
 
-        const merchant = appState.merchants.find((m) => m.id === order.merchantId);
-        const shopName = merchant ? merchant.shopName : "Stand Kantin";
-        const merchantWa = (merchant?.phone || order.merchantPhone || "").trim();
-        const intlPhone = formatWhatsAppTarget(merchantWa);
-
-        if (!intlPhone) {
+        const waUrl = buildOrderWhatsAppUrl(order, mode);
+        if (!waUrl) {
           showToast("Nomor WhatsApp pedagang tidak tersedia atau belum valid.", "error");
           return;
         }
-
-        const itemLines = order.items
-          .map((it) => `• ${it.qty}x ${it.name} (${formatRupiah(it.price * it.qty)})`)
-          .join("\n");
-        const isPickupMode = mode === "pickup" || order.status === "Selesai";
-        const messageLines = [
-          isPickupMode
-            ? "*YUPIEN CLICK! — BUKTI PENGAMBILAN PESANAN*"
-            : "*YUPIEN CLICK! — KONFIRMASI PESANAN*",
-          "",
-          isPickupMode
-            ? `Halo *${shopName}*, saya ingin mengambil pesanan yang sudah siap berikut:`
-            : `Halo *${shopName}*, mohon izin mengonfirmasi pesanan berikut:`,
-          "",
-          `*ID Pesanan:* #${order.id}`,
-          `*Nama Pemesan:* ${order.buyerName}`,
-          `*NPM:* ${order.npm}`,
-          `*Jadwal Ambil:* ${order.pickupTime} WIB`,
-          "",
-          "*Rincian Pesanan:*",
-          itemLines,
-          "",
-          `*Total Bayar (QRIS):* ${formatRupiah(order.total)}`,
-          "Bukti transfer sudah diunggah di portal YupienClick.",
-          "",
-          isPickupMode
-            ? "Terima kasih, saya sedang menuju stand untuk mengambil pesanan."
-            : "Terima kasih, mohon konfirmasinya ya."
-        ];
-        const waMessage = encodeURIComponent(messageLines.join("\n"));
-
-        window.open(`https://wa.me/${intlPhone}?text=${waMessage}`, "_blank", "noopener");
+        window.open(waUrl, "_blank", "noopener");
       });
     });
   }
@@ -4895,7 +5477,7 @@
           .map(
             (o) => `
             <tr>
-              <td><strong>#${escapeHtml(o.id)}</strong> &bull; ${escapeHtml(o.buyerName)}</td>
+              <td><strong>${escapeHtml(o.id)}</strong> &bull; ${escapeHtml(o.buyerName)}</td>
               <td>${o.items.map((i) => `${i.qty}&times; ${escapeHtml(i.name)}`).join(", ")}</td>
               <td>${escapeHtml(o.pickupTime)}</td>
               <td><strong>${formatRupiah(o.total)}</strong></td>
@@ -4934,8 +5516,9 @@
     container.innerHTML = orders
       .map((o) => {
         const buyerIntlWa = formatWhatsAppTarget(o.wa) || "6281234567890";
+        const npmLabel = formatBuyerNpmLabel(o);
         const waReplyText = encodeURIComponent(
-          `Halo ${o.buyerName} (NPM ${o.npm}), pesanan *${o.id}* di *${merchant.shopName}* telah kami konfirmasi dan sedang disiapkan untuk diambil pukul ${o.pickupTime}.`
+          `Halo ${o.buyerName}${npmLabel ? ` (${npmLabel})` : ""}, pesanan *${o.id}* di *${merchant.shopName}* telah kami konfirmasi dan sedang disiapkan untuk diambil pukul ${o.pickupTime} WIB.`
         );
 
         return `
@@ -4943,14 +5526,20 @@
             <div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
                 <span class="copyable-inline-group">
-                  <strong>#${escapeHtml(o.id)}</strong>
-                  <button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin</button>
+                  <strong>${escapeHtml(o.id)}</strong>
+                  <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
                 </span>
-                <span>&bull; ${escapeHtml(o.buyerName)} (NPM ${escapeHtml(o.npm)})</span>
+                <span>&bull; ${escapeHtml(o.buyerName)}</span>
+                ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : ""}
                 <span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
               </div>
               <p style="font-size:0.86rem; margin-bottom:4px;">
-                ${o.items.map((i) => `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}`).join(" &bull; ")}
+                ${(o.items || [])
+                  .map((i) => {
+                    const itemNote = getOrderItemVarianNote(i);
+                    return `<strong>${i.qty}&times;</strong> ${escapeHtml(i.name)}${itemNote ? ` <span class="order-item-varian-tag">${escapeHtml(itemNote)}</span>` : ""}`;
+                  })
+                  .join(" &bull; ")}
               </p>
               <small style="color:#5C6B62;">
                 Jam Ambil: <strong>${escapeHtml(o.pickupTime)}</strong> &bull;
@@ -5023,14 +5612,15 @@
     const order = appState.merchantOrders.find((o) => o.id === orderId);
     if (!order) return;
 
-    document.getElementById("receipt-modal-title").textContent = `Bukti Transfer #${order.id}`;
+    document.getElementById("receipt-modal-title").textContent = `Bukti Transfer ${order.id}`;
+    const receiptNpmLabel = formatBuyerNpmLabel(order);
     document.getElementById("receipt-modal-body").innerHTML = `
       <div style="text-align:center; margin-bottom:14px;">
         <span class="badge-status badge-open" style="margin-bottom:8px; display:inline-block;">
-          &#10003; BUKTI PEMBAYARAN QRIS MAHASISWA
+          &#10003; BUKTI PEMBAYARAN QRIS PEMBELI
         </span>
         <p style="font-size:0.84rem; color:#5C6B62;">
-          Pengirim: <strong>${escapeHtml(order.buyerName)}</strong> (NPM ${escapeHtml(order.npm)})
+          Pengirim: <strong>${escapeHtml(order.buyerName)}</strong> (${escapeHtml(receiptNpmLabel || order.wa || "-")})
         </p>
         <strong style="font-size:1.4rem; color:#133C29;">${formatRupiah(order.total)}</strong>
       </div>
@@ -5086,11 +5676,11 @@
       await syncAllFromSupabase();
 
       if (nextStatus === "Ditolak") {
-        showToast(`Pesanan #${order.id} ditolak & stok dikembalikan otomatis.`, "warning");
+        showToast(`Pesanan ${order.id} ditolak & stok dikembalikan otomatis.`, "warning");
       } else if (nextStatus === "Sedang Disiapkan") {
-        showToast(`Pesanan #${order.id} diterima!`);
+        showToast(`Pesanan ${order.id} diterima!`);
       } else if (nextStatus === "Selesai") {
-        showToast(`Pesanan #${order.id} telah selesai diambil.`);
+        showToast(`Pesanan ${order.id} telah selesai diambil.`);
       }
     } catch (err) {
       showToast("Gagal memperbarui status pesanan: " + err.message, "error");
@@ -5635,16 +6225,22 @@
       } else {
         histBody.innerHTML = allOrders
           .map(
-            (o) => `
+            (o) => {
+              const npmLabel = formatBuyerNpmLabel(o);
+              return `
             <tr>
-              <td><strong>#${escapeHtml(o.id)}</strong></td>
+              <td><strong>${escapeHtml(o.id)}</strong></td>
               <td>${escapeHtml(o.createdAt)}</td>
-              <td>${escapeHtml(o.buyerName)} (${escapeHtml(o.npm)})</td>
-              <td>${o.items.map((i) => `${i.qty}&times; ${escapeHtml(i.name)}`).join(", ")}</td>
+              <td>${escapeHtml(o.buyerName)} ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : `<small style="color:#5C6B62;">(${escapeHtml(o.wa || "-")})</small>`}</td>
+              <td>${(o.items || []).map((i) => {
+                const noteTxt = getOrderItemVarianNote(i);
+                return `${i.qty}&times; ${escapeHtml(i.name)}${noteTxt ? ` <span class="order-item-varian-tag">${escapeHtml(noteTxt)}</span>` : ""}`;
+              }).join(", ")}</td>
               <td><strong>${formatRupiah(o.total)}</strong></td>
               <td><span class="status-badge ${getStatusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
             </tr>
-          `
+          `;
+            }
           )
           .join("");
       }
@@ -6016,7 +6612,6 @@
   function initDesktopDigitalClock() {
     const pickupInput = document.getElementById("buyer-pickup");
     const inputShell = document.getElementById("pickup-input-shell");
-    const clockTriggerBtn = document.getElementById("btn-pickup-clock-trigger");
     const clockBackdrop = document.getElementById("pickup-clock-backdrop");
     const wrap = document.getElementById("pickup-field-wrap");
     const popover = document.getElementById("desktop-digital-clock");
@@ -6029,16 +6624,27 @@
     const minUpBtn = document.getElementById("clock-min-up");
     const minDownBtn = document.getElementById("clock-min-down");
     const applyBtn = document.getElementById("btn-clock-apply");
+    const closeBtn = document.getElementById("btn-clock-close");
+    const noticeEl = document.getElementById("pickup-hours-notice");
+    const bannerEl = document.getElementById("clock-operational-banner");
     if (!pickupInput || !wrap || !popover) return;
 
     let currentHour = 11;
     let currentMinute = 30;
 
     function clampTime(h, m) {
+      const wib = getCurrentWibTimeInfo();
       let nextH = Math.max(9, Math.min(15, Math.round(h)));
       let nextM = Math.max(0, Math.min(59, Math.round(m)));
       if (nextH === 15) {
         nextM = 0;
+      }
+      if (!wib.isBeforeOpen && !wib.isAfterClose && wib.minSelectableMinutes !== null) {
+        const chosen = nextH * 60 + nextM;
+        if (chosen < wib.minSelectableMinutes) {
+          nextH = Math.floor(wib.minSelectableMinutes / 60);
+          nextM = wib.minSelectableMinutes % 60;
+        }
       }
       return { h: nextH, m: nextM };
     }
@@ -6053,7 +6659,81 @@
       }
     }
 
+    function updateOperationalSlotStates(autoAdjustInput = false) {
+      const wib = getCurrentWibTimeInfo();
+
+      // Update status banner di form checkout & di dalam popover jam
+      const setBanner = (el, text, isInfo = false) => {
+        if (!el) return;
+        if (!text) {
+          el.hidden = true;
+          el.textContent = "";
+          el.classList.remove("is-info");
+        } else {
+          el.hidden = false;
+          el.textContent = text;
+          el.classList.toggle("is-info", isInfo);
+        }
+      };
+
+      if (wib.isAfterClose) {
+        const msg = `Saat ini pukul ${wib.formatted} WIB — di luar jam operasional pengambilan (09:00–15:00 WIB). Seluruh slot hari ini sudah terlewat.`;
+        setBanner(noticeEl, msg, false);
+        setBanner(bannerEl, msg, false);
+      } else if (wib.isBeforeOpen) {
+        const msg = `Saat ini pukul ${wib.formatted} WIB (sebelum jam buka 09:00 WIB). Anda dapat menjadwalkan pengambilan pukul 09:00–15:00 WIB.`;
+        setBanner(noticeEl, msg, true);
+        setBanner(bannerEl, msg, true);
+      } else {
+        setBanner(noticeEl, "", false);
+        setBanner(bannerEl, "", false);
+      }
+
+      // Nonaktifkan (disabled) slot jam yang sudah terlewat dari jam lokal WIB saat ini
+      popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
+        const [sh, sm] = String(btn.dataset.time || "09:00").split(":").map(Number);
+        const slotMins = sh * 60 + sm;
+        const isPast = wib.isAfterClose || (!wib.isBeforeOpen && slotMins < wib.totalMinutes);
+        btn.disabled = isPast;
+        btn.classList.toggle("is-past", isPast);
+      });
+
+      const allDisabled = wib.isAfterClose;
+      if (hourSlider) hourSlider.disabled = allDisabled;
+      if (minSlider) minSlider.disabled = allDisabled || currentHour === 15;
+      if (hourUpBtn) hourUpBtn.disabled = allDisabled || currentHour >= 15;
+      if (hourDownBtn) hourDownBtn.disabled = allDisabled || currentHour <= 9;
+      if (minUpBtn) minUpBtn.disabled = allDisabled || currentHour === 15;
+      if (minDownBtn) minDownBtn.disabled = allDisabled || currentHour === 15;
+      if (applyBtn) {
+        applyBtn.disabled = allDisabled;
+        applyBtn.textContent = allDisabled ? "Di Luar Jam Operasional (09:00–15:00 WIB)" : "Pakai Jam Ini";
+      }
+
+      if (allDisabled) {
+        if (autoAdjustInput) pickupInput.value = "";
+        return wib;
+      }
+
+      if (autoAdjustInput && wib.minSelectableMinutes !== null) {
+        const currentVal = (pickupInput.value || "").trim();
+        const match = /^(\d{2}):(\d{2})$/.exec(currentVal);
+        const existingMins = match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+        if (existingMins < wib.minSelectableMinutes || existingMins > wib.MAX_OP) {
+          currentHour = Math.floor(wib.minSelectableMinutes / 60);
+          currentMinute = wib.minSelectableMinutes % 60;
+          const hh = String(currentHour).padStart(2, "0");
+          const mm = String(currentMinute).padStart(2, "0");
+          pickupInput.value = `${hh}:${mm}`;
+        }
+      }
+      return wib;
+    }
+
     function syncClockDisplay(writeInput = true) {
+      const wib = updateOperationalSlotStates(false);
+      if (wib.isAfterClose) return;
+
       const clamped = clampTime(currentHour, currentMinute);
       currentHour = clamped.h;
       currentMinute = clamped.m;
@@ -6065,18 +6745,28 @@
       animateDigit(hourValEl, hh);
       animateDigit(minValEl, mm);
 
-      if (hourSlider) hourSlider.value = String(currentHour);
+      const minHourAllowed = !wib.isBeforeOpen && wib.minSelectableMinutes !== null
+        ? Math.floor(wib.minSelectableMinutes / 60)
+        : 9;
+
+      if (hourSlider) {
+        hourSlider.min = String(minHourAllowed);
+        hourSlider.value = String(currentHour);
+      }
       if (minSlider) {
         minSlider.value = String(currentMinute);
         minSlider.disabled = currentHour === 15;
       }
       if (hourUpBtn) hourUpBtn.disabled = currentHour >= 15;
-      if (hourDownBtn) hourDownBtn.disabled = currentHour <= 9;
+      if (hourDownBtn) hourDownBtn.disabled = currentHour <= minHourAllowed;
       if (minUpBtn) minUpBtn.disabled = currentHour === 15;
-      if (minDownBtn) minDownBtn.disabled = currentHour === 15;
+      if (minDownBtn) {
+        const minTotal = wib.minSelectableMinutes ?? 540;
+        minDownBtn.disabled = currentHour === 15 || currentHour * 60 + currentMinute <= minTotal;
+      }
 
       popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
-        btn.classList.toggle("is-active", btn.dataset.time === formatted);
+        btn.classList.toggle("is-active", !btn.disabled && btn.dataset.time === formatted);
       });
 
       if (writeInput) {
@@ -6094,42 +6784,64 @@
       return true;
     }
 
-    function openPopover() {
-      const hadValidInput = parseInputIntoClock();
-      syncClockDisplay(!hadValidInput || pickupInput.value !== `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`);
+    function openPickupPicker() {
+      const wib = updateOperationalSlotStates(true);
+      if (!wib.isAfterClose) {
+        const hadValidInput = parseInputIntoClock();
+        syncClockDisplay(!hadValidInput || pickupInput.value !== `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`);
+      }
       popover.classList.add("is-open");
       popover.setAttribute("aria-hidden", "false");
       clockBackdrop?.classList.add("is-open");
       clockBackdrop?.setAttribute("aria-hidden", "false");
     }
 
-    function closePopover() {
+    refreshPickupClockAvailability = (autoSelectNext = false) => {
+      const wib = updateOperationalSlotStates(autoSelectNext);
+      if (!wib.isAfterClose) {
+        parseInputIntoClock();
+        syncClockDisplay(false);
+      }
+    };
+
+    updateOperationalSlotStates(true);
+
+    function closePickupPicker() {
       popover.classList.remove("is-open");
       popover.setAttribute("aria-hidden", "true");
       clockBackdrop?.classList.remove("is-open");
       clockBackdrop?.setAttribute("aria-hidden", "true");
     }
 
-    inputShell?.addEventListener("click", (evt) => {
+    // Satu pemicu klik terpadu untuk area input #buyer-pickup maupun ikon jam
+    (inputShell || pickupInput).addEventListener("click", (evt) => {
       evt.stopPropagation();
-      openPopover();
+      openPickupPicker();
     });
 
-    clockTriggerBtn?.addEventListener("click", (evt) => {
-      evt.preventDefault();
-      evt.stopPropagation();
-      openPopover();
-    });
-
-    pickupInput.addEventListener("focus", openPopover);
     pickupInput.addEventListener("keydown", (evt) => {
       if (evt.key === "Enter" || evt.key === " " || evt.key === "ArrowDown") {
         evt.preventDefault();
-        openPopover();
+        evt.stopPropagation();
+        openPickupPicker();
       }
     });
 
-    clockBackdrop?.addEventListener("click", closePopover);
+    // Pastikan klik di dalam kotak modal tidak pernah menutup modal
+    popover.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+    });
+
+    // Tutup hanya saat mengklik area backdrop luar (e.target === clockBackdrop), tombol Tutup, Terapkan, atau Escape
+    clockBackdrop?.addEventListener("click", (evt) => {
+      if (evt.target === clockBackdrop) {
+        closePickupPicker();
+      }
+    });
+    closeBtn?.addEventListener("click", (evt) => {
+      evt.stopPropagation();
+      closePickupPicker();
+    });
 
     hourUpBtn?.addEventListener("click", () => {
       currentHour = Math.min(15, currentHour + 1);
@@ -6183,6 +6895,7 @@
 
     popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (btn.disabled) return;
         const [h, m] = btn.dataset.time.split(":").map(Number);
         currentHour = h;
         currentMinute = m;
@@ -6190,20 +6903,15 @@
       });
     });
 
-    applyBtn?.addEventListener("click", () => {
+    applyBtn?.addEventListener("click", (evt) => {
+      evt.stopPropagation();
       syncClockDisplay(true);
-      closePopover();
-    });
-
-    document.addEventListener("click", (evt) => {
-      if (popover.classList.contains("is-open") && !wrap.contains(evt.target)) {
-        closePopover();
-      }
+      closePickupPicker();
     });
 
     document.addEventListener("keydown", (evt) => {
       if (evt.key === "Escape" && popover.classList.contains("is-open")) {
-        closePopover();
+        closePickupPicker();
       }
     });
   }
@@ -6404,12 +7112,7 @@
     try {
       const [mRes, oRes] = await Promise.all([
         db.from("merchants").select("*").order("created_at", { ascending: false }),
-        db
-          .from("orders")
-          .select(
-            "id, merchant_id, buyer_name, npm, wa, pickup_time, note, items, total, status, wa_confirmed, created_at, created_at_label, date_key"
-          )
-          .order("created_at", { ascending: false })
+        db.from("orders").select("*").order("created_at", { ascending: false })
       ]);
 
       if (mRes.error) throw mRes.error;
@@ -7272,15 +7975,15 @@
                   <tr>
                     <td>
                       <div class="copyable-inline-group">
-                        <span class="admin-order-id-pill">#${escapeHtml(order.id || "-")}</span>
-                        ${order.id ? `<button type="button" class="btn-copy-inline" data-copy-text="#${escapeHtml(order.id)}" title="Salin ID Pesanan">Salin</button>` : ""}
+                        <span class="admin-order-id-pill">${escapeHtml(order.id || "-")}</span>
+                        ${order.id ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(order.id)}" title="Salin ID Pesanan">Salin ID</button>` : ""}
                       </div>
                       <span class="admin-cell-sub">${escapeHtml(formatAdminOrderTimestamp(order))}</span>
                       ${order.pickup_time ? `<span class="admin-cell-sub">Ambil: ${escapeHtml(order.pickup_time)} WIB</span>` : ""}
                     </td>
                     <td>
                       <strong>${escapeHtml(order.buyer_name || "-")}</strong>
-                      <span class="admin-cell-sub">NPM: ${escapeHtml(order.npm || "-")}</span>
+                      ${formatBuyerNpmLabel(order) ? `<span class="admin-cell-sub">${escapeHtml(formatBuyerNpmLabel(order))}</span>` : ""}
                       ${waHtml}
                     </td>
                     <td>
@@ -7819,19 +8522,60 @@
     document.getElementById("buyer-type-filter")?.addEventListener("change", renderBuyerStands);
     document.getElementById("stand-menu-search")?.addEventListener("input", renderStandMenus);
 
-    // Pencarian privat Pesanan Saya berdasarkan tepat 11 digit NPM
-    document.getElementById("filter-order-npm")?.addEventListener("input", async (e) => {
-      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
-      if (e.target.value.length === 11) {
-        await syncAllFromSupabase();
+    // Pelacakan Pesanan Saya berbasis No. WhatsApp (+ opsional Kode Pesanan via fn_track_buyer_orders)
+    let buyerTrackDebounceTimer = null;
+    document.getElementById("filter-order-wa")?.addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 14);
+      clearTimeout(buyerTrackDebounceTimer);
+      if (e.target.value.length >= 10) {
+        buyerTrackDebounceTimer = setTimeout(() => {
+          fetchBuyerTrackedOrders();
+        }, 320);
       } else {
-        appState.buyerOrders = [];
-        updateBuyerOrderBadge();
-        renderBuyerOrders();
+        const codeVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+        if (codeVal.length < 4) {
+          appState.buyerOrders = [];
+          updateBuyerOrderBadge();
+          renderBuyerOrders();
+        }
       }
     });
 
-    // Batasi NPM pembeli pas 11 digit angka
+    document.getElementById("filter-order-code")?.addEventListener("input", (e) => {
+      const cleaned = normalizeOrderCodeInput(e.target.value);
+      if (e.target.value !== cleaned) {
+        e.target.value = cleaned;
+      }
+    });
+
+    document.getElementById("filter-order-code")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        fetchBuyerTrackedOrders();
+      }
+    });
+
+    document.getElementById("filter-order-wa")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        fetchBuyerTrackedOrders();
+      }
+    });
+
+    document.getElementById("btn-track-orders")?.addEventListener("click", () => {
+      const waVal = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+      const codeVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+      if (waVal.length < 10 && codeVal.length < 4) {
+        showToast("Masukkan No. WhatsApp minimal 10 digit atau Kode Pesanan untuk melacak.", "warning");
+        return;
+      }
+      fetchBuyerTrackedOrders();
+    });
+
+    // Sinkronkan tanda wajib (*) & hint NPM sesuai pilihan kategori dropdown
+    document.getElementById("buyer-category")?.addEventListener("change", syncCheckoutCategoryState);
+
+    // Batasi input NPM maksimal 11 digit angka
     document.getElementById("buyer-npm")?.addEventListener("input", (e) => {
       e.target.value = e.target.value.replace(/\D/g, "").slice(0, 11);
       updateNpmCounterHint(e.target.value);
@@ -9150,6 +9894,8 @@
     initMerchantSidebarTheme();
     initMerchantSecurityListeners();
     bindAllEvents();
+    applySavedBuyerProfileToForm({ onlyIfEmpty: true });
+    autoFillBuyerTrackingInput();
 
     initHistoryNavigation();
     document.documentElement.classList.add("views-hydrated");

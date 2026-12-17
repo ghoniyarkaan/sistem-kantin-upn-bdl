@@ -422,26 +422,37 @@
               </div>
 
               <div class="form-group">
-                <label for="buyer-npm">NPM (Wajib Pas 11 Angka) <span class="req">*</span></label>
-                <input type="text" id="buyer-npm" class="input-control" placeholder="Contoh: 25081010203"
-                  inputmode="numeric" maxlength="11" required />
-                <small class="field-hint" id="npm-digit-counter">Harus tepat 11 digit angka (0/11 digit).</small>
-                <small class="field-error" id="err-buyer-npm"></small>
+                <label for="buyer-wa">No. WhatsApp Anda <span class="req">*</span></label>
+                <input type="tel" id="buyer-wa" class="input-control" placeholder="08xxxxxxxxxx" inputmode="numeric"
+                  maxlength="14" required />
+                <small class="field-error" id="err-buyer-wa"></small>
               </div>
 
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="buyer-wa">No. WhatsApp Anda <span class="req">*</span></label>
-                  <input type="tel" id="buyer-wa" class="input-control" placeholder="08xxxxxxxxxx" inputmode="numeric"
-                    maxlength="14" required />
-                  <small class="field-error" id="err-buyer-wa"></small>
+              <div class="form-row-2 checkout-npm-pickup-row" id="checkout-npm-pickup-row">
+                <div class="form-group checkout-npm-col" id="checkout-npm-col">
+                  <div class="npm-label-bar">
+                    <label for="buyer-npm" id="buyer-npm-label">NPM</label>
+                    <select id="buyer-category" class="buyer-cat-select" aria-label="Kategori Pembeli" required>
+                      <option value="" selected disabled hidden>Pilihan</option>
+                      <option value="mahasiswa_upn">Mahasiswa</option>
+                      <option value="dosen">Dosen/Tendik</option>
+                      <option value="umum">Umum</option>
+                    </select>
+                  </div>
+                  <div id="npm-input-block" class="npm-input-block">
+                    <input type="text" id="buyer-npm" class="input-control"
+                      placeholder="Opsional (kosongkan jika bukan mahasiswa)" inputmode="numeric"
+                      maxlength="11" />
+                    <small class="field-hint" id="npm-digit-counter">Pilih kategori pembeli terlebih dahulu.</small>
+                  </div>
+                  <small class="field-error" id="err-buyer-npm"></small>
                 </div>
 
                 <div class="form-group pickup-field-wrap" id="pickup-field-wrap">
-                  <label for="buyer-pickup">Jam Ambil (09.00–15.00) <span class="req">*</span></label>
+                  <label for="buyer-pickup" class="pickup-align-label">Jam Ambil (09.00–15.00 WIB) <span class="req">*</span></label>
                   <div class="pickup-input-shell" id="pickup-input-shell">
                     <input type="text" id="buyer-pickup" name="buyer-pickup" class="input-control pickup-text-input"
-                      placeholder="11:30" readonly autocomplete="off" required />
+                      placeholder="Pilih jam ambil" readonly autocomplete="off" required />
                     <button type="button" id="btn-pickup-clock-trigger" class="pickup-clock-icon-btn"
                       aria-label="Pilih jam ambil" aria-haspopup="dialog" aria-controls="desktop-digital-clock"
                       tabindex="-1">
@@ -452,67 +463,8 @@
                       </svg>
                     </button>
                   </div>
+                  <div id="pickup-hours-notice" class="pickup-hours-notice" hidden></div>
                   <small class="field-error" id="err-buyer-pickup"></small>
-
-                  <div id="pickup-clock-backdrop" class="pickup-clock-backdrop" aria-hidden="true"></div>
-
-                  <!-- Widget Jam Digital Interaktif (Desktop & Mobile) -->
-                  <div id="desktop-digital-clock" class="desktop-clock-popover" role="dialog"
-                    aria-label="Pilih Jam Ambil" aria-hidden="true">
-                    <div class="clock-pop-head">
-                      <span>Pilih Jam Ambil</span>
-                      <span class="clock-pop-range">09:00 – 15:00</span>
-                    </div>
-
-                    <div class="clock-digital-stage">
-                      <div class="clock-digit-col">
-                        <button type="button" class="clock-step-btn" id="clock-hour-up"
-                          aria-label="Tambah jam">&#9650;</button>
-                        <div class="clock-digit-box">
-                          <span id="clock-hour-val" class="clock-digit-num">11</span>
-                        </div>
-                        <button type="button" class="clock-step-btn" id="clock-hour-down"
-                          aria-label="Kurangi jam">&#9660;</button>
-                        <span class="clock-unit-label">Jam</span>
-                      </div>
-
-                      <div class="clock-colon" aria-hidden="true">:</div>
-
-                      <div class="clock-digit-col">
-                        <button type="button" class="clock-step-btn" id="clock-min-up"
-                          aria-label="Tambah menit">&#9650;</button>
-                        <div class="clock-digit-box">
-                          <span id="clock-min-val" class="clock-digit-num">30</span>
-                        </div>
-                        <button type="button" class="clock-step-btn" id="clock-min-down"
-                          aria-label="Kurangi menit">&#9660;</button>
-                        <span class="clock-unit-label">Menit</span>
-                      </div>
-                    </div>
-
-                    <div class="clock-sliders-group">
-                      <label class="clock-slider-row">
-                        <span>Jam</span>
-                        <input type="range" id="clock-hour-slider" min="9" max="15" step="1" value="11" />
-                      </label>
-                      <label class="clock-slider-row">
-                        <span>Menit</span>
-                        <input type="range" id="clock-min-slider" min="0" max="59" step="5" value="30" />
-                      </label>
-                    </div>
-
-                    <div class="clock-presets-row">
-                      <button type="button" class="clock-preset-btn" data-time="09:30">09:30</button>
-                      <button type="button" class="clock-preset-btn" data-time="12:00">12:00</button>
-                      <button type="button" class="clock-preset-btn" data-time="13:00">13:00</button>
-                      <button type="button" class="clock-preset-btn" data-time="15:00">15:00</button>
-                    </div>
-
-                    <div class="clock-pop-footer">
-                      <button type="button" id="btn-clock-apply" class="btn-primary btn-sm btn-block">Pakai Jam
-                        Ini</button>
-                    </div>
-                  </div>
                 </div>
               </div>
 
@@ -608,18 +560,24 @@
         </div>
       </div>
 
-      <!-- TAB C: PESANAN SAYA (STATUS 3 TAHAP + PRIVAT 11 DIGIT NPM) -->
+      <!-- TAB C: PESANAN SAYA (PELACAKAN VIA NO. WHATSAPP + KODE PESANAN) -->
       <div id="buyer-tab-orders" class="buyer-subview">
         <div class="section-head-row orders-head-row">
           <div class="orders-head-info">
             <h2 class="orders-title-glass">Status Pesanan & Konfirmasi</h2>
-            <p>Masukkan <strong>11 digit NPM Anda</strong> untuk memantau tahapan pesanan secara real-time.</p>
+            <p>Masukkan <strong>No. WhatsApp Anda</strong> (opsional: Kode Pesanan) untuk memantau tahapan pesanan secara real-time.</p>
           </div>
-          <div class="search-filter-bar orders-npm-bar">
-            <input type="text" id="filter-order-npm" class="input-control" placeholder="Ketik 11 digit NPM Anda..."
-              inputmode="numeric" maxlength="11" />
+          <div class="search-filter-bar orders-track-bar">
+            <input type="tel" id="filter-order-wa" class="input-control" placeholder="No. WhatsApp (08xxxxxxxxxx)"
+              inputmode="numeric" maxlength="14" />
+            <input type="text" id="filter-order-code" class="input-control orders-code-input"
+              placeholder="Kode Pesanan (opsional, mis: ORD-...)" maxlength="24" />
+            <button type="button" id="btn-track-orders" class="btn-primary btn-sm">Lacak</button>
           </div>
         </div>
+
+        <div id="buyer-recent-orders-chips" class="buyer-recent-chips" hidden></div>
+        <div id="buyer-latest-receipt-wrap" class="buyer-latest-receipt-wrap" hidden></div>
 
         <div id="buyer-orders-list" class="buyer-orders-grid"></div>
       </div>
@@ -635,6 +593,74 @@
       </div>
     </footer>
   </section>
+
+  <!-- MODAL PEMILIH JAM AMBIL (CENTERED OVERLAY ANTI-TERPOTONG NAVBAR) -->
+  <div id="pickup-clock-backdrop" class="pickup-clock-backdrop" aria-hidden="true"></div>
+  <div id="desktop-digital-clock" class="desktop-clock-popover" role="dialog" aria-modal="true"
+    aria-label="Pilih Jam Ambil" aria-hidden="true">
+    <div class="clock-pop-head">
+      <div class="clock-pop-head-left">
+        <span>Pilih Jam Ambil (WIB)</span>
+        <span class="clock-pop-range">09:00 – 15:00</span>
+      </div>
+      <button type="button" id="btn-clock-close" class="clock-pop-close" aria-label="Tutup pemilih jam">&times;</button>
+    </div>
+
+    <div id="clock-operational-banner" class="clock-operational-banner" hidden></div>
+
+    <div class="clock-digital-stage">
+      <div class="clock-digit-col">
+        <button type="button" class="clock-step-btn" id="clock-hour-up" aria-label="Tambah jam">&#9650;</button>
+        <div class="clock-digit-box">
+          <span id="clock-hour-val" class="clock-digit-num">11</span>
+        </div>
+        <button type="button" class="clock-step-btn" id="clock-hour-down" aria-label="Kurangi jam">&#9660;</button>
+        <span class="clock-unit-label">Jam</span>
+      </div>
+
+      <div class="clock-colon" aria-hidden="true">:</div>
+
+      <div class="clock-digit-col">
+        <button type="button" class="clock-step-btn" id="clock-min-up" aria-label="Tambah menit">&#9650;</button>
+        <div class="clock-digit-box">
+          <span id="clock-min-val" class="clock-digit-num">30</span>
+        </div>
+        <button type="button" class="clock-step-btn" id="clock-min-down" aria-label="Kurangi menit">&#9660;</button>
+        <span class="clock-unit-label">Menit</span>
+      </div>
+    </div>
+
+    <div class="clock-sliders-group">
+      <label class="clock-slider-row">
+        <span>Jam</span>
+        <input type="range" id="clock-hour-slider" min="9" max="15" step="1" value="11" />
+      </label>
+      <label class="clock-slider-row">
+        <span>Menit</span>
+        <input type="range" id="clock-min-slider" min="0" max="59" step="5" value="30" />
+      </label>
+    </div>
+
+    <div class="clock-presets-row clock-presets-grid" id="clock-presets-row">
+      <button type="button" class="clock-preset-btn" data-time="09:00">09:00</button>
+      <button type="button" class="clock-preset-btn" data-time="09:30">09:30</button>
+      <button type="button" class="clock-preset-btn" data-time="10:00">10:00</button>
+      <button type="button" class="clock-preset-btn" data-time="10:30">10:30</button>
+      <button type="button" class="clock-preset-btn" data-time="11:00">11:00</button>
+      <button type="button" class="clock-preset-btn" data-time="11:30">11:30</button>
+      <button type="button" class="clock-preset-btn" data-time="12:00">12:00</button>
+      <button type="button" class="clock-preset-btn" data-time="12:30">12:30</button>
+      <button type="button" class="clock-preset-btn" data-time="13:00">13:00</button>
+      <button type="button" class="clock-preset-btn" data-time="13:30">13:30</button>
+      <button type="button" class="clock-preset-btn" data-time="14:00">14:00</button>
+      <button type="button" class="clock-preset-btn" data-time="14:30">14:30</button>
+      <button type="button" class="clock-preset-btn" data-time="15:00">15:00</button>
+    </div>
+
+    <div class="clock-pop-footer">
+      <button type="button" id="btn-clock-apply" class="btn-primary btn-sm btn-block">Pakai Jam Ini</button>
+    </div>
+  </div>
 
   <!-- DRAWER KERANJANG SAYA (LIQUID GLASS) -->
   <div id="cart-drawer-backdrop" class="cart-drawer-backdrop" aria-hidden="true"></div>
