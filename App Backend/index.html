@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="style.css" />
   <!-- Library Ekspor PDF & Excel (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
 </head>
@@ -2266,6 +2267,7 @@
                 <option value="daily" selected>Harian</option>
                 <option value="weekly">Mingguan</option>
                 <option value="monthly">Bulanan</option>
+                <option value="all">Semua Periode</option>
               </select>
               <input type="date" id="admin-analytics-date" class="input-control admin-date-input"
                 aria-label="Filter tanggal laporan admin" />

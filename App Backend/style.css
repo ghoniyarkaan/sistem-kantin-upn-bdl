@@ -11311,3 +11311,33 @@ body.merchant-portal-dark #modal-merchant-menu .btn-link-green {
   -webkit-user-select: none !important;
   -webkit-tap-highlight-color: transparent !important;
 }
+
+/* Modal Bukti QRIS: Teks Pengirim & Nominal Kontras Tinggi di Terang & Gelap */
+.receipt-sender-meta {
+  font-size: 0.84rem;
+  color: #5C6B62;
+  margin-bottom: 4px;
+}
+
+.receipt-sender-meta strong {
+  color: var(--forest-dark);
+}
+
+.receipt-total-amount {
+  display: inline-block;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #133C29;
+}
+
+body.merchant-portal-dark #modal-merchant-receipt .receipt-sender-meta {
+  color: #CBD5E1 !important;
+}
+
+body.merchant-portal-dark #modal-merchant-receipt .receipt-sender-meta strong {
+  color: #F8FAFC !important;
+}
+
+body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
+  color: #FDE68A !important;
+}
