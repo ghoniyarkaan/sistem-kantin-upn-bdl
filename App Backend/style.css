@@ -5272,9 +5272,13 @@ body.landing-locked {
     display: block;
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
     z-index: 1090;
     background: rgba(15, 36, 25, 0.45);
     backdrop-filter: blur(3px);
+    overscroll-behavior: none;
+    touch-action: none;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -5292,14 +5296,21 @@ body.landing-locked {
     top: 0;
     left: 0;
     bottom: 0;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: 100%;
+    min-height: 100dvh;
+    max-height: none;
     width: min(82vw, 286px);
     margin-left: 0;
     z-index: 1100;
     overflow: hidden;
+    overscroll-behavior: contain;
     box-shadow: 12px 0 36px rgba(15, 36, 25, 0.28);
     transform: translate3d(-105%, 0, 0);
+  }
+
+  .merchant-sidebar .sidebar-nav {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   .merchant-layout.sidebar-open .merchant-sidebar {
@@ -13649,5 +13660,95 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
 @media (max-width: 640px) {
   .admin-shell-v2 .btn-admin-export-xml {
     width: 100%;
+  }
+}
+
+/* ============================================================================
+   MOBILE SCROLL-LOCK DRAWER & OPTIMASI PERFORMA SCROLL (CONTENT-VISIBILITY)
+   ============================================================================ */
+html.drawer-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.drawer-open {
+  position: fixed;
+  top: calc(-1 * var(--scroll-y, 0px));
+  left: 0;
+  right: 0;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.cart-drawer-backdrop {
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.cart-drawer-items {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  /* 1. Halaman Pesan Makanan (#view-buyer) */
+  #view-buyer .stand-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 240px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #view-buyer .menu-item-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 136px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #view-buyer .order-track-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* 2. Portal Pedagang (#view-merchant) */
+  #view-merchant .order-manage-card,
+  #view-merchant .m-order-card,
+  #view-merchant .merchant-order-accordion {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 84px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #view-merchant .menu-manage-card,
+  #view-merchant .product-row-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 112px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #view-merchant .history-tx-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 148px;
+  }
+
+  /* 3. Panel Admin Pengelola (#admin-pengelola) */
+  .admin-shell-v2 .admin-merchant-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 280px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .admin-shell-v2 .admin-partition-card,
+  .admin-shell-v2 .admin-btree-card,
+  .admin-shell-v2 .admin-rls-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
   }
 }
