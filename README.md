@@ -26,7 +26,7 @@ Sistem Pre order kantin/
 ├── 07_final_bdl_compliance.sql     # Fungsi RPC ACID server-side, rollback stok, & view object-relational
 ├── 08_bukti_demo_bdl.sql           # Skrip pengujian & pembuktian skenario demo Basis Data Lanjut
 ├── 09_admin_export_rpc.sql         # RPC SECURITY DEFINER ekspor laporan 7-sheet Admin (stock_logs & SCD2)
-└── nosql_setup.md                  # Spesifikasi komplementer Redis (TTL Cart/Leaderboard) & MongoDB
+└── 10_fase4_security_rls_indexes.sql # Migrasi final idempoten Fase 1–4: seluruh RPC, RLS 16 tabel, & 3 indeks B-Tree
 ```
 
 ---
@@ -71,7 +71,7 @@ Sistem Pre order kantin/
 | **Object-Relational & JSONB** | `v_stand_object_relational`, kolom `orders.items` (`JSONB` + `varian.catatan`) | Struktur semi-terstruktur fleksibel untuk rincian keranjang dan kustomisasi catatan/varian per item menu. |
 
 ### Indeks Performa Utama
-- **OLTP Operasional**: `idx_produk_stand` (filter katalog per stand), `idx_pesanan_stand_status` (antrean pesanan aktif per stand & status), `idx_pesanan_npm` / indeks pelacakan kontak pembeli.
+- **OLTP Operasional & Fase 4 (B-Tree)**: `idx_orders_merchant_created` (antrean pesanan terbaru per stand), `idx_orders_wa_code` (pelacakan pesanan via No. WA & kode `ORD-`), `idx_products_merchant_id` (filter katalog per stand), serta `idx_produk_stand`, `idx_pesanan_stand_status`, dan `idx_pesanan_npm`.
 - **Data Warehouse OLAP**: `idx_dim_produk_bk_current` (lookup cepat versi harga aktif SCD Tipe 2), `idx_fakta_waktu`, `idx_fakta_stand`, `idx_fakta_produk`.
 - **Partisi Lokal**: `idx_fkom_stand`, `idx_fkom_waktu`, `idx_feb_stand`, `idx_feb_waktu`, `idx_pusat_stand`, `idx_pusat_waktu`.
 
@@ -133,5 +133,6 @@ psql "$DATABASE_URL" -f 04_view_menu_terlaris.sql
 psql "$DATABASE_URL" -f 06_etl_trigger_oltp_to_olap.sql
 psql "$DATABASE_URL" -f 07_final_bdl_compliance.sql
 psql "$DATABASE_URL" -f 09_admin_export_rpc.sql
+psql "$DATABASE_URL" -f 10_fase4_security_rls_indexes.sql
 psql "$DATABASE_URL" -f olap_queries.sql
 ```
