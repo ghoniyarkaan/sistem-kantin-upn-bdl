@@ -15012,7 +15012,7 @@
       indicator.classList.add("is-visible", "is-ready", "is-refreshing");
       indicator.style.transform = "translate3d(-50%, 10px, 0)";
       indicator.setAttribute("aria-hidden", "false");
-      labelEl.textContent = "Memuat ulang...";
+      labelEl.textContent = "Melepaskan untuk memuat ulang...";
       setTimeout(() => {
         window.location.reload();
       }, 140);

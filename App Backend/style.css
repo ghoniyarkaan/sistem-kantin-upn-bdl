@@ -5442,6 +5442,16 @@ body.landing-locked {
 }
 
 @media (max-width: 768px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  #view-buyer,
+  .buyer-container {
+    overscroll-behavior-y: none;
+  }
+
   #view-buyer {
     background-attachment: scroll;
   }
@@ -8639,10 +8649,10 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   gap: 9px;
   padding: 9px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #D95D24 0%, #C85827 100%);
-  border: 1.5px solid rgba(255, 237, 213, 0.72);
-  box-shadow: 0 10px 26px rgba(200, 88, 39, 0.30), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.96) 0%, rgba(255, 237, 213, 0.92) 100%);
+  border: 1.5px solid rgba(234, 88, 12, 0.44);
+  box-shadow: 0 10px 26px rgba(200, 62, 40, 0.18), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  color: #C83E28;
   font-size: 0.8rem;
   font-weight: 700;
   white-space: nowrap;
@@ -8651,7 +8661,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   -webkit-user-select: none;
   opacity: 0;
   transform: translate3d(-50%, -76px, 0);
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, border-color 0.2s ease;
   will-change: transform, opacity;
 }
 
@@ -8670,23 +8680,25 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 }
 
 .ptr-indicator.is-ready {
-  background: linear-gradient(135deg, #EA580C 0%, #C85827 100%);
-  border-color: #FFF7ED;
-  color: #FFFFFF;
+  background: linear-gradient(135deg, rgba(255, 237, 213, 0.98) 0%, rgba(254, 215, 170, 0.94) 100%);
+  border-color: #EA580C;
+  color: #C83E28;
 }
 
 .ptr-spinner {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  border: 2.2px solid rgba(255, 255, 255, 0.34);
-  border-top-color: #FFFFFF;
+  border: 2.2px solid rgba(234, 88, 12, 0.22);
+  border-top-color: #EA580C;
   flex-shrink: 0;
+  transition: border-top-color 0.2s ease;
 }
 
 .ptr-indicator.is-ready .ptr-spinner,
 .ptr-indicator.is-refreshing .ptr-spinner {
-  border-top-color: #FFFFFF;
+  border-color: rgba(200, 62, 40, 0.22);
+  border-top-color: #C83E28;
   animation: ptrSpin 0.65s linear infinite;
 }
 
