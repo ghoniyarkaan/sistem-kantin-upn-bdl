@@ -5547,64 +5547,145 @@
   }
 
   let topMenuLastLoadAt = 0;
+  let topMenuLastMerchantId = "";
   let topMenuLoading = false;
 
   async function loadTopMenus(force = false) {
     const listEl = document.getElementById("top-menu-list");
     if (!listEl) return;
 
+    const activeMerchant = getActiveMerchant();
+    const activeMerchantId = activeMerchant?.id ? String(activeMerchant.id) : "";
+    const activeShopName = String(activeMerchant?.shopName || "").trim();
+
     const now = Date.now();
-    if (topMenuLoading || (!force && now - topMenuLastLoadAt < 20000)) return;
+    const sameMerchant = topMenuLastMerchantId === activeMerchantId;
+    if (topMenuLoading || (!force && sameMerchant && now - topMenuLastLoadAt < 20000)) return;
 
     const showMessage = (text) => {
       listEl.innerHTML = `<div class="top-menu-empty">${escapeHtml(text)}</div>`;
     };
 
-    if (!db) {
-      showMessage("Data menu terlaris belum dapat dimuat. Koneksi Supabase belum dikonfigurasi.");
-      return;
-    }
-
-    topMenuLoading = true;
-    try {
-      const { data, error } = await db
-        .from("v_menu_terlaris")
-        .select("peringkat, nama_produk, nama_stand, area_kantin, kategori, total_terjual, total_omzet")
-        .order("peringkat", { ascending: true })
-        .limit(5);
-      if (error) throw error;
-
-      topMenuLastLoadAt = Date.now();
-      const rows = data || [];
-      if (rows.length === 0) {
+    const renderRows = (rows) => {
+      if (!Array.isArray(rows) || rows.length === 0) {
         showMessage("Belum ada data penjualan untuk menentukan menu terlaris.");
         return;
       }
-
       listEl.innerHTML = rows
-        .map((r) => {
-          const rank = Number(r.peringkat) || 0;
+        .map((r, idx) => {
+          const rank = Number(r.peringkat) || idx + 1;
           const rankClass = rank >= 1 && rank <= 3 ? ` rank-${rank}` : "";
-          const area = r.area_kantin ? formatCampusAreaLabel(r.area_kantin) : "";
+          const matchedMerchant = (appState.merchants || []).find(
+            (m) => String(m.shopName || "").trim().toLowerCase() === String(r.nama_stand || "").trim().toLowerCase()
+          );
+          const areaRaw = r.area_kantin || matchedMerchant?.area || "";
+          const area = areaRaw ? formatCampusAreaLabel(areaRaw) : "";
           const metaParts = [r.nama_stand, area].filter(Boolean).map(escapeHtml).join(" &bull; ");
           return `
             <div class="top-menu-card">
-              <span class="top-menu-rank${rankClass}">#${rank}</span>
+              <span class="top-menu-rank${rankClass}">${rank}</span>
               <div class="top-menu-info">
-                <strong class="top-menu-name">${escapeHtml(r.nama_produk)}</strong>
+                <strong class="top-menu-name">${escapeHtml(r.nama_produk || "Menu")}</strong>
                 <span class="top-menu-meta">${metaParts}</span>
                 ${r.kategori ? `<span class="top-menu-cat">${escapeHtml(r.kategori)}</span>` : ""}
               </div>
               <div class="top-menu-stats">
                 <span class="top-menu-sold">${Number(r.total_terjual) || 0} terjual</span>
-                <span class="top-menu-omzet">${formatRupiah(r.total_omzet)}</span>
+                <span class="top-menu-omzet">${formatRupiah(Number(r.total_omzet) || 0)}</span>
               </div>
             </div>`;
         })
         .join("");
+    };
+
+    const buildLocalTopMenusFallback = () => {
+      const orders = (appState.merchantOrders || []).filter((o) => {
+        if (activeMerchantId && String(o.merchantId) !== activeMerchantId) return false;
+        return String(o.status || "").trim().toLowerCase() !== "ditolak";
+      });
+      const agg = new Map();
+      orders.forEach((o) => {
+        (o.items || []).forEach((it) => {
+          const name = String(it.name || "Menu").trim();
+          const key = name.toLowerCase();
+          const qty = Number(it.qty) || 1;
+          const sub = qty * (Number(it.price) || 0);
+          if (!agg.has(key)) {
+            agg.set(key, {
+              nama_produk: name,
+              nama_stand: activeShopName || "Stand Kantin",
+              kategori: "",
+              total_terjual: 0,
+              total_omzet: 0
+            });
+          }
+          const cur = agg.get(key);
+          cur.total_terjual += qty;
+          cur.total_omzet += sub;
+        });
+      });
+      return Array.from(agg.values())
+        .sort((a, b) => b.total_terjual - a.total_terjual || b.total_omzet - a.total_omzet)
+        .slice(0, 5)
+        .map((item, idx) => ({ ...item, peringkat: idx + 1 }));
+    };
+
+    if (!db) {
+      const localRows = buildLocalTopMenusFallback();
+      if (localRows.length > 0) renderRows(localRows);
+      else showMessage("Data menu terlaris belum dapat dimuat. Koneksi Supabase belum dikonfigurasi.");
+      return;
+    }
+
+    topMenuLoading = true;
+    try {
+      // Sesuai kolom aktual 04_view_menu_terlaris.sql:
+      // nama_stand, nama_produk, kategori, total_terjual, total_omzet, peringkat
+      const cols = "nama_stand, nama_produk, kategori, total_terjual, total_omzet, peringkat";
+      let query = db
+        .from("v_menu_terlaris")
+        .select(cols)
+        .order("total_terjual", { ascending: false })
+        .limit(5);
+
+      if (activeShopName) {
+        query = query.eq("nama_stand", activeShopName);
+      }
+
+      let { data, error } = await query;
+
+      // Jika stand aktif belum memiliki data di view DW, ambil Top 5 lintas stand sebagai referensi
+      if (!error && Array.isArray(data) && data.length === 0 && activeShopName) {
+        const globalRes = await db
+          .from("v_menu_terlaris")
+          .select(cols)
+          .order("total_terjual", { ascending: false })
+          .limit(5);
+        if (!globalRes.error && Array.isArray(globalRes.data)) {
+          data = globalRes.data;
+        }
+      }
+
+      if (error) throw error;
+
+      topMenuLastLoadAt = Date.now();
+      topMenuLastMerchantId = activeMerchantId;
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length > 0) {
+        renderRows(rows);
+      } else {
+        renderRows(buildLocalTopMenusFallback());
+      }
     } catch (err) {
-      console.error("Gagal memuat v_menu_terlaris:", err);
-      showMessage("Data menu terlaris belum dapat dimuat saat ini. Silakan coba lagi nanti.");
+      console.warn("Gagal memuat v_menu_terlaris, menggunakan fallback lokal:", err);
+      const localRows = buildLocalTopMenusFallback();
+      if (localRows.length > 0) {
+        topMenuLastLoadAt = Date.now();
+        topMenuLastMerchantId = activeMerchantId;
+        renderRows(localRows);
+      } else {
+        showMessage("Data menu terlaris belum dapat dimuat saat ini. Silakan coba lagi nanti.");
+      }
     } finally {
       topMenuLoading = false;
     }
