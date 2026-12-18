@@ -168,7 +168,7 @@ BEGIN
           COALESCE(SUM(jumlah_item), 0)::int AS total_qty,
           COALESCE(SUM(total_bayar), 0)::numeric AS total_revenue
         FROM public.transaksi_kantin
-        WHERE lower(COALESCE(status_pesanan, 'selesai')) <> 'ditolak'
+        WHERE COALESCE(jumlah_item, 0) >= 0
         GROUP BY tableoid, area_kantin
         ORDER BY total_revenue DESC
       ) p_agg
