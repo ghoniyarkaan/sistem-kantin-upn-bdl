@@ -13752,3 +13752,133 @@ body.drawer-open {
     contain-intrinsic-size: auto 96px;
   }
 }
+
+/* ============================================================================
+   MOBILE RIWAYAT & ANALITIK PORTAL TENANT (ROLLUP & RANK ANTI-TERPOTONG)
+   ============================================================================ */
+@media (max-width: 640px) {
+  #m-tab-history .olap-two-col {
+    gap: 14px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #m-tab-history .olap-rollup-card,
+  #m-tab-history .olap-rank-panel-card {
+    min-width: 0;
+    max-width: 100%;
+    padding: 14px 12px;
+    box-sizing: border-box;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #m-tab-history .olap-barchart-wrap {
+    margin: 10px 0 14px;
+    padding: 10px 8px 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #m-tab-history .olap-barchart-bars {
+    gap: 10px;
+    justify-content: space-between;
+    padding: 8px 2px 2px;
+  }
+
+  #m-tab-history .olap-bar-val,
+  #m-tab-history .olap-bar-label {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.72rem;
+  }
+
+  #m-tab-history .olap-rollup-card .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  #m-tab-history .olap-rollup-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+  }
+
+  #m-tab-history .olap-rollup-table th,
+  #m-tab-history .olap-rollup-table td {
+    padding: 8px 6px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    vertical-align: middle;
+  }
+
+  #m-tab-history .olap-rollup-table th:nth-child(1),
+  #m-tab-history .olap-rollup-table td:nth-child(1) {
+    width: 36%;
+    word-break: break-word;
+  }
+
+  #m-tab-history .olap-rollup-table th:nth-child(2),
+  #m-tab-history .olap-rollup-table td:nth-child(2) {
+    width: 28%;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #m-tab-history .olap-rollup-table th:nth-child(3),
+  #m-tab-history .olap-rollup-table td:nth-child(3) {
+    width: 36%;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #m-tab-history .olap-grand-total-row td {
+    font-weight: 800;
+    font-size: 12.5px;
+  }
+
+  #m-tab-history .olap-rank-card {
+    padding: 10px;
+    gap: 10px;
+    align-items: center;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  #m-tab-history .olap-rank-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  #m-tab-history .olap-rank-title {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    font-size: 0.84rem;
+    line-height: 1.35;
+  }
+
+  #m-tab-history .olap-rank-metrics {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #m-tab-history .olap-rank-metrics strong {
+    white-space: nowrap;
+    font-size: 0.85rem;
+  }
+
+  #m-tab-history .olap-rank-metrics small {
+    white-space: nowrap;
+    font-size: 0.72rem;
+  }
+}

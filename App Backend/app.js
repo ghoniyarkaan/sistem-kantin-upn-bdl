@@ -7337,8 +7337,8 @@
             return `
               <div class="olap-rank-card">
                 <div class="olap-rank-left">
-                  <span class="olap-rank-num ${rankCls}">#${rankNum}</span>
-                  <strong>${escapeHtml(name)}</strong>
+                  <span class="olap-rank-num ${rankCls}">${rankNum}</span>
+                  <strong class="olap-rank-title">${escapeHtml(name)}</strong>
                 </div>
                 <div class="olap-rank-metrics">
                   <strong>${formatRupiah(rev)}</strong>
