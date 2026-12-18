@@ -13257,3 +13257,155 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     gap: 8px;
   }
 }
+
+/* Tambahan Styling Blok Live OLAP Views & Aksi Ekspor SQL/XML */
+.admin-shell-v2 .admin-olap-head-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-shell-v2 .admin-cuboid-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #92400E;
+  background: rgba(254, 243, 199, 0.72);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+.admin-shell-v2 .admin-cuboid-pill code {
+  font-size: 0.71rem;
+  background: rgba(255, 255, 255, 0.75);
+  color: #78350F;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.admin-shell-v2 .admin-audit-table tr.is-rollup-subtotal td {
+  background: rgba(234, 242, 236, 0.72);
+  font-weight: 700;
+  color: #143625;
+}
+
+.admin-shell-v2 .admin-audit-table tr.is-rollup-grand td {
+  background: #143625;
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.admin-shell-v2 .admin-audit-table tr.is-rollup-grand td .admin-rls-badge {
+  background: rgba(253, 230, 138, 0.24);
+  color: #FDE68A;
+}
+
+.admin-shell-v2 .admin-rank-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+.admin-shell-v2 .admin-xml-export-card {
+  background: linear-gradient(135deg, rgba(20, 54, 37, 0.96), rgba(28, 72, 49, 0.94));
+  border-color: rgba(253, 230, 138, 0.26);
+  color: #FFFFFF;
+}
+
+.admin-shell-v2 .admin-xml-export-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-shell-v2 .admin-xml-export-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-xml-eyebrow {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #FDE68A;
+  margin-bottom: 4px;
+}
+
+.admin-shell-v2 .admin-xml-export-copy h4 {
+  margin: 0 0 4px;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.admin-shell-v2 .admin-xml-export-copy h4 code {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FDE68A;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.84em;
+}
+
+.admin-shell-v2 .admin-xml-export-copy p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgba(248, 250, 252, 0.85);
+  line-height: 1.45;
+}
+
+.admin-shell-v2 .admin-xml-export-copy p code {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+}
+
+.admin-shell-v2 .btn-admin-export-xml {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  background: #FDE68A;
+  color: #143625;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-shell-v2 .btn-admin-export-xml:hover:not(:disabled) {
+  background: #FEF08A;
+  transform: translateY(-1px);
+}
+
+.admin-shell-v2 .btn-admin-export-xml:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+@media (max-width: 640px) {
+  .admin-shell-v2 .btn-admin-export-xml {
+    width: 100%;
+  }
+}

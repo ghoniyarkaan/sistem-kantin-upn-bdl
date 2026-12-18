@@ -2493,6 +2493,33 @@
                 </div>
                 <div id="admin-olap-segments-body" aria-live="polite"></div>
               </article>
+
+              <!-- Blok 4: Live OLAP ROLLUP & GROUPING() -->
+              <article class="admin-panel-card admin-olap-card-wide">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Live OLAP <code>ROLLUP</code> &amp; <code>GROUPING()</code> (<code>v_olap_rollup_area_stand</code>)</h4>
+                    <p>Agregasi hierarkis langsung dari Data Warehouse Supabase: Detail Stand &rarr; Subtotal Area &rarr; Grand Total</p>
+                  </div>
+                  <span id="admin-olap-rollup-badge" class="admin-order-count-pill">Memuat...</span>
+                </div>
+                <div id="admin-olap-rollup-body" aria-live="polite"></div>
+              </article>
+
+              <!-- Blok 5: Live Tren Harian Window Function -->
+              <article class="admin-panel-card admin-olap-card-wide">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Live Tren Harian Window Function (<code>v_olap_tren_harian_window</code>)</h4>
+                    <p>Omzet harian, kumulatif (<code>SUM OVER</code>), selisih harian (<code>LAG</code>), &amp; peringkat hari teramai (<code>RANK</code>)</p>
+                  </div>
+                  <div class="admin-olap-head-badges">
+                    <span class="admin-cuboid-pill">Cuboid Bulanan: <code>mv_olap_omzet_stand_bulanan</code></span>
+                    <span id="admin-olap-window-badge" class="admin-order-count-pill">Memuat...</span>
+                  </div>
+                </div>
+                <div id="admin-olap-window-body" aria-live="polite"></div>
+              </article>
             </section>
           </div>
 
@@ -2510,7 +2537,21 @@
             </section>
 
             <section class="admin-audit-stack">
-              <!-- Bagian 1: Audit Mutasi Stok ACID -->
+              <!-- Bagian 1: Aksi Ekspor SQL/XML (Bab 12 - ORDBMS) -->
+              <article class="admin-panel-card admin-xml-export-card">
+                <div class="admin-xml-export-row">
+                  <div class="admin-xml-export-copy">
+                    <span class="admin-xml-eyebrow">Bab 12 &bull; ORDBMS &amp; SQL/XML</span>
+                    <h4>Ekspor Katalog Stand &amp; Menu XML (<code>fn_export_katalog_xml</code>)</h4>
+                    <p>Membangkitkan 1 dokumen XML valid berakar tunggal (<code>XMLELEMENT</code>, <code>XMLATTRIBUTES</code>, <code>XMLFOREST</code>, <code>XMLAGG</code>) langsung dari database Supabase.</p>
+                  </div>
+                  <button type="button" id="btn-admin-export-xml" class="btn-admin-export-xml">
+                    &darr; Unduh Katalog XML (.xml)
+                  </button>
+                </div>
+              </article>
+
+              <!-- Bagian 2: Audit Mutasi Stok ACID -->
               <article class="admin-panel-card">
                 <div class="admin-panel-card-head">
                   <div>
@@ -2534,16 +2575,44 @@
                 <div id="admin-audit-price-body" aria-live="polite"></div>
               </article>
 
-              <!-- Bagian 3: Kepatuhan Keamanan RLS & Indeks B-Tree -->
+              <!-- Bagian 4: Kepatuhan Keamanan Berlapis & Indeks B-Tree -->
               <article class="admin-panel-card">
                 <div class="admin-panel-card-head">
                   <div>
-                    <h4>Kepatuhan Keamanan RLS &amp; Indeks B-Tree (Fase 4)</h4>
-                    <p>Verifikasi langsung Row Level Security pada skema <code>public</code> dan 3 indeks performa B-Tree</p>
+                    <h4>Kepatuhan Keamanan Berlapis &amp; Indeks B-Tree (Bab 6, 7 &amp; 14)</h4>
+                    <p>Verifikasi langsung Row Level Security pada skema <code>public</code>, kontrol keamanan berlapis, dan 3 indeks performa B-Tree</p>
                   </div>
                   <span id="admin-audit-rls-count-badge" class="admin-order-count-pill">Memuat...</span>
                 </div>
                 <div id="admin-audit-rls-body" aria-live="polite"></div>
+
+                <div class="admin-audit-btree-section">
+                  <h5 class="admin-audit-subhead">Kontrol Keamanan Berlapis (Bab 14)</h5>
+                  <div class="admin-btree-grid">
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <strong>PIN Admin Hash Bcrypt</strong>
+                        <span class="admin-rls-badge is-active">Aktif</span>
+                      </div>
+                      <p>Verifikasi server-side via <code>pgcrypto</code> (<code>crypt</code> + <code>gen_salt('bf')</code>) pada <code>admin_config.secret_hash</code>; nol PIN hardcoded di frontend.</p>
+                    </div>
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <strong>Tabel Audit Append-Only</strong>
+                        <span class="admin-rls-badge is-active">Aktif</span>
+                      </div>
+                      <p><code>REVOKE UPDATE, DELETE</code> pada <code>stock_logs</code> &amp; <code>product_price_history</code> untuk <code>anon, authenticated</code> menjaga integritas jejak audit.</p>
+                    </div>
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <strong>View Pembatas Kolom Publik</strong>
+                        <span class="admin-rls-badge is-active">Aktif</span>
+                      </div>
+                      <p><code>v_pesanan_publik_ringkas</code> memproyeksikan status pesanan publik tanpa mengekspos No. WA penuh, NPM, atau foto bukti bayar.</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div class="admin-audit-btree-section">
                   <h5 class="admin-audit-subhead">3 Indeks Performa B-Tree Fase 4</h5>
                   <div class="admin-btree-grid">

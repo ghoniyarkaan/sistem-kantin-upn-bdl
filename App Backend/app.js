@@ -195,7 +195,9 @@
     activeTab: "analytics",
     auditData: null,
     auditLoading: false,
-    auditLoadedAt: ""
+    auditLoadedAt: "",
+    olapViewsData: null,
+    olapViewsLoading: false
   };
 
   // Keamanan Idle Timeout 25 Menit Portal Pedagang (Aktif hanya saat di halaman pedagang)
@@ -8273,8 +8275,13 @@
       renderAdminMerchantList();
       renderAdminDailyAnalytics();
       renderAdminCustomerHistory();
-      renderAdminOlapPartitionTab();
-      loadAdminAuditData({ silent: Boolean(options.silent) });
+      try {
+        renderAdminOlapPartitionTab();
+      } catch (olapErr) {
+        console.warn("[Admin OLAP Render Warning]", olapErr);
+      }
+      loadAdminAuditData({ silent: Boolean(options.silent) }).catch(() => {});
+      loadAdminOlapViewsData({ silent: Boolean(options.silent) }).catch(() => {});
       requestAnimationFrame(() => updateAdminSubtabIndicator(null, { instant: true }));
     } catch (err) {
       console.error("Gagal memuat panel admin:", err);
@@ -8482,7 +8489,7 @@
       merchants: "Daftar Pedagang & QRIS",
       customers: "Historis Pelanggan",
       olap: "Analitik OLAP & Partisi",
-      audit: "Audit Stok, Harga & RLS"
+      audit: "Audit Stok, Harga, RLS & SQL/XML"
     };
     const pageTitleEl = document.getElementById("admin-active-page-title");
     if (pageTitleEl) {
@@ -8518,11 +8525,23 @@
     } else if (validTab === "customers") {
       renderAdminCustomerHistory();
     } else if (validTab === "olap") {
-      renderAdminOlapPartitionTab();
+      try {
+        renderAdminOlapPartitionTab();
+        renderAdminOlapLiveViews();
+      } catch (olapTabErr) {
+        console.warn("[Admin OLAP Tab Warning]", olapTabErr);
+      }
+      if (!adminPanelState.olapViewsData && !adminPanelState.olapViewsLoading) {
+        loadAdminOlapViewsData({ silent: true }).catch(() => {});
+      }
     } else if (validTab === "audit") {
-      renderAdminAuditSecurityTab();
-      if (!adminPanelState.auditData && !adminPanelState.auditLoading) {
-        loadAdminAuditData({ silent: true });
+      try {
+        renderAdminAuditSecurityTab();
+      } catch (auditTabErr) {
+        console.warn("[Admin Audit Tab Warning]", auditTabErr);
+      }
+      if (!adminPanelState.auditLoading && (!adminPanelState.auditData || !adminPanelState.auditData.rlsAudit)) {
+        loadAdminAuditData({ silent: true }).catch(() => {});
       }
     } else {
       renderAdminMerchantList();
@@ -8541,10 +8560,99 @@
     }
   }
 
+  function normalizeAdminAuditRpcPayload(rawData) {
+    let payload = rawData;
+    if (typeof payload === "string") {
+      try {
+        payload = JSON.parse(payload);
+      } catch (_e) {
+        return null;
+      }
+    }
+    if (Array.isArray(payload)) {
+      payload = payload[0];
+    }
+    if (payload && typeof payload === "object" && payload.fn_admin_export_report_data) {
+      payload = payload.fn_admin_export_report_data;
+      if (typeof payload === "string") {
+        try {
+          payload = JSON.parse(payload);
+        } catch (_e) {
+          return null;
+        }
+      }
+    }
+    if (!payload || typeof payload !== "object") return null;
+
+    const parseArr = (val) => {
+      if (Array.isArray(val)) return val;
+      if (typeof val === "string") {
+        try {
+          const parsed = JSON.parse(val);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_e) {
+          return [];
+        }
+      }
+      return [];
+    };
+
+    const parseObj = (val) => {
+      if (val && typeof val === "object" && !Array.isArray(val)) return val;
+      if (typeof val === "string") {
+        try {
+          const parsed = JSON.parse(val);
+          return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+        } catch (_e) {
+          return null;
+        }
+      }
+      return null;
+    };
+
+    const rlsRaw = parseObj(payload.rls_audit);
+    let rlsAudit = null;
+    if (rlsRaw) {
+      const tablesArr = parseArr(rlsRaw.tables);
+      const totalTables = Number(rlsRaw.total_public_tables) || tablesArr.length;
+      const enabledTables =
+        rlsRaw.rls_enabled_tables !== undefined && rlsRaw.rls_enabled_tables !== null
+          ? Number(rlsRaw.rls_enabled_tables)
+          : tablesArr.filter((t) => Boolean(t?.rls_enabled)).length;
+      rlsAudit = {
+        ...rlsRaw,
+        total_public_tables: totalTables,
+        rls_enabled_tables: enabledTables,
+        tables: tablesArr
+      };
+    }
+
+    return {
+      valid: payload.valid !== false,
+      message: payload.message ? String(payload.message) : "",
+      stockLogs: parseArr(payload.stock_logs),
+      priceHistory: parseArr(payload.price_history),
+      partitions: parseArr(payload.partitions),
+      rlsAudit
+    };
+  }
+
   async function loadAdminAuditData(options = {}) {
     if (!db || adminPanelState.auditLoading) return;
     const adminToken = getStoredAdminToken();
-    if (!adminToken) return;
+    if (!adminToken) {
+      adminPanelState.auditData = {
+        stockLogs: [],
+        priceHistory: [],
+        partitions: [],
+        rlsAudit: null,
+        rpcError: "Token sesi admin belum tersedia. Silakan login ulang dengan PIN Pengelola."
+      };
+      if (adminPanelState.activeTab === "audit") {
+        renderAdminAuditSecurityTab();
+      }
+      return;
+    }
 
     adminPanelState.auditLoading = true;
     if (adminPanelState.activeTab === "audit") {
@@ -8556,25 +8664,52 @@
       let priceHistory = [];
       let partitions = [];
       let rlsAudit = null;
+      let rpcError = "";
 
       const { data, error } = await db.rpc("fn_admin_export_report_data", { p_token: adminToken });
-      if (!error && data) {
-        const payload = Array.isArray(data) ? data[0] : data;
-        if (payload && payload.valid !== false) {
-          stockLogs = Array.isArray(payload.stock_logs) ? payload.stock_logs : [];
-          priceHistory = Array.isArray(payload.price_history) ? payload.price_history : [];
-          partitions = Array.isArray(payload.partitions) ? payload.partitions : [];
-          rlsAudit = payload.rls_audit && typeof payload.rls_audit === "object" ? payload.rls_audit : null;
+      if (error) {
+        rpcError = error.message || "Gagal memanggil RPC fn_admin_export_report_data.";
+        console.warn("[Admin Audit RPC Error]", error);
+      } else {
+        const parsed = normalizeAdminAuditRpcPayload(data);
+        if (!parsed) {
+          rpcError = "Format respons RPC fn_admin_export_report_data tidak dikenali.";
+        } else if (!parsed.valid) {
+          rpcError = parsed.message || "Sesi Admin tidak valid atau telah berakhir.";
+          console.warn("[Admin Audit RPC Rejected]", rpcError);
+        } else {
+          stockLogs = parsed.stockLogs;
+          priceHistory = parsed.priceHistory;
+          partitions = parsed.partitions;
+          rlsAudit = parsed.rlsAudit;
         }
       }
 
-      adminPanelState.auditData = { stockLogs, priceHistory, partitions, rlsAudit };
+      // Fallback aman untuk stock_logs & price_history jika RPC utama error/kosong
+      if (stockLogs.length === 0 || priceHistory.length === 0) {
+        try {
+          const ext = await fetchAdminExtendedAuditData(
+            adminPanelState.merchants || [],
+            appState.products || [],
+            adminPanelState.orders || []
+          );
+          if (stockLogs.length === 0 && Array.isArray(ext.stockLogs)) stockLogs = ext.stockLogs;
+          if (priceHistory.length === 0 && Array.isArray(ext.priceHistory)) priceHistory = ext.priceHistory;
+          if (!rlsAudit && ext.rlsAudit) rlsAudit = ext.rlsAudit;
+        } catch (_fbErr) {
+          // Abaikan fallback error
+        }
+      }
+
+      adminPanelState.auditData = { stockLogs, priceHistory, partitions, rlsAudit, rpcError };
       const nowTime = new Intl.DateTimeFormat("id-ID", {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit"
       }).format(new Date());
-      adminPanelState.auditLoadedAt = `Diperbarui pukul ${nowTime} WIB`;
+      adminPanelState.auditLoadedAt = rpcError
+        ? `Diperbarui pukul ${nowTime} WIB (catatan RPC)`
+        : `Diperbarui pukul ${nowTime} WIB`;
 
       updateAdminRlsSidebarBadge(rlsAudit);
       if (adminPanelState.activeTab === "audit") {
@@ -8582,9 +8717,17 @@
       }
       if (adminPanelState.activeTab === "olap") {
         renderAdminOlapPartitionTab();
+        renderAdminOlapLiveViews();
       }
     } catch (err) {
       console.error("[Admin Audit Load Error]", err);
+      adminPanelState.auditData = {
+        stockLogs: [],
+        priceHistory: [],
+        partitions: [],
+        rlsAudit: null,
+        rpcError: err?.message || "Gangguan jaringan saat memanggil RPC."
+      };
       updateAdminRlsSidebarBadge(null);
       if (!options.silent) {
         showToast("Gagal memuat data audit BDL: " + (err?.message || "gangguan jaringan"), "error");
@@ -8593,6 +8736,216 @@
       adminPanelState.auditLoading = false;
       if (adminPanelState.activeTab === "audit") {
         renderAdminAuditSecurityTab();
+      }
+    }
+  }
+
+  async function loadAdminOlapViewsData(options = {}) {
+    if (!db || adminPanelState.olapViewsLoading) return;
+    adminPanelState.olapViewsLoading = true;
+    if (adminPanelState.activeTab === "olap") {
+      renderAdminOlapLiveViews();
+    }
+
+    try {
+      const [rollupRes, windowRes] = await Promise.allSettled([
+        db.from("v_olap_rollup_area_stand").select("*"),
+        db.from("v_olap_tren_harian_window").select("*")
+      ]);
+
+      const rollupRows =
+        rollupRes.status === "fulfilled" && !rollupRes.value.error && Array.isArray(rollupRes.value.data)
+          ? rollupRes.value.data
+          : [];
+      const windowRows =
+        windowRes.status === "fulfilled" && !windowRes.value.error && Array.isArray(windowRes.value.data)
+          ? windowRes.value.data
+          : [];
+
+      const rollupError =
+        rollupRes.status === "fulfilled" && rollupRes.value.error ? rollupRes.value.error.message : "";
+      const windowError =
+        windowRes.status === "fulfilled" && windowRes.value.error ? windowRes.value.error.message : "";
+
+      adminPanelState.olapViewsData = { rollupRows, windowRows, rollupError, windowError };
+    } catch (_err) {
+      adminPanelState.olapViewsData = { rollupRows: [], windowRows: [], rollupError: "", windowError: "" };
+    } finally {
+      adminPanelState.olapViewsLoading = false;
+      if (adminPanelState.activeTab === "olap") {
+        renderAdminOlapLiveViews();
+      }
+    }
+  }
+
+  function renderAdminOlapLiveViews() {
+    const rollupBadge = document.getElementById("admin-olap-rollup-badge");
+    const rollupBody = document.getElementById("admin-olap-rollup-body");
+    const windowBadge = document.getElementById("admin-olap-window-badge");
+    const windowBody = document.getElementById("admin-olap-window-body");
+
+    if (adminPanelState.olapViewsLoading && !adminPanelState.olapViewsData) {
+      const skel = `<div class="admin-audit-skeleton">Memuat hasil live view OLAP dari Data Warehouse Supabase...</div>`;
+      if (rollupBody) rollupBody.innerHTML = skel;
+      if (windowBody) windowBody.innerHTML = skel;
+      return;
+    }
+
+    const data = adminPanelState.olapViewsData || { rollupRows: [], windowRows: [] };
+
+    // 1. Live OLAP ROLLUP & GROUPING() (v_olap_rollup_area_stand)
+    const rollupRows = Array.isArray(data.rollupRows) ? data.rollupRows : [];
+    if (rollupBadge) rollupBadge.textContent = `${rollupRows.length} Baris`;
+    if (rollupBody) {
+      if (rollupRows.length === 0) {
+        rollupBody.innerHTML = `<div class="admin-empty-box">Belum ada data pada view <code>v_olap_rollup_area_stand</code>. Jalankan <code>11_penguatan_materi_bdl.sql</code> atau pastikan tabel <code>fakta_penjualan</code> sudah terisi.</div>`;
+      } else {
+        rollupBody.innerHTML = `
+          <div class="admin-audit-table-wrap">
+            <table class="admin-audit-table">
+              <thead>
+                <tr>
+                  <th>Area Kantin</th>
+                  <th>Stand / Level</th>
+                  <th>Level GROUPING()</th>
+                  <th style="text-align:right;">Baris Fakta</th>
+                  <th style="text-align:right;">Total Porsi</th>
+                  <th style="text-align:right;">Total Omzet</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rollupRows
+                  .map((r) => {
+                    const gArea = Number(r.flag_area) === 1;
+                    const gStand = Number(r.flag_stand) === 1;
+                    const rowCls = gArea ? "is-rollup-grand" : gStand ? "is-rollup-subtotal" : "";
+                    const levelLbl = gArea ? "GRAND TOTAL" : gStand ? "Subtotal Area" : "Detail Stand";
+                    const areaTxt = String(r.area_kantin || "-").replace(/^===|===$/g, "").trim();
+                    const standTxt = String(r.nama_stand || "-").trim();
+                    return `
+                      <tr class="${rowCls}">
+                        <td>${escapeHtml(areaTxt)}</td>
+                        <td>${escapeHtml(standTxt)}</td>
+                        <td><span class="admin-rls-badge is-active">${escapeHtml(levelLbl)}</span></td>
+                        <td class="admin-audit-num">${Number(r.jumlah_baris_fakta) || 0}</td>
+                        <td class="admin-audit-num">${Number(r.total_porsi) || 0} porsi</td>
+                        <td class="admin-audit-num"><strong>${formatRupiah(Number(r.total_omzet) || 0)}</strong></td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    // 2. Live Tren Harian Window Function (v_olap_tren_harian_window)
+    const windowRows = Array.isArray(data.windowRows) ? data.windowRows : [];
+    if (windowBadge) windowBadge.textContent = `${windowRows.length} Hari`;
+    if (windowBody) {
+      if (windowRows.length === 0) {
+        windowBody.innerHTML = `<div class="admin-empty-box">Belum ada data pada view <code>v_olap_tren_harian_window</code>. Data tren harian muncul otomatis setelah <code>fakta_penjualan</code> terisi.</div>`;
+      } else {
+        windowBody.innerHTML = `
+          <div class="admin-audit-table-wrap">
+            <table class="admin-audit-table">
+              <thead>
+                <tr>
+                  <th>Tanggal &amp; Hari</th>
+                  <th style="text-align:right;">Transaksi</th>
+                  <th style="text-align:right;">Omzet Harian</th>
+                  <th style="text-align:right;">Kumulatif (SUM OVER)</th>
+                  <th style="text-align:right;">Selisih (LAG)</th>
+                  <th style="text-align:center;">Peringkat (RANK)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${windowRows
+                  .map((w) => {
+                    const rank = Number(w.peringkat_hari_terramai) || 0;
+                    const diff = Number(w.selisih_harian) || 0;
+                    const diffTxt =
+                      diff === 0
+                        ? "Rp0"
+                        : diff > 0
+                          ? `+${formatRupiah(diff)}`
+                          : `-${formatRupiah(Math.abs(diff))}`;
+                    const diffCls = diff >= 0 ? "is-plus" : "is-minus";
+                    return `
+                      <tr>
+                        <td>
+                          <div class="admin-audit-prod-name">${escapeHtml(String(w.tanggal || "-"))}</div>
+                          <div class="admin-audit-stand-sub">${escapeHtml(String(w.hari || "-"))}</div>
+                        </td>
+                        <td class="admin-audit-num">${Number(w.jumlah_transaksi) || 0} nota</td>
+                        <td class="admin-audit-num"><strong>${formatRupiah(Number(w.omzet_harian) || 0)}</strong></td>
+                        <td class="admin-audit-num">${formatRupiah(Number(w.omzet_kumulatif) || 0)}</td>
+                        <td class="admin-audit-num">
+                          <span class="admin-delta-pill ${diffCls}">${escapeHtml(diffTxt)}</span>
+                        </td>
+                        <td style="text-align:center;">
+                          ${rank === 1 ? `<span class="admin-rank-gold">1 • Teramai</span>` : `<strong>${rank || "-"}</strong>`}
+                        </td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+  }
+
+  async function exportAdminCatalogXml() {
+    if (!db) {
+      showToast("Database Supabase belum terhubung.", "error");
+      return;
+    }
+    const btn = document.getElementById("btn-admin-export-xml");
+    const origHtml = btn ? btn.innerHTML : "&darr; Unduh Katalog XML (.xml)";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Membangkitkan XML...";
+    }
+
+    try {
+      const { data, error } = await db.rpc("fn_export_katalog_xml");
+      if (error) throw error;
+
+      const rawXml = Array.isArray(data) ? String(data[0] || "") : String(data || "");
+      const trimmed = rawXml.trim();
+      if (!trimmed) {
+        throw new Error("Dokumen XML dari server kosong. Pastikan fungsi fn_export_katalog_xml sudah aktif.");
+      }
+
+      const xmlDoc = trimmed.startsWith("<?xml")
+        ? trimmed
+        : `<?xml version="1.0" encoding="UTF-8"?>\n${trimmed}`;
+      const blob = new Blob([xmlDoc], { type: "application/xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "katalog_yupienclick.xml";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      showToast("Katalog XML (katalog_yupienclick.xml) berhasil diunduh dari Supabase.");
+    } catch (err) {
+      console.error("[Admin XML Export Error]", err);
+      showToast(
+        "Gagal mengunduh katalog XML: " + (err?.message || "Pastikan 11_penguatan_materi_bdl.sql sudah dijalankan."),
+        "error"
+      );
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
       }
     }
   }
@@ -8951,7 +9304,10 @@
     }
     if (rlsBody) {
       if (rlsTables.length === 0) {
-        rlsBody.innerHTML = `<div class="admin-empty-box">Daftar tabel RLS belum tersedia dari RPC. Pastikan <code>09_admin_export_rpc.sql</code> telah aktif di Supabase.</div>`;
+        const errHint = audit.rpcError
+          ? `<br /><small style="color:#991B1B;display:inline-block;margin-top:6px;">Detail RPC: ${escapeHtml(audit.rpcError)}</small>`
+          : "";
+        rlsBody.innerHTML = `<div class="admin-empty-box">Daftar tabel RLS belum tersedia dari RPC <code>fn_admin_export_report_data</code>.${errHint}</div>`;
       } else {
         rlsBody.innerHTML = `<div class="admin-rls-grid">${rlsTables
           .map((tb) => {
@@ -13058,6 +13414,7 @@
     });
     document.getElementById("btn-admin-export-pdf")?.addEventListener("click", exportAdminAnalyticsPdf);
     document.getElementById("btn-admin-export-xlsx")?.addEventListener("click", exportAdminAnalyticsExcel);
+    document.getElementById("btn-admin-export-xml")?.addEventListener("click", exportAdminCatalogXml);
     document.getElementById("admin-customer-search")?.addEventListener("input", renderAdminCustomerHistory);
     document.getElementById("admin-customer-status-filter")?.addEventListener("change", renderAdminCustomerHistory);
     document.getElementById("admin-customer-date-mode")?.addEventListener("change", renderAdminCustomerHistory);
