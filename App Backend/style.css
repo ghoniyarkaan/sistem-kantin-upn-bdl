@@ -11737,3 +11737,1011 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     padding-top: 52px;
   }
 }
+
+/* =========================================================
+   PANEL ADMIN PENGELOLA V2 — SIDEBAR KIRI & DESAIN BERSIH
+   Palet: #143625 (Hijau Hutan), Emas/Krem Lembut, #F7F8F5
+   ========================================================= */
+#view-admin {
+  background: #F7F8F5 !important;
+}
+
+.admin-shell-v2 {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background: #F7F8F5;
+  color: #143625;
+}
+
+.admin-shell-v2[hidden] {
+  display: none !important;
+}
+
+/* 1. Sidebar Kiri Tetap (Desktop >= 1024px) */
+.admin-shell-v2 .admin-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 260px;
+  flex: 0 0 260px;
+  flex-shrink: 0;
+  background: #143625;
+  color: #F8FAFC;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px 16px;
+  z-index: 25;
+}
+
+.admin-shell-v2 .admin-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 2px 6px 18px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.admin-shell-v2 .admin-sidebar-brand .admin-brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(212, 160, 55, 0.16);
+  border: 1px solid rgba(212, 160, 55, 0.36);
+  color: #FDE68A;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-sidebar-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.admin-shell-v2 .admin-sidebar-sub {
+  font-size: 0.72rem;
+  color: rgba(248, 250, 252, 0.68);
+  margin-top: 2px;
+}
+
+.admin-shell-v2 .admin-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-shell-v2 .admin-sidebar-nav .admin-subtab-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(248, 250, 252, 0.8);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-shell-v2 .admin-sidebar-nav .admin-subtab-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+.admin-shell-v2 .admin-sidebar-nav .admin-subtab-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(253, 230, 138, 0.28);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.admin-shell-v2 .admin-sidebar-nav .admin-subtab-btn.active .admin-nav-ico {
+  color: #FDE68A;
+}
+
+.admin-shell-v2 .admin-nav-ico {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.admin-shell-v2 .admin-nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.admin-shell-v2 .admin-sidebar-nav .admin-subtab-badge {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(253, 230, 138, 0.2);
+  color: #FDE68A;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sticky Footer Sidebar */
+.admin-shell-v2 .admin-sidebar-footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-shell-v2 .admin-live-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.85);
+}
+
+.admin-shell-v2 .admin-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ADE80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.22);
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-sidebar-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-shell-v2 .btn-admin-sidebar-lock,
+.admin-shell-v2 .btn-admin-sidebar-back {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-shell-v2 .btn-admin-sidebar-lock {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #F8FAFC;
+}
+
+.admin-shell-v2 .btn-admin-sidebar-lock:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.admin-shell-v2 .btn-admin-sidebar-back {
+  background: #E8C97A;
+  border: 1px solid #D4A037;
+  color: #143625;
+}
+
+.admin-shell-v2 .btn-admin-sidebar-back:hover {
+  background: #F2D68D;
+}
+
+/* 2. Area Konten Kanan + Header Halaman 1 Baris */
+.admin-shell-v2 .admin-content-area {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-shell-v2 .admin-page-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  background: #FFFFFF;
+  border-bottom: 1px solid rgba(20, 54, 37, 0.08);
+}
+
+.admin-shell-v2 .admin-page-heading h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #143625;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.admin-shell-v2 .admin-page-heading p {
+  font-size: 0.78rem;
+  color: #5F6F65;
+  margin: 3px 0 0;
+}
+
+.admin-shell-v2 .btn-admin-refresh-clean {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.16);
+  background: #FFFFFF;
+  color: #143625;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-shell-v2 .btn-admin-refresh-clean:hover {
+  background: #F3F6F3;
+  border-color: rgba(20, 54, 37, 0.3);
+}
+
+.admin-shell-v2 .admin-main-container {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+}
+
+/* Toolbar Satu Lapis Bersih (Tanpa Card-Ception) */
+.admin-shell-v2 .admin-toolbar-flat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 18px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.admin-shell-v2 .admin-toolbar-filter-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-period-caption {
+  font-size: 0.8rem;
+  color: #5F6F65;
+  font-weight: 500;
+  margin-left: 2px;
+}
+
+.admin-shell-v2 .admin-period-caption[hidden],
+.admin-shell-v2 .admin-date-input[hidden],
+.admin-shell-v2 #btn-admin-analytics-today[hidden] {
+  display: none !important;
+}
+
+.admin-shell-v2 .admin-export-btn-group {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .btn-admin-export-primary {
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid #143625;
+  background: #143625 !important;
+  color: #FFFFFF !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, transform 0.14s ease;
+}
+
+.admin-shell-v2 .btn-admin-export-primary:hover {
+  background: #1C4A33 !important;
+  transform: translateY(-1px);
+}
+
+.admin-shell-v2 .btn-admin-export-secondary {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.22) !important;
+  background: #FFFFFF !important;
+  color: #143625 !important;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-shell-v2 .btn-admin-export-secondary:hover {
+  background: #F2F5F2 !important;
+  border-color: rgba(20, 54, 37, 0.36) !important;
+}
+
+/* Tab Omzet & Top Menu: 1 Baris 4 Kartu KPI Modern Ringan */
+.admin-shell-v2 .admin-kpi-4-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 54, 37, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 2px 10px rgba(20, 54, 37, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card.is-highlight {
+  background: linear-gradient(135deg, #143625 0%, #1C4A33 100%);
+  border-color: #143625;
+  color: #FFFFFF;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card.is-highlight .admin-stat-label {
+  color: #FDE68A;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card.is-highlight .admin-kpi-clean-value {
+  color: #FFFFFF;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card.is-highlight .admin-stat-meta {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.admin-shell-v2 .admin-kpi-clean-card .admin-stat-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5F6F65;
+}
+
+.admin-shell-v2 .admin-kpi-clean-value {
+  font-size: 1.48rem;
+  font-weight: 800;
+  color: #143625;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-shell-v2 .admin-kpi-clean-card .admin-stat-meta {
+  font-size: 0.75rem;
+  color: #6B7C72;
+}
+
+/* Panel Kartu Utama (1 Lapis Bersih, Tanpa Border Tebal) */
+.admin-shell-v2 .admin-panel-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 54, 37, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(20, 54, 37, 0.04) !important;
+  padding: 18px 20px;
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-panel-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: nowrap !important;
+  gap: 12px;
+}
+
+.admin-shell-v2 .admin-panel-card-head > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-panel-card-head .admin-order-count-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.admin-shell-v2 .admin-analytics-split {
+  display: grid;
+  grid-template-columns: 1.25fr 0.95fr;
+  gap: 16px;
+  align-items: stretch;
+}
+
+/* Tabel Rincian Omzet Per Pedagang: Rata Kanan Tabular + Progress Bar Hijau Tipis */
+.admin-shell-v2 .admin-data-table th.admin-num-col,
+.admin-shell-v2 .admin-data-table td.admin-num-col {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-omzet-table th:first-child,
+.admin-shell-v2 .admin-omzet-table td:first-child {
+  min-width: 210px;
+}
+
+.admin-shell-v2 .admin-lapak-nowrap {
+  white-space: nowrap;
+  display: inline-block;
+}
+
+.admin-shell-v2 .admin-stand-cap,
+.admin-shell-v2 .admin-merchant-name {
+  text-transform: capitalize;
+}
+
+.admin-shell-v2 .admin-rev-bar-track {
+  width: 100%;
+  max-width: 190px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(20, 54, 37, 0.09);
+  margin-top: 6px;
+  overflow: hidden;
+}
+
+.admin-shell-v2 .admin-rev-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1B6B41 0%, #2E8B57 100%);
+}
+
+/* Peringkat Top Menu Terlaris: Daftar Bersih Tanpa Kotak-di-Dalam-Kotak */
+.admin-shell-v2 .admin-top-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0 !important;
+}
+
+.admin-shell-v2 .admin-top-menu-row {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(20, 54, 37, 0.08) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 11px 2px !important;
+}
+
+.admin-shell-v2 .admin-top-menu-row:last-child {
+  border-bottom: none !important;
+  padding-bottom: 2px !important;
+}
+
+/* Tab Daftar Pedagang & QRIS: Stat Pills + Pencarian Lebar + Kartu Tanpa Double Box */
+.admin-shell-v2 .admin-merchants-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-shell-v2 .admin-merchants-pills-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-inline-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 54, 37, 0.12);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #364B3F;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-inline-stat-pill strong {
+  color: #143625;
+  font-weight: 800;
+}
+
+.admin-shell-v2 .admin-inline-stat-pill small {
+  color: #6B7C72;
+  font-size: 0.74rem;
+}
+
+.admin-shell-v2 .admin-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16A34A;
+}
+
+.admin-shell-v2 .admin-merchants-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  flex: 1 1 380px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.admin-shell-v2 .admin-customers-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  flex: 1 1 100%;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
+.admin-shell-v2 .admin-search-wide {
+  min-width: 240px;
+  flex: 1 1 260px;
+  max-width: 420px;
+  width: auto;
+  height: 38px;
+  font-size: 13.5px;
+}
+
+.admin-shell-v2 .admin-customers-controls .admin-search-wide {
+  max-width: none;
+}
+
+/* Custom Wrapper & SVG Chevron Interaktif untuk seluruh <select> Panel Admin */
+.admin-shell-v2 .admin-select-wrap {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-select-wrap > select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none !important;
+  padding-left: 14px !important;
+  padding-right: 40px !important;
+  cursor: pointer;
+}
+
+.admin-shell-v2 .admin-select-wrap > select::-ms-expand {
+  display: none;
+}
+
+.admin-shell-v2 .admin-select-chevron {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%) rotate(0deg);
+  pointer-events: none;
+  color: #143625;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-shell-v2 .admin-select-wrap.is-open .admin-select-chevron {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+/* Override lebar sempit select lama agar "Semua Periode", "Semua Stand", dll. terbaca utuh */
+.admin-shell-v2 .admin-filter-select,
+.admin-shell-v2 .admin-period-select {
+  width: auto !important;
+  min-width: 164px;
+  height: 38px;
+  padding: 0 40px 0 14px !important;
+  font-size: 13.5px;
+  line-height: 36px;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-date-input {
+  width: auto;
+  min-width: 154px;
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 #btn-admin-analytics-today {
+  height: 38px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13.5px;
+  flex-shrink: 0;
+}
+
+.admin-shell-v2 .admin-merchant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.admin-shell-v2 .admin-merchant-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 54, 37, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(20, 54, 37, 0.04) !important;
+  padding: 16px !important;
+  gap: 12px !important;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.admin-shell-v2 .admin-merchant-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.admin-shell-v2 .admin-merchant-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-merchant-submeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.admin-shell-v2 .admin-submeta-seg {
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-status-col {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.admin-shell-v2 .admin-status-pill,
+.admin-shell-v2 .admin-order-count-pill {
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-merchant-body {
+  display: grid;
+  grid-template-columns: 1fr 142px;
+  gap: 0 !important;
+  background: #F8FAF8;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.06);
+  padding: 12px;
+}
+
+.admin-shell-v2 .admin-detail-list {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 12px 0 0 !important;
+  border-radius: 0 !important;
+  gap: 7px !important;
+}
+
+.admin-shell-v2 .admin-qris-box {
+  background: transparent !important;
+  border: none !important;
+  border-left: 1px solid rgba(20, 54, 37, 0.08) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0 0 12px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.admin-shell-v2 .admin-qris-thumb-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.admin-shell-v2 .admin-qris-thumb-img {
+  width: 96px !important;
+  height: 96px !important;
+  aspect-ratio: 1 / 1;
+  object-fit: contain !important;
+  background: #FFFFFF;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.1);
+}
+
+.admin-shell-v2 .admin-merchant-actions {
+  margin-top: auto;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+/* Tab Historis Pelanggan: Baris Padat, Ikon Salin Mini, Kolom Status & ID Utuh */
+.admin-shell-v2 .admin-customers-count {
+  font-size: 0.8rem;
+  color: #5F6F65;
+  margin: 0 0 10px;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid rgba(20, 54, 37, 0.07);
+  font-weight: 600;
+}
+
+.admin-shell-v2 .admin-customer-card {
+  padding: 14px 16px;
+  overflow: hidden;
+}
+
+.admin-shell-v2 .admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-shell-v2 .admin-customers-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-shell-v2 .admin-customers-table th,
+.admin-shell-v2 .admin-customers-table td {
+  vertical-align: top !important;
+  padding: 12px 10px !important;
+  font-size: 13px;
+}
+
+.admin-shell-v2 .admin-customers-table th:nth-child(1),
+.admin-shell-v2 .admin-customers-table td:nth-child(1) {
+  min-width: 148px;
+}
+
+.admin-shell-v2 .admin-customers-table th:nth-child(2),
+.admin-shell-v2 .admin-customers-table td:nth-child(2) {
+  min-width: 175px;
+}
+
+.admin-shell-v2 .admin-customers-table th:nth-child(3),
+.admin-shell-v2 .admin-customers-table td:nth-child(3) {
+  min-width: 145px;
+}
+
+.admin-shell-v2 .admin-customers-table th.admin-col-menu,
+.admin-shell-v2 .admin-customers-table td.admin-col-menu {
+  min-width: 195px;
+}
+
+.admin-shell-v2 .admin-customers-table .admin-order-items-list {
+  min-width: 0;
+}
+
+.admin-shell-v2 .admin-customers-table th:nth-child(5),
+.admin-shell-v2 .admin-customers-table td:nth-child(5) {
+  min-width: 102px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-customers-table th:nth-child(6),
+.admin-shell-v2 .admin-customers-table td:nth-child(6) {
+  min-width: 162px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-id-copy-line,
+.admin-shell-v2 .admin-wa-copy-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-order-id-pill {
+  white-space: nowrap;
+  margin-bottom: 0;
+}
+
+.admin-shell-v2 .admin-time-nowrap {
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .admin-order-status {
+  white-space: nowrap;
+}
+
+.admin-shell-v2 .btn-copy-icon-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(20, 54, 37, 0.14);
+  background: #F4F6F4;
+  color: #365042;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-shell-v2 .btn-copy-icon-mini svg {
+  width: 12px;
+  height: 12px;
+}
+
+.admin-shell-v2 .btn-copy-icon-mini:hover {
+  background: #143625;
+  border-color: #143625;
+  color: #FFFFFF;
+}
+
+/* Responsif Mobile & Tablet (< 1024px): Sidebar Jadi Header Ringkas + Tab Geser Horizontal */
+@media (max-width: 1023px) {
+  .admin-shell-v2 {
+    flex-direction: column;
+    overflow-x: clip;
+  }
+
+  .admin-shell-v2 .admin-sidebar {
+    position: sticky;
+    top: 0;
+    height: auto;
+    width: 100%;
+    flex: none;
+    padding: 12px 14px 10px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    gap: 10px;
+  }
+
+  .admin-shell-v2 .admin-sidebar-brand {
+    padding: 0;
+    margin: 0;
+    border: none;
+  }
+
+  .admin-shell-v2 .admin-sidebar-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .admin-shell-v2 .admin-sidebar-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .admin-shell-v2 .admin-sidebar-nav .admin-subtab-btn {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+
+  .admin-shell-v2 .admin-sidebar-footer {
+    margin-top: 0;
+    padding-top: 8px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-shell-v2 .admin-sidebar-footer-actions {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .admin-shell-v2 .btn-admin-sidebar-lock,
+  .admin-shell-v2 .btn-admin-sidebar-back {
+    width: auto;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+
+  .admin-shell-v2 .admin-page-topbar {
+    padding: 14px 16px;
+  }
+
+  .admin-shell-v2 .admin-main-container {
+    padding: 16px 16px 32px;
+  }
+
+  .admin-shell-v2 .admin-kpi-4-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-shell-v2 .admin-analytics-split,
+  .admin-shell-v2 .admin-merchant-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-shell-v2 .admin-export-btn-group {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .admin-shell-v2 .admin-export-btn-group button {
+    flex: 1 1 0;
+  }
+
+  .admin-shell-v2 .admin-merchants-pills-row,
+  .admin-shell-v2 .admin-merchants-controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-shell-v2 .admin-merchant-body {
+    grid-template-columns: 1fr;
+    gap: 12px !important;
+  }
+
+  .admin-shell-v2 .admin-detail-list {
+    padding: 0 !important;
+  }
+
+  .admin-shell-v2 .admin-qris-box {
+    border-left: none !important;
+    border-top: 1px solid rgba(20, 54, 37, 0.08) !important;
+    padding: 12px 0 0 !important;
+  }
+
+  .admin-shell-v2 .admin-select-wrap,
+  .admin-shell-v2 .admin-search-wide,
+  .admin-shell-v2 .admin-filter-select,
+  .admin-shell-v2 .admin-period-select,
+  .admin-shell-v2 .admin-date-input {
+    min-width: 0;
+    width: 100% !important;
+    max-width: 100%;
+  }
+}
