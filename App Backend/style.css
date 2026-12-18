@@ -993,6 +993,7 @@ body.landing-locked {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 2px 0;
 }
 
 .nav-glass-pill {
@@ -1011,10 +1012,10 @@ body.landing-locked {
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   opacity: 0;
-  will-change: transform, width;
+  will-change: transform, width, opacity;
   transition:
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.2s ease;
 }
 
@@ -1035,29 +1036,56 @@ body.landing-locked {
   z-index: 1;
   background: transparent;
   border: 1px solid transparent;
+  min-height: 36px;
   padding: 8px 14px;
   border-radius: 999px;
   font-weight: 600;
   font-size: 0.88rem;
+  line-height: 1.1;
   color: rgba(255, 255, 255, 0.90);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  transition: color 0.2s ease, background-color 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.22s ease;
 }
 
-.b-nav-item:not(.active):hover {
-  background: rgba(255, 255, 255, 0.12);
+.b-nav-item:not(.active):hover,
+.b-nav-item:not(.active):focus-visible {
+  background: rgba(255, 255, 255, 0.10);
   color: #FFFFFF;
 }
 
 .b-nav-item.active,
-.b-nav-item.active:hover {
+.b-nav-item.active:hover,
+.b-nav-item.active:focus-visible {
   background: transparent;
   border-color: transparent;
   color: #FFFFFF;
   font-weight: 700;
+}
+
+.b-nav-faq-btn {
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 960px) and (min-width: 769px) {
+  .buyer-navbar .buyer-nav-links {
+    gap: 5px;
+  }
+
+  .buyer-navbar .b-nav-item {
+    min-height: 34px;
+    padding: 7px 11px;
+    font-size: 0.82rem;
+  }
+
+  .buyer-navbar .b-nav-cart-btn {
+    margin-left: 2px;
+  }
 }
 
 .pill-count {
@@ -5478,11 +5506,11 @@ body.landing-locked {
     align-items: center;
     justify-content: flex-start;
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 5px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 0;
+    padding: 3px 2px;
   }
 
   .buyer-navbar .buyer-nav-links::-webkit-scrollbar {
@@ -5490,8 +5518,9 @@ body.landing-locked {
   }
 
   .buyer-navbar .b-nav-item {
+    min-height: 30px;
     font-size: 0.72rem;
-    padding: 6px 8px;
+    padding: 6px 9px;
     gap: 4px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -6189,6 +6218,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   align-items: center;
   justify-content: center;
   gap: 5px;
+  margin-left: 4px;
   padding: 7px 12px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.42);
@@ -8221,12 +8251,14 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 }
 
 /* =========================================================
-   SYARAT & KETENTUAN (ACCORDION KAPSUL LIQUID GLASS)
+   FAQ & SYARAT KETENTUAN (ACCORDION KAPSUL LIQUID GLASS)
 ========================================================= */
 .terms-section {
   max-width: 820px;
   width: 100%;
-  margin: 84px auto 24px;
+  margin: 120px auto 32px;
+  padding-top: 24px;
+  scroll-margin-top: 96px;
 }
 
 .terms-section-head {
@@ -8351,6 +8383,104 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 
 .terms-list li strong {
   color: #163F2B;
+}
+
+.faq-answer-text {
+  margin: 0;
+  padding: 14px 24px 18px;
+  border-top: 1px solid rgba(22, 63, 43, 0.08);
+  font-size: 0.88rem;
+  line-height: 1.62;
+  color: #26372E;
+}
+
+.faq-answer-text strong {
+  color: #163F2B;
+}
+
+.terms-minimal-footer {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.btn-terms-minimal-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: #163F2B;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(22, 63, 43, 0.35);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, text-decoration-color 0.18s ease;
+}
+
+.btn-terms-minimal-link:hover {
+  color: #C85224;
+  background: rgba(22, 63, 43, 0.05);
+  text-decoration-color: rgba(200, 82, 36, 0.6);
+}
+
+.terms-modal-card {
+  max-width: 560px;
+  width: min(92vw, 560px);
+}
+
+.terms-modal-body {
+  max-height: 68vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.terms-modal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.terms-modal-list li {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F7F8F5;
+  border: 1px solid rgba(22, 63, 43, 0.09);
+}
+
+.terms-modal-list li strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #163F2B;
+  margin-bottom: 4px;
+}
+
+.terms-modal-list li p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #2B3D33;
+}
+
+@media (max-width: 768px) {
+  .terms-section {
+    margin: 96px auto 24px;
+    padding-top: 12px;
+    scroll-margin-top: 86px;
+  }
+
+  .faq-answer-text {
+    padding: 12px 18px 16px;
+    font-size: 0.84rem;
+  }
 }
 
 /* =========================================================

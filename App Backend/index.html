@@ -207,6 +207,9 @@
             <span class="nav-label-mobile">Pemesanan</span>
             <span id="buyer-order-count" class="pill-count">0</span>
           </button>
+          <button type="button" id="btn-nav-faq" class="b-nav-item b-nav-faq-btn" aria-label="Buka FAQ (Pertanyaan Umum)">
+            FAQ
+          </button>
           <button type="button" id="btn-open-cart-drawer" class="b-nav-cart-btn" aria-label="Buka Keranjang Saya"
             title="Keranjang Saya">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
@@ -327,62 +330,78 @@
           <div id="buyer-stand-grid" class="stand-cards-grid"></div>
         </div>
 
-        <!-- SYARAT & KETENTUAN (ACCORDION KAPSUL LIQUID GLASS) -->
-        <section id="buyer-terms-section" class="terms-section" aria-label="Syarat dan Ketentuan">
+        <!-- FAQ (PERTANYAAN UMUM) — ACCORDION KAPSUL LIQUID GLASS -->
+        <section id="faq" class="terms-section" aria-label="FAQ (Pertanyaan Umum)">
           <div class="terms-section-head">
-            <h3 class="terms-section-title">Syarat &amp; Ketentuan</h3>
+            <h3 class="terms-section-title">FAQ (Pertanyaan Umum)</h3>
           </div>
 
           <div class="terms-accordion" id="buyer-terms-accordion">
             <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-order">
-                <span class="terms-capsule-title">Cara Memesan di YupienClick</span>
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-1">
+                <span class="terms-capsule-title">Bagaimana cara pesan lewat YupienClick?</span>
                 <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
               </button>
-              <div id="terms-panel-order" class="terms-capsule-body" role="region">
+              <div id="faq-panel-1" class="terms-capsule-body" role="region">
                 <div class="terms-capsule-body-inner">
-                  <ol class="terms-list">
-                    <li>Pilih stand kantin berstatus <strong>Buka</strong> dan tentukan menu sesuai stok tersedia.</li>
-                    <li>Lengkapi data pemesan secara valid (Nama Lengkap, NPM 11 digit, No. WhatsApp aktif, dan Jam Pengambilan).</li>
-                    <li>Selesaikan pembayaran via QRIS stand tujuan lalu unggah bukti transfer yang jelas.</li>
-                    <li>Kirim konfirmasi melalui WhatsApp dan ambil pesanan di stand sesuai jam pilihan tanpa mengantre.</li>
-                  </ol>
+                  <p class="faq-answer-text">Pilih stand yang berstatus <strong>Buka</strong>, tentukan menu dan jam ambil, isi nama, NPM (11 digit), serta nomor WhatsApp aktif, lalu unggah bukti bayar QRIS dan kirim konfirmasi WhatsApp.</p>
                 </div>
               </div>
             </div>
 
             <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-payment">
-                <span class="terms-capsule-title">Metode Pembayaran</span>
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-2">
+                <span class="terms-capsule-title">Apakah ada biaya admin atau saldo mengendap di aplikasi?</span>
                 <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
               </button>
-              <div id="terms-panel-payment" class="terms-capsule-body" role="region">
+              <div id="faq-panel-2" class="terms-capsule-body" role="region">
                 <div class="terms-capsule-body-inner">
-                  <ol class="terms-list">
-                    <li>Seluruh transaksi menggunakan pembayaran non-tunai (<em>cashless</em>) melalui QRIS resmi masing-masing stand pedagang.</li>
-                    <li>Dana ditransfer langsung ke pedagang tujuan; YupienClick tidak menampung dana maupun memungut biaya tambahan dari konsumen.</li>
-                    <li>Pesanan hanya diproses setelah bukti transfer yang sah diunggah dan terverifikasi.</li>
-                  </ol>
+                  <p class="faq-answer-text">Tidak ada. Pembayaran dilakukan <em>cashless</em> lewat QRIS stand terkait dan dana langsung masuk ke pedagang tanpa ditampung aplikasi.</p>
                 </div>
               </div>
             </div>
 
             <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="terms-panel-agreement">
-                <span class="terms-capsule-title">Perjanjian Penggunaan YupienClick</span>
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-3">
+                <span class="terms-capsule-title">Kenapa stok menu bisa berubah saat mau checkout?</span>
                 <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
               </button>
-              <div id="terms-panel-agreement" class="terms-capsule-body" role="region">
+              <div id="faq-panel-3" class="terms-capsule-body" role="region">
                 <div class="terms-capsule-body-inner">
-                  <ol class="terms-list">
-                    <li><strong>Peran Perantara:</strong> YupienClick beroperasi murni sebagai perantara digital antara konsumen dan pedagang kantin UPN &ldquo;Veteran&rdquo; Jawa Timur agar pemesanan dapat dilakukan dari kelas atau kos dan langsung diambil sesuai jadwal tanpa mengantre.</li>
-                    <li><strong>Tanggung Jawab Produk:</strong> Kualitas, kebersihan, stok, dan penyajian makanan/minuman sepenuhnya merupakan tanggung jawab stand pedagang terkait.</li>
-                    <li><strong>Pengambilan &amp; Pembatalan:</strong> Konsumen wajib mengambil pesanan sesuai jam yang dipilih; pesanan yang sudah dibayar dan dikonfirmasi tidak dapat dibatalkan sepihak kecuali atas persetujuan pedagang.</li>
-                    <li><strong>Penyalahgunaan:</strong> Pengunggahan bukti transfer palsu atau pesanan fiktif akan ditolak dan dilaporkan ke pengelola kantin.</li>
-                  </ol>
+                  <p class="faq-answer-text">Stok dipantau secara <em>real-time</em> agar tidak terjadi rebutan porsi; kalau stok habis di detik terakhir, pilih menu lain atau stand terdekat.</p>
                 </div>
               </div>
             </div>
+
+            <div class="terms-capsule-item">
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-4">
+                <span class="terms-capsule-title">Bisa batalkan pesanan setelah transfer?</span>
+                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+              </button>
+              <div id="faq-panel-4" class="terms-capsule-body" role="region">
+                <div class="terms-capsule-body-inner">
+                  <p class="faq-answer-text">Pesanan yang sudah dibayar dan dikonfirmasi tidak bisa dibatalkan sepihak, kecuali ada kesepakatan langsung dengan pedagang terkait.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="terms-capsule-item">
+              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-5">
+                <span class="terms-capsule-title">Pesanan sudah siap tapi saya telat ambil, bagaimana?</span>
+                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+              </button>
+              <div id="faq-panel-5" class="terms-capsule-body" role="region">
+                <div class="terms-capsule-body-inner">
+                  <p class="faq-answer-text">Segera kabari stand lewat WhatsApp yang tertera agar makanan tetap diamankan sesuai batas waktu penyimpanan masing-masing lapak.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="terms-minimal-footer">
+            <button type="button" id="btn-open-terms-modal" class="btn-terms-minimal-link">
+              Baca Syarat &amp; Ketentuan
+            </button>
           </div>
         </section>
       </div>
@@ -2646,6 +2665,44 @@
       </div>
     </div>
   </section>
+
+  <!-- MODAL SYARAT & KETENTUAN YUPIENCLICK -->
+  <div id="modal-buyer-terms" class="modal-backdrop" role="dialog" aria-modal="true"
+    aria-labelledby="modal-buyer-terms-title" aria-hidden="true">
+    <div class="modal-card terms-modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow-badge">KETENTUAN PENGGUNAAN</span>
+          <h3 id="modal-buyer-terms-title">Syarat &amp; Ketentuan YupienClick</h3>
+        </div>
+        <button type="button" id="btn-close-terms-modal" class="btn-icon-close" aria-label="Tutup modal Syarat dan Ketentuan">&times;</button>
+      </div>
+      <div class="modal-body terms-modal-body">
+        <ul class="terms-modal-list">
+          <li>
+            <strong>Peran Platform</strong>
+            <p>YupienClick berfungsi sebagai perantara katalog dan pre-order digital antara pembeli dan pedagang kantin UPN &ldquo;Veteran&rdquo; Jawa Timur.</p>
+          </li>
+          <li>
+            <strong>Tanggung Jawab Produk</strong>
+            <p>Kualitas bahan, kebersihan, porsi, dan ketepatan penyajian sepenuhnya berada di bawah pedagang masing-masing stand.</p>
+          </li>
+          <li>
+            <strong>Pembayaran &amp; Verifikasi</strong>
+            <p>Transaksi diproses setelah bukti pembayaran QRIS yang sah diunggah dan diverifikasi oleh pihak stand.</p>
+          </li>
+          <li>
+            <strong>Pembatalan &amp; Pengembalian</strong>
+            <p>Kebijakan refund atau penjadwalan ulang mengikuti kesepakatan pedagang dan kondisi transaksi.</p>
+          </li>
+          <li>
+            <strong>Larangan Penyalahgunaan</strong>
+            <p>Bukti transfer palsu, pesanan fiktif, atau upaya manipulasi antrean akan ditolak dan dapat dilaporkan ke pengelola kantin.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL PERBESAR GAMBAR QRIS (AUDIT ADMIN) -->
   <div id="modal-admin-qris-zoom" class="modal-backdrop" aria-hidden="true">

@@ -1577,6 +1577,7 @@
   let syncLandingPlaygroundLoop = () => { };
   let syncHeaderBallsLoop = () => { };
   let holdBuyerScrollspy = () => { };
+  let syncBuyerScrollspyTab = () => { };
   let isSplashFinished = false;
   let foodPlaygroundInitialized = false;
 
@@ -3067,12 +3068,24 @@
     pill.style.opacity = "1";
   }
 
+  function getBuyerNavItemKey(btn) {
+    if (!btn) return "";
+    if (btn.dataset.btab) return btn.dataset.btab;
+    if (btn.id === "btn-nav-faq" || btn.dataset.navSection === "faq") return "faq";
+    return "";
+  }
+
   function setActiveBuyerNavPill(tabName, options = {}) {
     let matchedBtn = null;
     document.querySelectorAll(".b-nav-item").forEach((btn) => {
-      const isMatch = btn.dataset.btab === tabName;
+      const isMatch = getBuyerNavItemKey(btn) === tabName;
       btn.classList.toggle("active", isMatch);
-      if (isMatch) matchedBtn = btn;
+      if (isMatch) {
+        btn.setAttribute("aria-current", "true");
+        matchedBtn = btn;
+      } else {
+        btn.removeAttribute("aria-current");
+      }
     });
     updateNavGlassPill(matchedBtn, options);
   }
@@ -3082,6 +3095,7 @@
     setCartDrawerOpen(false);
     if (tabName === "home" || tabName === "stands") {
       holdBuyerScrollspy(650);
+      syncBuyerScrollspyTab(tabName);
     }
     setActiveBuyerNavPill(tabName, { instant: options.instant });
     document.querySelectorAll(".buyer-subview").forEach((el) => el.classList.remove("active"));
@@ -13602,9 +13616,47 @@
       }
     });
 
-    document.querySelectorAll(".b-nav-item").forEach((btn) => {
+    document.querySelectorAll(".b-nav-item[data-btab]").forEach((btn) => {
       btn.addEventListener("click", () => switchBuyerSubtab(btn.dataset.btab));
     });
+
+    const navFaqBtn = document.getElementById("btn-nav-faq");
+    if (navFaqBtn) {
+      navFaqBtn.addEventListener("click", () => {
+        try {
+          setCartDrawerOpen(false);
+          const homeView = document.getElementById("buyer-tab-home");
+          const faqSection = document.getElementById("faq");
+          const isAlreadyOnBuyerView = currentMainViewId === "view-buyer";
+          const isAlreadyOnHomeView = Boolean(homeView && homeView.classList.contains("active"));
+
+          if (!isAlreadyOnBuyerView) {
+            renderBuyerStands();
+            updateBuyerOrderBadge();
+            switchMainView("view-buyer", { skipHistory: true });
+          }
+
+          if (!isAlreadyOnHomeView) {
+            document.querySelectorAll(".buyer-subview").forEach((el) => el.classList.remove("active"));
+            homeView?.classList.add("active");
+            syncCampusMapOnlineState();
+            currentBuyerSubtab = "stands";
+          } else if (currentBuyerSubtab !== "home" && currentBuyerSubtab !== "stands") {
+            currentBuyerSubtab = "stands";
+          }
+
+          holdBuyerScrollspy(900);
+          syncBuyerScrollspyTab("faq");
+          setActiveBuyerNavPill("faq", { instant: !isAlreadyOnBuyerView });
+
+          if (faqSection) {
+            faqSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        } catch (faqErr) {
+          console.warn("[Nav FAQ Click Warning]", faqErr);
+        }
+      });
+    }
 
     document.getElementById("btn-scroll-stands")?.addEventListener("click", () => {
       holdBuyerScrollspy(650);
@@ -14297,6 +14349,32 @@
         }, 60);
       });
     }
+
+    // Modal Syarat & Ketentuan (dibuka dari tautan minimalis di bawah FAQ)
+    const buyerTermsModal = document.getElementById("modal-buyer-terms");
+    const openTermsModalBtn = document.getElementById("btn-open-terms-modal");
+    const closeTermsModalBtn = document.getElementById("btn-close-terms-modal");
+
+    function closeBuyerTermsModal() {
+      if (!buyerTermsModal || !buyerTermsModal.classList.contains("open")) return;
+      buyerTermsModal.classList.remove("open");
+      buyerTermsModal.setAttribute("aria-hidden", "true");
+    }
+
+    if (openTermsModalBtn && buyerTermsModal) {
+      openTermsModalBtn.addEventListener("click", () => {
+        buyerTermsModal.classList.add("open");
+        buyerTermsModal.setAttribute("aria-hidden", "false");
+        closeTermsModalBtn?.focus();
+      });
+    }
+    closeTermsModalBtn?.addEventListener("click", closeBuyerTermsModal);
+    buyerTermsModal?.addEventListener("click", (evt) => {
+      if (evt.target === buyerTermsModal) closeBuyerTermsModal();
+    });
+    document.addEventListener("keydown", (evt) => {
+      if (evt.key === "Escape") closeBuyerTermsModal();
+    });
   }
 
   function initSplashScreen() {
@@ -15012,17 +15090,25 @@
   // 13. SCROLLSPY HEADER PEMBELI (IntersectionObserver ZERO-LAG)
   // =========================================================
   function initBuyerNavScrollspy() {
+    const heroSection = document.getElementById("buyer-hero-stage");
     const standsSection = document.getElementById("stands-section");
+    const faqSection = document.getElementById("faq");
     const buyerView = document.getElementById("view-buyer");
     const buyerHomeTab = document.getElementById("buyer-tab-home");
     if (!standsSection || !buyerView || !buyerHomeTab || typeof IntersectionObserver === "undefined") {
       return;
     }
 
+    const SPY_HYSTERESIS_MS = 95;
     let holdUntil = 0;
     let releaseTimer = null;
+    let hysteresisTimer = null;
     let pendingObservedTab = null;
     let lastAppliedTab = null;
+    let isHeroVisible = true;
+    let isStandsVisible = false;
+    let isFaqVisible = false;
+    let lastStandsTop = 1;
 
     function isScrollspyEligible() {
       return (
@@ -15035,62 +15121,106 @@
 
     function applyObservedTab(tabName) {
       if (!isScrollspyEligible()) return;
-      if (lastAppliedTab === tabName) {
-        const currentActive = document.querySelector(".buyer-nav-links .b-nav-item.active");
-        if (currentActive?.dataset.btab === tabName) return;
-      }
+      const currentActive = document.querySelector(".buyer-nav-links .b-nav-item.active");
+      const currentKey = getBuyerNavItemKey(currentActive);
+      if (lastAppliedTab === tabName && currentKey === tabName) return;
       lastAppliedTab = tabName;
       setActiveBuyerNavPill(tabName);
     }
 
+    function resolveObservedTab() {
+      if (isFaqVisible) return "faq";
+      if (isStandsVisible) return "stands";
+      if (isHeroVisible || lastStandsTop > 0) return "home";
+      return lastAppliedTab === "faq" ? "faq" : "stands";
+    }
+
+    function handleObservedChange() {
+      if (!isScrollspyEligible()) return;
+      const nextTab = resolveObservedTab();
+      if (!nextTab) return;
+
+      if (Date.now() < holdUntil) {
+        pendingObservedTab = nextTab;
+        return;
+      }
+
+      clearTimeout(hysteresisTimer);
+      hysteresisTimer = setTimeout(() => {
+        hysteresisTimer = null;
+        if (Date.now() < holdUntil) {
+          pendingObservedTab = nextTab;
+          return;
+        }
+        applyObservedTab(resolveObservedTab());
+      }, SPY_HYSTERESIS_MS);
+    }
+
+    syncBuyerScrollspyTab = function (tabName) {
+      lastAppliedTab = tabName || null;
+      pendingObservedTab = null;
+      clearTimeout(hysteresisTimer);
+      hysteresisTimer = null;
+    };
+
     holdBuyerScrollspy = function (durationMs = 600) {
       holdUntil = Date.now() + durationMs;
       pendingObservedTab = null;
+      clearTimeout(hysteresisTimer);
+      hysteresisTimer = null;
       clearTimeout(releaseTimer);
       releaseTimer = setTimeout(() => {
         holdUntil = 0;
-        if (pendingObservedTab) {
-          const nextTab = pendingObservedTab;
-          pendingObservedTab = null;
-          applyObservedTab(nextTab);
-        }
+        const nextTab = pendingObservedTab || resolveObservedTab();
+        pendingObservedTab = null;
+        if (nextTab) applyObservedTab(nextTab);
       }, durationMs);
     };
 
-    const observer = new IntersectionObserver(
+    const standsObserver = new IntersectionObserver(
       (entries) => {
-        if (!isScrollspyEligible()) return;
-
         for (let i = 0; i < entries.length; i++) {
           const entry = entries[i];
-          if (entry.target !== standsSection) continue;
-
-          let nextTab = null;
-          if (entry.isIntersecting) {
-            nextTab = "stands";
-          } else if (!entry.rootBounds || entry.boundingClientRect.top >= entry.rootBounds.bottom) {
-            // Pengguna scroll naik kembali ke atas ke area Hero/Peta UPN
-            nextTab = "home";
+          if (entry.target === standsSection) {
+            isStandsVisible = entry.isIntersecting;
+            lastStandsTop = entry.boundingClientRect.top;
+          } else if (heroSection && entry.target === heroSection) {
+            isHeroVisible = entry.isIntersecting;
           }
-
-          if (!nextTab) continue;
-
-          if (Date.now() < holdUntil) {
-            pendingObservedTab = nextTab;
-            return;
-          }
-
-          applyObservedTab(nextTab);
         }
+        handleObservedChange();
       },
       {
         root: null,
-        rootMargin: "-25% 0px -55% 0px",
+        rootMargin: "-20% 0px -55% 0px",
         threshold: 0
       }
     );
 
-    observer.observe(standsSection);
+    standsObserver.observe(standsSection);
+    if (heroSection) {
+      standsObserver.observe(heroSection);
+    }
+
+    if (faqSection) {
+      const faqObserver = new IntersectionObserver(
+        (entries) => {
+          for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            if (entry.target === faqSection) {
+              isFaqVisible = entry.isIntersecting;
+            }
+          }
+          handleObservedChange();
+        },
+        {
+          root: null,
+          rootMargin: "-15% 0px -15% 0px",
+          threshold: 0
+        }
+      );
+      faqObserver.observe(faqSection);
+    }
   }
 
   function initBuyerNavGlassPill() {
@@ -15166,14 +15296,36 @@
       document.body?.classList.add("landing-locked");
       updateSafariThemeColor("landing");
       // Tahan inisialisasi loop bola 3D sampai animasi splash selesai 100% & display:none
-      initSplashScreen();
+      try {
+        initSplashScreen();
+      } catch (splashErr) {
+        console.warn("[Splash Init Fallback]", splashErr);
+        const splashEl = document.getElementById("splash-screen");
+        if (splashEl) {
+          splashEl.style.display = "none";
+          splashEl.remove();
+        }
+        document.body.classList.remove("splash-active");
+        document.documentElement.classList.remove("landing-locked");
+        document.body?.classList.remove("landing-locked");
+        isSplashFinished = true;
+        startLandingPlaygroundAfterSplash();
+      }
     }
 
     initSmoothImageReveal(document);
     initBuyerHeaderFoodBalls();
     initPullToRefresh();
-    initBuyerNavScrollspy();
-    initBuyerNavGlassPill();
+    try {
+      initBuyerNavScrollspy();
+    } catch (spyErr) {
+      console.warn("[Scrollspy Init Warning]", spyErr);
+    }
+    try {
+      initBuyerNavGlassPill();
+    } catch (pillErr) {
+      console.warn("[Nav Pill Init Warning]", pillErr);
+    }
     initCampusMapEmbed();
     initNavLogoBubbleEffect();
     initMerchantDateClock();
