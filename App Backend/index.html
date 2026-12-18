@@ -18,6 +18,8 @@
   <link rel="preconnect" href="https://www.google.com" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600..800,0..100,0..1&display=swap"
+    rel="stylesheet" />
   <script>
     (function () {
       try {
@@ -222,77 +224,86 @@
     <main class="buyer-container">
       <!-- TAB A: BERANDA, PETA UPN & DAFTAR STAND -->
       <div id="buyer-tab-home" class="buyer-subview active">
-        <div class="hero-upn-grid">
-          <div class="hero-intro-card">
-            <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
-            <h1>Makan Enak Di Kampus, Tanpa Antre Panjang.</h1>
-            <p>
-              Pilih stand yang telah terdaftar di area Kantin Pusat, Kantin FP, atau Kantin Asrama. Bayar langsung lewat
-              <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
-            </p>
-            <div class="hero-quick-stats">
-              <div class="q-stat">
-                <strong id="stat-open-stands">0</strong>
-                <span>Stand Terdaftar</span>
+        <section id="buyer-hero-stage" class="buyer-hero-stage" aria-label="Beranda dan Peta Kantin UPN">
+          <div class="hero-upn-grid">
+            <div class="hero-intro-card">
+              <span class="eyebrow-badge">KANTIN UPN "VETERAN" JAWA TIMUR</span>
+              <h1>
+                <span class="hero-line-1">Makan Enak di Kampus,</span>
+                <span class="hero-line-2"><span class="hero-accent-phrase">Tanpa Antre</span> Panjang.</span>
+              </h1>
+              <p class="hero-desc-mobile">
+                Pilih stand yang telah terdaftar di area Kantin Pusat, Kantin FP, atau Kantin Asrama. Bayar langsung lewat
+                <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
+              </p>
+              <p class="hero-tagline-desktop">
+                <span class="tagline-brand"><span class="tagline-yupien">Yupien</span> <span class="tagline-click">Click</span></span>
+                <span class="tagline-solusi">solusinya</span>
+              </p>
+              <div class="hero-quick-stats">
+                <div class="q-stat">
+                  <strong id="stat-open-stands">0</strong>
+                  <span>Stand Terdaftar</span>
+                </div>
+                <div class="q-stat">
+                  <strong>09.00 – 15.00</strong>
+                  <span>Jam Pengambilan</span>
+                </div>
+                <div class="q-stat q-stat-extra">
+                  <strong>QRIS + Bot WA</strong>
+                  <span>Konfirmasi Cepat</span>
+                </div>
               </div>
-              <div class="q-stat">
-                <strong>09.00 – 15.00</strong>
-                <span>Jam Pengambilan</span>
-              </div>
-              <div class="q-stat">
-                <strong>QRIS + Bot WA</strong>
-                <span>Konfirmasi Cepat</span>
+              <div class="hero-cta-row">
+                <button type="button" id="btn-scroll-stands" class="btn-primary">Lihat Daftar Stand</button>
+                <button type="button" id="btn-go-my-orders" class="btn-soft">Cek Status Pesanan</button>
               </div>
             </div>
-            <div class="hero-cta-row">
-              <button type="button" id="btn-scroll-stands" class="btn-primary">Lihat Daftar Stand</button>
-              <button type="button" id="btn-go-my-orders" class="btn-soft">Cek Status Pesanan</button>
+
+            <!-- Peta Interaktif Lokasi Kantin UPN Batas Kota -->
+            <div class="upn-map-card">
+              <div class="map-card-header">
+                <div>
+                  <h3>Peta Area Kantin UPN Batas Kota</h3>
+                  <p>Pilih area kantin di bawah untuk fokus peta dan memfilter stand</p>
+                </div>
+                <span class="coord-chip" id="campus-coord-chip">-7.3337, 112.7883</span>
+              </div>
+
+              <div class="interactive-campus-map" id="campus-map-canvas"
+                aria-label="Peta Google Maps Area Kantin UPN Veteran Jawa Timur">
+                <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe"
+                  title="Peta Google Maps Area Kantin UPN Veteran Jawa Timur"
+                  data-src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
+                  loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                <div id="campus-map-fallback" class="campus-map-fallback" style="display: none;">
+                  <strong>Peta Kampus UPN "Veteran" Jawa Timur</strong>
+                  <span>Koneksi internet sedang offline sehingga Google Maps belum dapat dimuat. Pilih tombol area di
+                    bawah untuk memfilter stand (-7.3337, 112.7883).</span>
+                </div>
+              </div>
+
+              <div class="map-external-actions">
+                <a id="btn-open-gmaps" class="map-action-btn map-action-open"
+                  href="https://www.google.com/maps/search/?api=1&query=-7.3337,112.7883" target="_blank" rel="noopener">
+                  Open in Maps &#8599;
+                </a>
+                <a id="btn-street-view" class="map-action-btn map-action-street"
+                  href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-7.3337,112.7883" target="_blank"
+                  rel="noopener">
+                  Street View &#8599;
+                </a>
+              </div>
+
+              <div class="map-filter-pills">
+                <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
+                <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
+                <button type="button" class="area-filter-btn" data-area="Kantin FP">Kantin FP</button>
+                <button type="button" class="area-filter-btn" data-area="Kantin Asrama">Kantin Asrama</button>
+              </div>
             </div>
           </div>
-
-          <!-- Peta Interaktif Lokasi Kantin UPN Batas Kota -->
-          <div class="upn-map-card">
-            <div class="map-card-header">
-              <div>
-                <h3>Peta Area Kantin UPN Batas Kota</h3>
-                <p>Pilih area kantin di bawah untuk fokus peta dan memfilter stand</p>
-              </div>
-              <span class="coord-chip" id="campus-coord-chip">-7.3337, 112.7883</span>
-            </div>
-
-            <div class="interactive-campus-map" id="campus-map-canvas"
-              aria-label="Peta Google Maps Area Kantin UPN Veteran Jawa Timur">
-              <iframe id="campus-gmaps-iframe" class="campus-gmaps-iframe"
-                title="Peta Google Maps Area Kantin UPN Veteran Jawa Timur"
-                data-src="https://maps.google.com/maps?q=-7.3337,112.7883+(UPN+%22Veteran%22+Jawa+Timur)&t=&z=17&ie=UTF8&iwloc=&output=embed"
-                loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-              <div id="campus-map-fallback" class="campus-map-fallback" style="display: none;">
-                <strong>Peta Kampus UPN "Veteran" Jawa Timur</strong>
-                <span>Koneksi internet sedang offline sehingga Google Maps belum dapat dimuat. Pilih tombol area di
-                  bawah untuk memfilter stand (-7.3337, 112.7883).</span>
-              </div>
-            </div>
-
-            <div class="map-external-actions">
-              <a id="btn-open-gmaps" class="map-action-btn map-action-open"
-                href="https://www.google.com/maps/search/?api=1&query=-7.3337,112.7883" target="_blank" rel="noopener">
-                Open in Maps &#8599;
-              </a>
-              <a id="btn-street-view" class="map-action-btn map-action-street"
-                href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-7.3337,112.7883" target="_blank"
-                rel="noopener">
-                Street View &#8599;
-              </a>
-            </div>
-
-            <div class="map-filter-pills">
-              <button type="button" class="area-filter-btn active" data-area="ALL">Semua Area</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin Pusat">Kantin Pusat</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin FP">Kantin FP</button>
-              <button type="button" class="area-filter-btn" data-area="Kantin Asrama">Kantin Asrama</button>
-            </div>
-          </div>
-        </div>
+        </section>
 
         <!-- Bar Pencarian & Daftar Stand -->
         <div id="stands-section" class="section-block">

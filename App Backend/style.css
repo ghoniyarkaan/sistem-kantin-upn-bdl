@@ -11341,3 +11341,399 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-sender-meta strong {
 body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
   color: #FDE68A !important;
 }
+
+/* =========================================================
+   STATUS PESANAN & KONFIRMASI — KHUSUS MOBILE (<= 768px)
+   (Tidak mengubah tampilan Desktop PC maupun RPC Supabase)
+   ========================================================= */
+@media (max-width: 768px) {
+  #buyer-tab-orders .orders-head-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  /* 1. Sembunyikan teks subjudul instruksi di atas form */
+  #buyer-tab-orders .orders-head-info p {
+    display: none !important;
+  }
+
+  /* 2. Rampingkan input No. WA & Kode Pesanan (atasi flex-basis kolom melar) */
+  #buyer-tab-orders .orders-track-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+  }
+
+  #buyer-tab-orders .orders-track-bar .input-control,
+  #buyer-tab-orders .orders-track-bar .orders-code-input {
+    flex: none !important;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    max-height: 46px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 46px;
+    box-sizing: border-box;
+  }
+
+  /* 3. Tombol Lacak krem hangat senada background logo navbar (tajam di Terang & Gelap) */
+  #buyer-tab-orders #btn-track-orders {
+    flex: none !important;
+    width: 100%;
+    height: 46px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    background: #FBF1DF !important;
+    color: #1B4332 !important;
+    border: 1.5px solid #E2D2B5 !important;
+    box-shadow: 0 3px 10px rgba(27, 67, 50, 0.08);
+    transition: background-color 0.15s ease, transform 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #buyer-tab-orders #btn-track-orders:hover {
+    background: #F6E6CA !important;
+  }
+
+  #buyer-tab-orders #btn-track-orders:active {
+    background: #EED9B4 !important;
+    transform: scale(0.99);
+  }
+
+  /* 4. Padatkan & rapikan kartu empty state bergaris putus-putus */
+  #buyer-tab-orders .empty-state-banner {
+    padding: 20px 16px !important;
+    margin-top: 14px !important;
+    border-radius: 16px;
+  }
+
+  #buyer-tab-orders .empty-state-banner h3 {
+    font-size: 16.5px !important;
+    line-height: 1.35 !important;
+    margin-bottom: 8px !important;
+  }
+
+  #buyer-tab-orders .empty-state-banner p {
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+    margin: 0 auto !important;
+    max-width: 100%;
+  }
+}
+
+/* =========================================================
+   HERO BERANDA & PETA UPN — FULL-BLEED DESKTOP (>= 1024px)
+   (Tidak mengubah tampilan Mobile / Tablet < 1024px)
+   ========================================================= */
+.hero-tagline-desktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  #view-buyer {
+    background: #FFFFFF !important;
+    overflow-x: clip;
+  }
+
+  /* 1. Kontainer Hero Full-Bleed & Full-Screen di bawah Navbar Oranye */
+  #buyer-tab-home .buyer-hero-stage {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    margin-top: -24px;
+    min-height: calc(100vh - 70px);
+    min-height: calc(100dvh - 70px);
+    display: flex;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+    background-color: #EEF3EF;
+    background-image: url("gedung-kantin-versi2.webp");
+    background-size: cover;
+    background-position: center 45%;
+    background-repeat: no-repeat;
+  }
+
+  /* Scrim gradasi horizontal halus di sisi kiri agar teks tajam sementara gedung tetap jernih */
+  #buyer-tab-home .buyer-hero-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.84) 0%,
+      rgba(255, 255, 255, 0.44) 48%,
+      rgba(255, 255, 255, 0) 78%
+    );
+  }
+
+  /* 4. Gradasi halus bawah hero menyatu mulus ke latar putih Daftar Stand Kantin */
+  #buyer-tab-home .buyer-hero-stage::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 180px;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.75) 65%,
+      #ffffff 100%
+    );
+  }
+
+  /* Grid 2 Kolom Seimbang (1.05fr 0.95fr, max-width 1240px, gap 40px) */
+  #buyer-tab-home .buyer-hero-stage .hero-upn-grid {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 36px 28px 92px;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    align-items: center;
+    gap: 40px;
+  }
+
+  /* 2. Kolom Kiri Tanpa Kotak Pembungkus (Mengambang Bersih di Atas Gedung) */
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card {
+    background: transparent !important;
+    background-image: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 8px 0 !important;
+    overflow: visible !important;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .eyebrow-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.88) !important;
+    box-shadow: 0 6px 18px rgba(19, 60, 41, 0.08) !important;
+    padding: 6px 14px;
+    margin-bottom: 16px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .eyebrow-badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #1B6B41;
+    box-shadow: 0 0 0 3px rgba(27, 107, 65, 0.2);
+    flex-shrink: 0;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card h1 {
+    margin-bottom: 14px;
+    max-width: 600px;
+    text-shadow: none;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-line-1 {
+    display: block;
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.4rem, 3.6vw, 3.25rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: #143625;
+    text-shadow: 0 2px 12px rgba(255, 255, 255, 0.78);
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-line-2 {
+    display: block;
+    font-family: 'Fraunces', Georgia, serif;
+    font-style: italic;
+    font-weight: 700;
+    font-size: clamp(2.5rem, 3.75vw, 3.35rem);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    font-variation-settings: "SOFT" 100, "WONK" 1;
+    color: #D95D24;
+    text-shadow: 0 2px 12px rgba(255, 255, 255, 0.72);
+    margin-top: 2px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-accent-phrase {
+    position: relative;
+    display: inline-block;
+    z-index: 1;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-accent-phrase::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -4px;
+    bottom: -2px;
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #F59E0B 0%, #E05A1E 62%, rgba(224, 90, 30, 0.22) 100%);
+    transform: rotate(-1deg);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-desc-mobile {
+    display: none !important;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-tagline-desktop {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(8px) saturate(150%);
+    -webkit-backdrop-filter: blur(8px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 6px 18px rgba(19, 60, 41, 0.08);
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.08rem;
+    line-height: 1.25;
+    text-shadow: none;
+    letter-spacing: -0.01em;
+    margin-bottom: 24px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .tagline-yupien {
+    color: #E05A1E;
+    font-weight: 800;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .tagline-click {
+    color: #1B6B41;
+    font-weight: 800;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .tagline-solusi {
+    color: #1F352A;
+    font-weight: 600;
+  }
+
+  /* Kartu Statistik Liquid Glass Compact & Seragam (2 Statistik Utama) */
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(176px, 198px));
+    align-items: stretch;
+    gap: 14px;
+    margin-bottom: 18px;
+    width: fit-content;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 68px;
+    padding: 12px 16px;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.9) !important;
+    box-shadow: 0 10px 24px rgba(19, 60, 41, 0.09) !important;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat strong {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 1.15rem;
+    line-height: 1.2;
+    margin-bottom: 3px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat-extra {
+    display: none !important;
+  }
+
+  /* Tombol CTA Compact, Sejajar Kiri, & Transisi Hover Halus */
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row {
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary,
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-soft {
+    height: 46px;
+    padding: 0 20px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary {
+    background: #163F2B !important;
+    border: 1.5px solid #163F2B !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 10px 22px rgba(22, 63, 43, 0.22) !important;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary:hover {
+    background: #1F5138 !important;
+    border-color: #1F5138 !important;
+    color: #FFFFFF !important;
+    transform: translateY(-1px);
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-soft {
+    background: rgba(255, 255, 255, 0.82) !important;
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+    border: 1.5px solid rgba(22, 63, 43, 0.22) !important;
+    color: #133C29 !important;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-soft:hover {
+    background: rgba(255, 255, 255, 0.94) !important;
+    border-color: rgba(22, 63, 43, 0.36) !important;
+    transform: translateY(-1px);
+  }
+
+  /* 3. Kartu Peta Area Kantin UPN Batas Kota Melayang di Sisi Kanan */
+  #buyer-tab-home .buyer-hero-stage .upn-map-card {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(12px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12) !important;
+    padding: 20px;
+  }
+
+  /* Transisi lega dan halus menuju Daftar Stand Kantin di bawah fold */
+  #buyer-tab-home #stands-section {
+    margin-top: 0 !important;
+    padding-top: 52px;
+  }
+}
