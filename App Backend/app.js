@@ -3019,6 +3019,38 @@
     });
   }
 
+  let drawerSavedScrollY = 0;
+  let isDrawerScrollLocked = false;
+
+  function syncMobileDrawerScrollLock() {
+    const isMobileOverlayViewport = window.matchMedia("(max-width: 1023px)").matches;
+    const merchantSidebarOpen = Boolean(
+      isMobileOverlayViewport &&
+      document.querySelector("#view-merchant .merchant-layout.sidebar-open")
+    );
+    const cartDrawerOpen = Boolean(document.getElementById("buyer-cart-drawer")?.classList.contains("open"));
+    const shouldLock = merchantSidebarOpen || cartDrawerOpen;
+
+    if (shouldLock && !isDrawerScrollLocked) {
+      drawerSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      document.documentElement.style.setProperty("--scroll-y", `${drawerSavedScrollY}px`);
+      document.documentElement.classList.add("drawer-open");
+      document.body.classList.add("drawer-open");
+      isDrawerScrollLocked = true;
+    } else if (!shouldLock && isDrawerScrollLocked) {
+      const restoreY = drawerSavedScrollY;
+      document.body.classList.remove("drawer-open");
+      document.documentElement.classList.remove("drawer-open");
+      document.documentElement.style.removeProperty("--scroll-y");
+      isDrawerScrollLocked = false;
+      try {
+        window.scrollTo({ top: restoreY, left: 0, behavior: "instant" });
+      } catch (_err) {
+        window.scrollTo(0, restoreY);
+      }
+    }
+  }
+
   function setCartDrawerOpen(isOpen) {
     const drawer = document.getElementById("buyer-cart-drawer");
     const backdrop = document.getElementById("cart-drawer-backdrop");
@@ -3028,6 +3060,7 @@
     drawer.setAttribute("aria-hidden", open ? "false" : "true");
     backdrop?.classList.toggle("open", open);
     backdrop?.setAttribute("aria-hidden", open ? "false" : "true");
+    syncMobileDrawerScrollLock();
   }
 
   function updateNavGlassPill(activeBtn, options = {}) {
@@ -5271,6 +5304,7 @@
     const expanded = open ? "true" : "false";
     document.getElementById("btn-merchant-sidebar-open")?.setAttribute("aria-expanded", expanded);
     document.getElementById("btn-merchant-sidebar-close")?.setAttribute("aria-expanded", expanded);
+    syncMobileDrawerScrollLock();
   }
 
   function setMerchantProfileMenuOpen(isOpen) {
@@ -5748,26 +5782,104 @@
 
     const chartEl = document.getElementById("weekly-bar-chart");
     if (chartEl) {
-      const todayHeight = validRevenue > 0 ? Math.min(100, Math.max(25, Math.round(validRevenue / 1500))) : 12;
-      const days = [
-        { label: "Rab", val: 10 },
-        { label: "Kam", val: 10 },
-        { label: "Jum", val: 10 },
-        { label: "Sab", val: 10 },
-        { label: "Min", val: 10 },
-        { label: "Sen", val: 10 },
-        { label: "Hari Ini", val: todayHeight, today: true }
-      ];
+      const wibDateFmt = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      });
+      const fullDateFmt = new Intl.DateTimeFormat("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+      const shortDayNames = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
+      const toWibDateKey = (input) => {
+        if (!input) return "";
+        const dt = input instanceof Date ? input : new Date(input);
+        if (Number.isNaN(dt.getTime())) return "";
+        try {
+          const parts = wibDateFmt.formatToParts(dt);
+          const y = parts.find((p) => p.type === "year")?.value;
+          const m = parts.find((p) => p.type === "month")?.value;
+          const d = parts.find((p) => p.type === "day")?.value;
+          if (y && m && d) return `${y}-${m}-${d}`;
+        } catch (_err) {
+          // Fallback ke kunci tanggal lokal
+        }
+        return getLocalDateKeyISO(dt);
+      };
+
+      const todayWibKey = toWibDateKey(new Date()) || getLocalDateKeyISO(new Date());
+      const [ty, tm, td] = todayWibKey.split("-").map(Number);
+
+      const days = [];
+      const bucketMap = new Map();
+      for (let offset = 6; offset >= 0; offset -= 1) {
+        const dayObj = new Date(ty, tm - 1, td - offset, 12, 0, 0);
+        const dateKey = getLocalDateKeyISO(dayObj);
+        const isToday = offset === 0;
+        const shortLabel = isToday ? "Hari Ini" : shortDayNames[dayObj.getDay()];
+        const fullLabel = fullDateFmt.format(dayObj);
+        const bucket = {
+          dateKey,
+          label: shortLabel,
+          fullLabel,
+          revenue: 0,
+          txCount: 0,
+          today: isToday
+        };
+        days.push(bucket);
+        bucketMap.set(dateKey, bucket);
+      }
+
+      orders.forEach((o) => {
+        if (String(o.status || "").trim().toLowerCase() === "ditolak") return;
+        const rawTs = o.createdAtIso || o.created_at;
+        const orderKey = rawTs
+          ? toWibDateKey(rawTs)
+          : parseIndonesianDateKeyToISO(o.dateKey || o.date_key);
+        const bucket = bucketMap.get(orderKey);
+        if (bucket) {
+          bucket.revenue += Number(o.total) || 0;
+          bucket.txCount += 1;
+        }
+      });
+
+      const maxRev = Math.max(...days.map((d) => d.revenue), 0);
+
       chartEl.innerHTML = days
-        .map(
-          (d) => `
-          <div class="bar-col ${d.today ? "today" : ""}">
-            <div class="bar-fill" style="height:${d.val}%;"></div>
-            <span>${d.label}</span>
+        .map((d) => {
+          const heightPct =
+            d.revenue > 0 && maxRev > 0
+              ? Math.max(18, Math.round((d.revenue / maxRev) * 100))
+              : 8;
+          const tooltipText = `${d.fullLabel} • ${formatRupiah(d.revenue)} (${d.txCount} transaksi)`;
+          return `
+          <div class="bar-col ${d.today ? "today" : ""}${d.revenue === 0 ? " is-empty" : ""}"
+            tabindex="0"
+            role="button"
+            title="${escapeHtml(tooltipText)}"
+            aria-label="${escapeHtml(tooltipText)}"
+            data-bar-tip="${escapeHtml(tooltipText)}">
+            <div class="bar-fill" style="height:${heightPct}%;"></div>
+            <span>${escapeHtml(d.label)}</span>
           </div>
-        `
-        )
+        `;
+        })
         .join("");
+
+      if (chartEl.dataset.tipBound !== "1") {
+        chartEl.dataset.tipBound = "1";
+        chartEl.addEventListener("click", (evt) => {
+          const col = evt.target.closest(".bar-col[data-bar-tip]");
+          if (col && col.dataset.barTip) {
+            showToast(col.dataset.barTip);
+          }
+        });
+      }
     }
 
     const tbody = document.getElementById("dashboard-recent-tbody");
@@ -14958,6 +15070,7 @@
     function isPullRefreshBlocked(targetEl) {
       if (isReloading) return true;
       if (!mobilePtrMQ.matches) return true;
+      if (document.body.classList.contains("drawer-open")) return true;
       if (currentMainViewId === "view-landing") return true;
       if (document.querySelector(".modal-backdrop.open, #buyer-cart-drawer.open, #auth-status-overlay.open")) {
         return true;
