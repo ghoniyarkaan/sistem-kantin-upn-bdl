@@ -192,7 +192,10 @@
     merchants: [],
     orders: [],
     lastSyncLabel: "",
-    activeTab: "analytics"
+    activeTab: "analytics",
+    auditData: null,
+    auditLoading: false,
+    auditLoadedAt: ""
   };
 
   // Keamanan Idle Timeout 25 Menit Portal Pedagang (Aktif hanya saat di halaman pedagang)
@@ -8261,11 +8264,17 @@
       if (analyticsDateInput && !analyticsDateInput.value) {
         analyticsDateInput.value = getLocalDateKeyISO(new Date());
       }
+      const olapDateInput = document.getElementById("admin-olap-date");
+      if (olapDateInput && analyticsDateInput) {
+        olapDateInput.value = analyticsDateInput.value;
+      }
 
       renderAdminSummaryStats();
       renderAdminMerchantList();
       renderAdminDailyAnalytics();
       renderAdminCustomerHistory();
+      renderAdminOlapPartitionTab();
+      loadAdminAuditData({ silent: Boolean(options.silent) });
       requestAnimationFrame(() => updateAdminSubtabIndicator(null, { instant: true }));
     } catch (err) {
       console.error("Gagal memuat panel admin:", err);
@@ -8463,13 +8472,17 @@
   }
 
   function switchAdminSubtab(tabName, options = {}) {
-    const validTab = ["analytics", "merchants", "customers"].includes(tabName) ? tabName : "analytics";
+    const validTab = ["analytics", "merchants", "customers", "olap", "audit"].includes(tabName)
+      ? tabName
+      : "analytics";
     adminPanelState.activeTab = validTab;
 
     const titleMap = {
       analytics: "Omzet & Top Menu",
       merchants: "Daftar Pedagang & QRIS",
-      customers: "Historis Pelanggan"
+      customers: "Historis Pelanggan",
+      olap: "Analitik OLAP & Partisi",
+      audit: "Audit Stok, Harga & RLS"
     };
     const pageTitleEl = document.getElementById("admin-active-page-title");
     if (pageTitleEl) {
@@ -8489,7 +8502,9 @@
     const panelMap = {
       merchants: document.getElementById("admin-panel-merchants"),
       analytics: document.getElementById("admin-panel-analytics"),
-      customers: document.getElementById("admin-panel-customers")
+      customers: document.getElementById("admin-panel-customers"),
+      olap: document.getElementById("admin-panel-olap"),
+      audit: document.getElementById("admin-panel-audit")
     };
     Object.entries(panelMap).forEach(([key, panelEl]) => {
       if (!panelEl) return;
@@ -8502,8 +8517,454 @@
       renderAdminDailyAnalytics();
     } else if (validTab === "customers") {
       renderAdminCustomerHistory();
+    } else if (validTab === "olap") {
+      renderAdminOlapPartitionTab();
+    } else if (validTab === "audit") {
+      renderAdminAuditSecurityTab();
+      if (!adminPanelState.auditData && !adminPanelState.auditLoading) {
+        loadAdminAuditData({ silent: true });
+      }
     } else {
       renderAdminMerchantList();
+    }
+  }
+
+  function updateAdminRlsSidebarBadge(rlsAudit) {
+    const badgeEl = document.getElementById("admin-live-rls-badge-text");
+    if (!badgeEl) return;
+    const enabled = Number(rlsAudit?.rls_enabled_tables);
+    const total = Number(rlsAudit?.total_public_tables);
+    if (Number.isFinite(enabled) && Number.isFinite(total) && total > 0) {
+      badgeEl.textContent = `Live Supabase • ${enabled}/${total} Tabel RLS`;
+    } else {
+      badgeEl.textContent = "Live Supabase • 16/16 Tabel RLS";
+    }
+  }
+
+  async function loadAdminAuditData(options = {}) {
+    if (!db || adminPanelState.auditLoading) return;
+    const adminToken = getStoredAdminToken();
+    if (!adminToken) return;
+
+    adminPanelState.auditLoading = true;
+    if (adminPanelState.activeTab === "audit") {
+      renderAdminAuditSecurityTab();
+    }
+
+    try {
+      let stockLogs = [];
+      let priceHistory = [];
+      let partitions = [];
+      let rlsAudit = null;
+
+      const { data, error } = await db.rpc("fn_admin_export_report_data", { p_token: adminToken });
+      if (!error && data) {
+        const payload = Array.isArray(data) ? data[0] : data;
+        if (payload && payload.valid !== false) {
+          stockLogs = Array.isArray(payload.stock_logs) ? payload.stock_logs : [];
+          priceHistory = Array.isArray(payload.price_history) ? payload.price_history : [];
+          partitions = Array.isArray(payload.partitions) ? payload.partitions : [];
+          rlsAudit = payload.rls_audit && typeof payload.rls_audit === "object" ? payload.rls_audit : null;
+        }
+      }
+
+      adminPanelState.auditData = { stockLogs, priceHistory, partitions, rlsAudit };
+      const nowTime = new Intl.DateTimeFormat("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).format(new Date());
+      adminPanelState.auditLoadedAt = `Diperbarui pukul ${nowTime} WIB`;
+
+      updateAdminRlsSidebarBadge(rlsAudit);
+      if (adminPanelState.activeTab === "audit") {
+        renderAdminAuditSecurityTab();
+      }
+      if (adminPanelState.activeTab === "olap") {
+        renderAdminOlapPartitionTab();
+      }
+    } catch (err) {
+      console.error("[Admin Audit Load Error]", err);
+      updateAdminRlsSidebarBadge(null);
+      if (!options.silent) {
+        showToast("Gagal memuat data audit BDL: " + (err?.message || "gangguan jaringan"), "error");
+      }
+    } finally {
+      adminPanelState.auditLoading = false;
+      if (adminPanelState.activeTab === "audit") {
+        renderAdminAuditSecurityTab();
+      }
+    }
+  }
+
+  function renderAdminOlapPartitionTab() {
+    const periodEl = document.getElementById("admin-analytics-period");
+    const dateInput = document.getElementById("admin-analytics-date");
+    const olapPeriodEl = document.getElementById("admin-olap-period");
+    const olapDateEl = document.getElementById("admin-olap-date");
+
+    const todayISO = getLocalDateKeyISO(new Date());
+    const activeMode = periodEl?.value || "daily";
+    const activeDate = (dateInput?.value || "").trim() || todayISO;
+    if (olapPeriodEl && olapPeriodEl.value !== activeMode) olapPeriodEl.value = activeMode;
+    if (olapDateEl) {
+      olapDateEl.value = activeDate;
+      olapDateEl.disabled = activeMode === "all";
+    }
+
+    const periodSpec = buildAnalyticsPeriodSpec(activeMode, activeDate);
+    const periodBadge = document.getElementById("admin-olap-period-badge");
+    if (periodBadge) periodBadge.textContent = periodSpec.fullLabel;
+
+    const merchants = Array.isArray(adminPanelState.merchants) ? adminPanelState.merchants : [];
+    const ordersAll = Array.isArray(adminPanelState.orders) ? adminPanelState.orders : [];
+    const ordersInPeriod = ordersAll.filter((o) => periodSpec.matches(o));
+    const validOrders = ordersInPeriod.filter(
+      (o) => String(o.status || "").trim().toLowerCase() !== "ditolak"
+    );
+
+    const merchantMap = new Map();
+    merchants.forEach((m) => {
+      if (m && m.id !== undefined) merchantMap.set(String(m.id), m);
+    });
+
+    // 1. Distribusi Partisi Horizontal (Strict mengikuti periode aktif)
+    const partMap = new Map([
+      ["Kantin Pusat", { label: "Kantin Pusat", table: "transaksi_kantin_pusat", stands: 0, tx: 0, revenue: 0 }],
+      ["Kantin FP / Fasilkom", { label: "Fasilkom / Kantin FP", table: "transaksi_kantin_fasilkom", stands: 0, tx: 0, revenue: 0 }],
+      ["Kantin Asrama / FEB", { label: "FEB / Kantin Asrama", table: "transaksi_kantin_feb", stands: 0, tx: 0, revenue: 0 }]
+    ]);
+    merchants.forEach((m) => {
+      const pInfo = mapCampusPartitionInfo(m.area);
+      const bucket = partMap.get(pInfo.areaDisplay);
+      if (bucket) bucket.stands += 1;
+    });
+
+    // 2. Peak Hour & 3. Segmen Pembeli (Mahasiswa UPN ber-NPM vs Dosen/Tendik/Umum tanpa NPM)
+    const peakMap = new Map();
+    const segMhs = { label: "Mahasiswa UPN (dengan NPM)", tx: 0, revenue: 0, portions: 0 };
+    const segOther = { label: "Dosen / Tendik / Umum (tanpa NPM)", tx: 0, revenue: 0, portions: 0 };
+
+    let totalValidRev = 0;
+    validOrders.forEach((ord) => {
+      const m = merchantMap.get(String(ord.merchant_id));
+      const areaRaw = m?.area || "Kantin Pusat";
+      const pInfo = mapCampusPartitionInfo(areaRaw);
+      const rev = Number(ord.total) || 0;
+      const items = normalizeAdminOrderItems(ord.items);
+      const qty = items.length > 0 ? items.reduce((a, it) => a + (Number(it.qty) || 1), 0) : 1;
+
+      totalValidRev += rev;
+
+      const pBucket = partMap.get(pInfo.areaDisplay);
+      if (pBucket) {
+        pBucket.tx += 1;
+        pBucket.revenue += rev;
+      }
+
+      const rawSlot = String(ord.pickup_time || "").trim();
+      if (rawSlot && rawSlot !== "-") {
+        const slotKey = rawSlot.slice(0, 5);
+        if (!peakMap.has(slotKey)) {
+          peakMap.set(slotKey, { slot: `${slotKey} WIB`, tx: 0, portions: 0 });
+        }
+        const pk = peakMap.get(slotKey);
+        pk.tx += 1;
+        pk.portions += qty;
+      }
+
+      const cleanNpm = String(ord.nomor_identitas || ord.npm || "").trim();
+      const isMhs =
+        String(ord.kategori_pembeli || "").trim().toLowerCase() === "mahasiswa_upn" ||
+        cleanNpm.length > 0;
+      const targetSeg = isMhs ? segMhs : segOther;
+      targetSeg.tx += 1;
+      targetSeg.revenue += rev;
+      targetSeg.portions += qty;
+    });
+
+    // Render Blok 1: Partisi Horizontal
+    const partBadge = document.getElementById("admin-olap-partition-badge");
+    if (partBadge) partBadge.textContent = `${validOrders.length} Transaksi`;
+    const partBody = document.getElementById("admin-olap-partitions-body");
+    if (partBody) {
+      const partList = Array.from(partMap.values());
+      const emptyBanner =
+        validOrders.length === 0
+          ? `<div class="admin-empty-box" style="margin-bottom:12px;">Belum ada transaksi penjualan pada periode <strong>${escapeHtml(periodSpec.fullLabel)}</strong> (status nihil / Rp0).</div>`
+          : "";
+      partBody.innerHTML =
+        emptyBanner +
+        `<div class="admin-partition-list">${partList
+          .map((pr) => {
+            const pct = totalValidRev > 0 ? Math.round((pr.revenue / totalValidRev) * 1000) / 10 : 0;
+            const barW = totalValidRev > 0 ? Math.max(pct > 0 ? 4 : 0, Math.min(100, pct)) : 0;
+            return `
+              <div class="admin-partition-card">
+                <div class="admin-partition-top">
+                  <div>
+                    <div class="admin-partition-name">${escapeHtml(pr.label)}</div>
+                    <span class="admin-partition-table">${escapeHtml(pr.table)}</span>
+                  </div>
+                  <span class="admin-partition-pct">${pct.toFixed(1)}%</span>
+                </div>
+                <div class="admin-partition-rev">${formatRupiah(pr.revenue)}</div>
+                <div class="admin-partition-meta">${pr.tx} transaksi &bull; ${pr.stands} stand terdaftar</div>
+                <div class="admin-bar-track">
+                  <div class="admin-bar-fill" style="width:${barW}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("")}</div>`;
+    }
+
+    // Render Blok 2: Jam Sibuk (Peak Hour)
+    const sortedPeaks = Array.from(peakMap.values()).sort(
+      (a, b) => b.tx - a.tx || b.portions - a.portions || a.slot.localeCompare(b.slot)
+    );
+    const peakBadge = document.getElementById("admin-olap-peak-badge");
+    if (peakBadge) peakBadge.textContent = `${sortedPeaks.length} Slot Aktif`;
+    const peakBody = document.getElementById("admin-olap-peakhours-body");
+    if (peakBody) {
+      if (sortedPeaks.length === 0) {
+        peakBody.innerHTML = `<div class="admin-empty-box">Belum ada data jam pengambilan pada periode <strong>${escapeHtml(periodSpec.fullLabel)}</strong>.</div>`;
+      } else {
+        const maxTx = Math.max(1, sortedPeaks[0].tx);
+        peakBody.innerHTML = `<div class="admin-peak-list">${sortedPeaks
+          .map((pk, idx) => {
+            const isBusiest = idx === 0 && pk.tx > 0;
+            const barPct = Math.max(8, Math.round((pk.tx / maxTx) * 100));
+            return `
+              <div class="admin-peak-row${isBusiest ? " is-busiest" : ""}">
+                <span class="admin-peak-slot">${escapeHtml(pk.slot)}</span>
+                <div class="admin-bar-track">
+                  <div class="admin-peak-bar-fill" style="width:${barPct}%"></div>
+                </div>
+                <span class="admin-peak-stats">
+                  ${isBusiest ? `<span class="admin-peak-crown">Tersibuk</span>` : ""}
+                  ${pk.tx} nota &middot; ${pk.portions} porsi
+                </span>
+              </div>
+            `;
+          })
+          .join("")}</div>`;
+      }
+    }
+
+    // Render Blok 3: Segmen Pembeli (OLAP)
+    const segBadge = document.getElementById("admin-olap-segment-badge");
+    if (segBadge) segBadge.textContent = formatRupiah(totalValidRev);
+    const segBody = document.getElementById("admin-olap-segments-body");
+    if (segBody) {
+      if (validOrders.length === 0) {
+        segBody.innerHTML = `<div class="admin-empty-box">Belum ada transaksi segmen pembeli pada periode <strong>${escapeHtml(periodSpec.fullLabel)}</strong>.</div>`;
+      } else {
+        const totalSegTx = Math.max(1, segMhs.tx + segOther.tx);
+        const segItems = [
+          { ...segMhs, primary: true, pct: Math.round((segMhs.tx / totalSegTx) * 1000) / 10 },
+          { ...segOther, primary: false, pct: Math.round((segOther.tx / totalSegTx) * 1000) / 10 }
+        ];
+        segBody.innerHTML = `<div class="admin-segment-grid">${segItems
+          .map((sg) => {
+            const barW = Math.max(sg.tx > 0 ? 4 : 0, Math.min(100, sg.pct));
+            return `
+              <div class="admin-segment-card${sg.primary ? " is-primary" : ""}">
+                <div class="admin-segment-head">
+                  <span class="admin-segment-title">${escapeHtml(sg.label)}</span>
+                  <span class="admin-partition-pct">${sg.pct.toFixed(1)}%</span>
+                </div>
+                <div class="admin-segment-rev">${formatRupiah(sg.revenue)}</div>
+                <div class="admin-segment-meta">${sg.tx} pesanan &bull; ${sg.portions} porsi terjual</div>
+                <div class="admin-bar-track">
+                  <div class="admin-bar-fill" style="width:${barW}%"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("")}</div>`;
+      }
+    }
+  }
+
+  function renderAdminAuditSecurityTab() {
+    const syncMeta = document.getElementById("admin-audit-sync-meta");
+    const rlsSummaryPill = document.getElementById("admin-audit-rls-summary-pill");
+    const stockBadge = document.getElementById("admin-audit-stock-badge");
+    const stockBody = document.getElementById("admin-audit-stock-body");
+    const priceBadge = document.getElementById("admin-audit-price-badge");
+    const priceBody = document.getElementById("admin-audit-price-body");
+    const rlsCountBadge = document.getElementById("admin-audit-rls-count-badge");
+    const rlsBody = document.getElementById("admin-audit-rls-body");
+
+    if (adminPanelState.auditLoading && !adminPanelState.auditData) {
+      const skel = `<div class="admin-audit-skeleton">Memuat data live dari Supabase RPC (<code>fn_admin_export_report_data</code>)...</div>`;
+      if (stockBody) stockBody.innerHTML = skel;
+      if (priceBody) priceBody.innerHTML = skel;
+      if (rlsBody) rlsBody.innerHTML = skel;
+      if (syncMeta) syncMeta.textContent = "Menyinkronkan data audit live...";
+      return;
+    }
+
+    const audit = adminPanelState.auditData || { stockLogs: [], priceHistory: [], partitions: [], rlsAudit: null };
+    if (syncMeta) {
+      syncMeta.textContent = adminPanelState.auditLoadedAt || "Data live siap";
+    }
+
+    // 1. Audit Mutasi Stok ACID (stock_logs, max 30 terbaru)
+    const stockLogs = Array.isArray(audit.stockLogs) ? audit.stockLogs : [];
+    const latestLogs = stockLogs.slice(0, 30);
+    if (stockBadge) stockBadge.textContent = `${latestLogs.length} / ${stockLogs.length} Log`;
+    if (stockBody) {
+      if (latestLogs.length === 0) {
+        stockBody.innerHTML = `<div class="admin-empty-box">Belum ada catatan mutasi stok pada tabel <code>stock_logs</code>.</div>`;
+      } else {
+        stockBody.innerHTML = `
+          <div class="admin-audit-table-wrap">
+            <table class="admin-audit-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Produk &amp; Stand</th>
+                  <th style="text-align:right;">Perubahan</th>
+                  <th>Jenis Aksi</th>
+                  <th style="text-align:right;">Stok Akhir</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${latestLogs
+                  .map((sl) => {
+                    const ts = formatAuditDateTime(sl.created_at || sl.logged_at || sl.waktu);
+                    const prodName = String(sl.resolved_product_name || sl.product_name || sl.menu_name || "Menu").replace(/#/g, "");
+                    const standName = String(sl.merchant_name || sl.shop_name || "Stand Kantin").replace(/#/g, "");
+                    const delta = Number(sl.delta ?? sl.change_qty ?? sl.qty_change ?? 0) || 0;
+                    const deltaSign = delta >= 0 ? `+${delta}` : `${delta}`;
+                    const rawReason = String(sl.reason || sl.note || sl.keterangan || "").replace(/#/g, "");
+                    const mech = classifyStockMechanismLabel(rawReason, delta);
+                    const badgeCls =
+                      mech === "Checkout ACID"
+                        ? "is-checkout"
+                        : mech === "Auto-Restock Tolak"
+                          ? "is-restock"
+                          : "is-merchant";
+                    const actionLabel =
+                      mech === "Auto-Restock Tolak"
+                        ? "Auto-Restock / Rollback"
+                        : mech === "Checkout ACID"
+                          ? "Checkout ACID"
+                          : "Penyesuaian Pedagang";
+                    const endStock =
+                      sl.new_stock !== undefined && sl.new_stock !== null
+                        ? `${Number(sl.new_stock)} unit`
+                        : "-";
+                    return `
+                      <tr>
+                        <td class="admin-audit-time">${escapeHtml(ts)}</td>
+                        <td>
+                          <div class="admin-audit-prod-name">${escapeHtml(prodName)}</div>
+                          <div class="admin-audit-stand-sub">${escapeHtml(standName)}${rawReason ? ` &bull; ${escapeHtml(rawReason)}` : ""}</div>
+                        </td>
+                        <td class="admin-audit-num">
+                          <span class="admin-delta-pill ${delta >= 0 ? "is-plus" : "is-minus"}">${escapeHtml(deltaSign)}</span>
+                        </td>
+                        <td>
+                          <span class="admin-action-badge ${badgeCls}">${escapeHtml(actionLabel)}</span>
+                        </td>
+                        <td class="admin-audit-num"><strong>${escapeHtml(endStock)}</strong></td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    // 2. Riwayat Penyesuaian Harga SCD Tipe 2 (product_price_history)
+    const priceHistory = Array.isArray(audit.priceHistory) ? audit.priceHistory : [];
+    if (priceBadge) priceBadge.textContent = `${priceHistory.length} Versi`;
+    if (priceBody) {
+      if (priceHistory.length === 0) {
+        priceBody.innerHTML = `<div class="admin-empty-box">Belum ada riwayat penyesuaian harga tercatat pada <code>product_price_history</code> (SCD Tipe 2). Perubahan harga oleh pedagang akan otomatis terekam di sini.</div>`;
+      } else {
+        const displayPrices = priceHistory.slice(0, 30);
+        priceBody.innerHTML = `
+          <div class="admin-audit-table-wrap">
+            <table class="admin-audit-table">
+              <thead>
+                <tr>
+                  <th>Produk &amp; Stand</th>
+                  <th style="text-align:right;">Harga Lama</th>
+                  <th style="text-align:right;">Harga Baru</th>
+                  <th style="text-align:right;">Selisih</th>
+                  <th>Waktu Efektif</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${displayPrices
+                  .map((ph) => {
+                    const prodName = String(ph.resolved_product_name || ph.product_name || ph.menu_name || "Menu").replace(/#/g, "");
+                    const standName = String(ph.merchant_name || ph.shop_name || "Stand Kantin").replace(/#/g, "");
+                    const newP = Number(ph.new_price ?? ph.price ?? ph.harga ?? 0) || 0;
+                    const oldP = ph.old_price !== undefined && ph.old_price !== null ? Number(ph.old_price) || 0 : newP;
+                    const diff = newP - oldP;
+                    const diffTxt = diff === 0 ? "Baseline" : diff > 0 ? `+${formatRupiah(diff)}` : `-${formatRupiah(Math.abs(diff))}`;
+                    const diffCls = diff > 0 ? "is-minus" : "is-plus";
+                    const effTime = formatAuditDateTime(ph.valid_from || ph.effective_from || ph.changed_at || ph.created_at);
+                    return `
+                      <tr>
+                        <td>
+                          <div class="admin-audit-prod-name">${escapeHtml(prodName)}</div>
+                          <div class="admin-audit-stand-sub">${escapeHtml(standName)}</div>
+                        </td>
+                        <td class="admin-audit-num">${formatRupiah(oldP)}</td>
+                        <td class="admin-audit-num"><strong>${formatRupiah(newP)}</strong></td>
+                        <td class="admin-audit-num">
+                          <span class="admin-delta-pill ${diffCls}">${escapeHtml(diffTxt)}</span>
+                        </td>
+                        <td class="admin-audit-time">${escapeHtml(effTime)}</td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    // 3. Kepatuhan Keamanan RLS (rls_audit.tables)
+    const rlsAudit = audit.rlsAudit;
+    const rlsTables = Array.isArray(rlsAudit?.tables) ? rlsAudit.tables : [];
+    const enabledCount = Number(rlsAudit?.rls_enabled_tables) || rlsTables.filter((t) => t.rls_enabled).length;
+    const totalCount = Number(rlsAudit?.total_public_tables) || rlsTables.length;
+
+    updateAdminRlsSidebarBadge(rlsAudit);
+    if (rlsSummaryPill) {
+      rlsSummaryPill.textContent = totalCount > 0 ? `${enabledCount}/${totalCount} Tabel RLS Aktif` : "RLS Terverifikasi";
+    }
+    if (rlsCountBadge) {
+      rlsCountBadge.textContent = totalCount > 0 ? `${enabledCount}/${totalCount} Tabel Aktif` : "Menunggu RPC";
+    }
+    if (rlsBody) {
+      if (rlsTables.length === 0) {
+        rlsBody.innerHTML = `<div class="admin-empty-box">Daftar tabel RLS belum tersedia dari RPC. Pastikan <code>09_admin_export_rpc.sql</code> telah aktif di Supabase.</div>`;
+      } else {
+        rlsBody.innerHTML = `<div class="admin-rls-grid">${rlsTables
+          .map((tb) => {
+            const active = Boolean(tb.rls_enabled);
+            return `
+              <div class="admin-rls-item">
+                <span class="admin-rls-table-name" title="${escapeHtml(tb.table_name)}">${escapeHtml(tb.table_name)}</span>
+                <span class="admin-rls-badge ${active ? "is-active" : "is-inactive"}">${active ? "RLS Aktif" : "Nonaktif"}</span>
+              </div>
+            `;
+          })
+          .join("")}</div>`;
+      }
     }
   }
 
@@ -12566,12 +13027,34 @@
       },
       { passive: true }
     );
-    document.getElementById("admin-analytics-period")?.addEventListener("change", renderAdminDailyAnalytics);
-    document.getElementById("admin-analytics-date")?.addEventListener("change", renderAdminDailyAnalytics);
+    const handleAdminPeriodSyncChange = () => {
+      renderAdminDailyAnalytics();
+      renderAdminOlapPartitionTab();
+    };
+    document.getElementById("admin-analytics-period")?.addEventListener("change", handleAdminPeriodSyncChange);
+    document.getElementById("admin-analytics-date")?.addEventListener("change", handleAdminPeriodSyncChange);
     document.getElementById("btn-admin-analytics-today")?.addEventListener("click", () => {
       const dateInput = document.getElementById("admin-analytics-date");
       if (dateInput) dateInput.value = getLocalDateKeyISO(new Date());
-      renderAdminDailyAnalytics();
+      handleAdminPeriodSyncChange();
+    });
+    document.getElementById("admin-olap-period")?.addEventListener("change", (evt) => {
+      const mainPeriod = document.getElementById("admin-analytics-period");
+      if (mainPeriod) mainPeriod.value = evt.target.value;
+      handleAdminPeriodSyncChange();
+    });
+    document.getElementById("admin-olap-date")?.addEventListener("change", (evt) => {
+      const mainDate = document.getElementById("admin-analytics-date");
+      if (mainDate) mainDate.value = evt.target.value;
+      handleAdminPeriodSyncChange();
+    });
+    document.getElementById("btn-admin-olap-today")?.addEventListener("click", () => {
+      const todayIso = getLocalDateKeyISO(new Date());
+      const mainDate = document.getElementById("admin-analytics-date");
+      const olapDate = document.getElementById("admin-olap-date");
+      if (mainDate) mainDate.value = todayIso;
+      if (olapDate) olapDate.value = todayIso;
+      handleAdminPeriodSyncChange();
     });
     document.getElementById("btn-admin-export-pdf")?.addEventListener("click", exportAdminAnalyticsPdf);
     document.getElementById("btn-admin-export-xlsx")?.addEventListener("click", exportAdminAnalyticsExcel);

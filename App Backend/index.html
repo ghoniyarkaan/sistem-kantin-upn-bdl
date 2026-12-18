@@ -2186,6 +2186,7 @@
         </div>
 
         <nav class="admin-sidebar-nav" aria-label="Navigasi Sub-Tab Admin Pengelola">
+          <div class="admin-nav-group-label" aria-hidden="true">OPERASIONAL</div>
           <button type="button" class="admin-subtab-btn active" data-admin-tab="analytics" aria-selected="true">
             <svg class="admin-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2214,12 +2215,31 @@
             <span class="admin-nav-label">Historis Pelanggan</span>
             <span id="admin-tab-customers-badge" class="admin-subtab-badge">0</span>
           </button>
+
+          <div class="admin-nav-group-label is-second" aria-hidden="true">ANALITIK &amp; AUDIT BDL</div>
+          <button type="button" class="admin-subtab-btn" data-admin-tab="olap" aria-selected="false">
+            <svg class="admin-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+              <polyline points="2 17 12 22 22 17"></polyline>
+              <polyline points="2 12 12 17 22 12"></polyline>
+            </svg>
+            <span class="admin-nav-label">Analitik OLAP &amp; Partisi</span>
+          </button>
+          <button type="button" class="admin-subtab-btn" data-admin-tab="audit" aria-selected="false">
+            <svg class="admin-nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <path d="M9 12l2 2 4-4"></path>
+            </svg>
+            <span class="admin-nav-label">Audit Stok, Harga &amp; RLS</span>
+          </button>
         </nav>
 
         <div class="admin-sidebar-footer">
           <div class="admin-live-status-pill">
             <span class="admin-live-dot" aria-hidden="true"></span>
-            <span>Live Supabase &bull; 16 Tabel RLS</span>
+            <span id="admin-live-rls-badge-text">Live Supabase &bull; Memuat RLS...</span>
           </div>
           <div class="admin-sidebar-footer-actions">
             <button type="button" id="btn-admin-lock" class="btn-admin-sidebar-lock">
@@ -2409,6 +2429,148 @@
             <section class="admin-panel-card admin-customer-card">
               <p id="admin-customer-count-label" class="admin-customers-count">Riwayat pesanan pelanggan tersinkronisasi dari public.orders</p>
               <div id="admin-customer-history-container" aria-live="polite"></div>
+            </section>
+          </div>
+
+          <!-- PANEL 4: ANALITIK OLAP & PARTISI HORIZONTAL -->
+          <div id="admin-panel-olap" class="admin-subtab-panel" hidden>
+            <section class="admin-toolbar-flat admin-olap-toolbar">
+              <div class="admin-toolbar-filter-left">
+                <div class="admin-select-wrap">
+                  <select id="admin-olap-period" class="input-control admin-period-select"
+                    aria-label="Sinkronisasi periode analitik OLAP">
+                    <option value="daily" selected>Harian</option>
+                    <option value="weekly">Mingguan</option>
+                    <option value="monthly">Bulanan</option>
+                    <option value="all">Semua Periode</option>
+                  </select>
+                  <svg class="admin-select-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="#143625" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+                <input type="date" id="admin-olap-date" class="input-control admin-date-input"
+                  aria-label="Filter tanggal analitik OLAP" />
+                <button type="button" id="btn-admin-olap-today" class="btn-admin-soft">Hari Ini</button>
+              </div>
+              <span id="admin-olap-period-badge" class="admin-order-count-pill">Periode Aktif</span>
+            </section>
+
+            <section class="admin-olap-grid">
+              <!-- Blok 1: Distribusi Partisi Horizontal -->
+              <article class="admin-panel-card admin-olap-card-wide">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Distribusi Partisi Horizontal</h4>
+                    <p>Fragmentasi zona kantin (List Partitioning: Kantin Pusat, Fasilkom, FEB)</p>
+                  </div>
+                  <span id="admin-olap-partition-badge" class="admin-order-count-pill">0 Transaksi</span>
+                </div>
+                <div id="admin-olap-partitions-body" aria-live="polite"></div>
+              </article>
+
+              <!-- Blok 2: Analisis Jam Sibuk (Peak Hour) -->
+              <article class="admin-panel-card">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Analisis Jam Sibuk (Peak Hour)</h4>
+                    <p>Volume pesanan per jam operasional (jam tersibuk disorot emas)</p>
+                  </div>
+                  <span id="admin-olap-peak-badge" class="admin-order-count-pill">0 Slot</span>
+                </div>
+                <div id="admin-olap-peakhours-body" aria-live="polite"></div>
+              </article>
+
+              <!-- Blok 3: Segmen Pembeli (OLAP) -->
+              <article class="admin-panel-card">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Segmen Pembeli (OLAP)</h4>
+                    <p>Perbandingan Mahasiswa UPN (NPM) vs Dosen / Tendik / Umum</p>
+                  </div>
+                  <span id="admin-olap-segment-badge" class="admin-order-count-pill">Rp0</span>
+                </div>
+                <div id="admin-olap-segments-body" aria-live="polite"></div>
+              </article>
+            </section>
+          </div>
+
+          <!-- PANEL 5: AUDIT STOK, HARGA & RLS -->
+          <div id="admin-panel-audit" class="admin-subtab-panel" hidden>
+            <section class="admin-toolbar-flat admin-audit-toolbar">
+              <div class="admin-audit-meta-wrap">
+                <span class="admin-inline-stat-pill is-open">
+                  <span class="admin-pill-dot" aria-hidden="true"></span>
+                  Sumber Live: <strong>fn_admin_export_report_data</strong>
+                </span>
+                <span id="admin-audit-sync-meta" class="admin-period-caption">Menunggu sinkronisasi audit live...</span>
+              </div>
+              <span id="admin-audit-rls-summary-pill" class="admin-order-count-pill">Memuat RLS...</span>
+            </section>
+
+            <section class="admin-audit-stack">
+              <!-- Bagian 1: Audit Mutasi Stok ACID -->
+              <article class="admin-panel-card">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Audit Mutasi Stok ACID (<code>stock_logs</code>)</h4>
+                    <p>Menampilkan 30 catatan mutasi stok terbaru (Checkout ACID, Auto-Restock, &amp; Penyesuaian Pedagang)</p>
+                  </div>
+                  <span id="admin-audit-stock-badge" class="admin-order-count-pill">0 Log</span>
+                </div>
+                <div id="admin-audit-stock-body" aria-live="polite"></div>
+              </article>
+
+              <!-- Bagian 2: Riwayat Penyesuaian Harga SCD Tipe 2 -->
+              <article class="admin-panel-card">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Riwayat Penyesuaian Harga SCD Tipe 2 (<code>product_price_history</code>)</h4>
+                    <p>Pelacakan versi harga lama dan harga efektif baru tanpa merusak data transaksi historis</p>
+                  </div>
+                  <span id="admin-audit-price-badge" class="admin-order-count-pill">0 Versi</span>
+                </div>
+                <div id="admin-audit-price-body" aria-live="polite"></div>
+              </article>
+
+              <!-- Bagian 3: Kepatuhan Keamanan RLS & Indeks B-Tree -->
+              <article class="admin-panel-card">
+                <div class="admin-panel-card-head">
+                  <div>
+                    <h4>Kepatuhan Keamanan RLS &amp; Indeks B-Tree (Fase 4)</h4>
+                    <p>Verifikasi langsung Row Level Security pada skema <code>public</code> dan 3 indeks performa B-Tree</p>
+                  </div>
+                  <span id="admin-audit-rls-count-badge" class="admin-order-count-pill">Memuat...</span>
+                </div>
+                <div id="admin-audit-rls-body" aria-live="polite"></div>
+                <div class="admin-audit-btree-section">
+                  <h5 class="admin-audit-subhead">3 Indeks Performa B-Tree Fase 4</h5>
+                  <div class="admin-btree-grid">
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <code>idx_orders_merchant_created</code>
+                        <span class="admin-rls-badge is-active">B-Tree Aktif</span>
+                      </div>
+                      <p>Tabel <strong>public.orders</strong> (<code>merchant_id, created_at DESC</code>) — Mempercepat antrean pesanan terbaru per stand.</p>
+                    </div>
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <code>idx_orders_wa_code</code>
+                        <span class="admin-rls-badge is-active">B-Tree Aktif</span>
+                      </div>
+                      <p>Tabel <strong>public.orders</strong> (<code>wa, id</code>) — Mempercepat pelacakan pesanan pembeli via No. WhatsApp &amp; kode ORD.</p>
+                    </div>
+                    <div class="admin-btree-card">
+                      <div class="admin-btree-head">
+                        <code>idx_products_merchant_id</code>
+                        <span class="admin-rls-badge is-active">B-Tree Aktif</span>
+                      </div>
+                      <p>Tabel <strong>public.products</strong> (<code>merchant_id</code>) — Mempercepat muat katalog menu aktif per stand.</p>
+                    </div>
+                  </div>
+                </div>
+              </article>
             </section>
           </div>
         </main>

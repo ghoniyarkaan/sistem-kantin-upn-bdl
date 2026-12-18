@@ -26,7 +26,8 @@ Sistem Pre order kantin/
 ├── 07_final_bdl_compliance.sql     # Fungsi RPC ACID server-side, rollback stok, & view object-relational
 ├── 08_bukti_demo_bdl.sql           # Skrip pengujian & pembuktian skenario demo Basis Data Lanjut
 ├── 09_admin_export_rpc.sql         # RPC SECURITY DEFINER ekspor laporan 7-sheet Admin (stock_logs & SCD2)
-└── 10_fase4_security_rls_indexes.sql # Migrasi final idempoten Fase 1–4: seluruh RPC, RLS 16 tabel, & 3 indeks B-Tree
+├── 10_fase4_security_rls_indexes.sql # Migrasi final idempoten Fase 1–4: seluruh RPC, RLS 16 tabel, & 3 indeks B-Tree
+└── 11_penguatan_materi_bdl.sql     # Penguatan Bab 12–14: ORDBMS & SQL/XML, Keamanan Berlapis, & OLAP Materialized View
 ```
 
 ---
@@ -68,7 +69,10 @@ Sistem Pre order kantin/
 | **Audit Trail Mutasi Stok** | `stock_logs` & `fn_merchant_quick_stock` | Mencatat setiap penambahan (`+`) dan pengurangan (`-`) stok beserta stok akhir dan alasan mutasi (checkout, tolak pesanan, stok cepat). |
 | **OLAP Star Schema & Windowing** | `dim_waktu`, `dim_stand`, `dim_produk`, `fakta_penjualan`, `v_menu_terlaris`, `fn_merchant_olap_analytics` | Agregasi multidimensi menggunakan `GROUP BY ROLLUP`, `CUBE`, serta pemeringkatan `RANK()` / `DENSE_RANK()` yang disinkronkan oleh trigger ETL `fn_sync_order_to_dw`. |
 | **Partisi Horizontal** | `transaksi_kantin` (`PARTITION BY LIST (area_kantin)`) -> `transaksi_kantin_fasilkom`, `transaksi_kantin_feb`, `transaksi_kantin_pusat` | Memecah penyimpanan transaksi secara fisik per area kantin sehingga PostgreSQL melakukan *partition pruning* otomatis. |
-| **Object-Relational & JSONB** | `v_stand_object_relational`, kolom `orders.items` (`JSONB` + `varian.catatan`) | Struktur semi-terstruktur fleksibel untuk rincian keranjang dan kustomisasi catatan/varian per item menu. |
+| **Object-Relational & SQL/XML (Bab 12)** | `info_kontak_stand`, `ringkasan_menu_stand`, `v_stand_object_relational`, `v_katalog_ordbms`, `fn_export_katalog_xml()`, `orders.items` (`JSONB`) | Tipe komposit ORDBMS, struktur JSONB catatan/varian per item, serta penerbitan katalog XML berakar tunggal (`XMLELEMENT`, `XMLATTRIBUTES`, `XMLFOREST`, `XMLAGG`). |
+| **Query Optimization & Planner (Bab 6–7)** | `ANALYZE`, `EXPLAIN (ANALYZE, BUFFERS)`, 3 indeks B-Tree Fase 4, *Partition Pruning*, Star Schema Join | Pembuktian pemanfaatan indeks B-Tree, *partition pruning* pada `transaksi_kantin`, dan algoritma join pada `08_bukti_demo_bdl.sql`. |
+| **OLAP Materialized View & Cuboid (Bab 13)** | `mv_olap_omzet_stand_bulanan`, `v_olap_rollup_area_stand`, `v_olap_cube_area_kategori`, `v_olap_grouping_sets_ringkas`, `v_olap_pivot_kategori_stand`, `v_olap_tren_harian_window` | Cuboid bulanan dengan indeks unik (`REFRESH CONCURRENTLY`), `ROLLUP` + `GROUPING()`, `CUBE`, `GROUPING SETS`, Pivot `FILTER (WHERE ...)`, serta Window Functions (`SUM() OVER`, `LAG()`, `RANK()`). |
+| **Keamanan Berlapis (Bab 14)** | `pgcrypto` (bcrypt `crypt`), RLS 16 tabel, `REVOKE UPDATE/DELETE` (*append-only* `stock_logs` & `product_price_history`), `v_pesanan_publik_ringkas` | Enkripsi PIN Admin server-side, isolasi tabel audit *append-only*, serta proyeksi kolom publik tanpa mengekspos No. WA penuh/NPM/bukti transfer. |
 
 ### Indeks Performa Utama
 - **OLTP Operasional & Fase 4 (B-Tree)**: `idx_orders_merchant_created` (antrean pesanan terbaru per stand), `idx_orders_wa_code` (pelacakan pesanan via No. WA & kode `ORD-`), `idx_products_merchant_id` (filter katalog per stand), serta `idx_produk_stand`, `idx_pesanan_stand_status`, dan `idx_pesanan_npm`.
@@ -134,5 +138,7 @@ psql "$DATABASE_URL" -f 06_etl_trigger_oltp_to_olap.sql
 psql "$DATABASE_URL" -f 07_final_bdl_compliance.sql
 psql "$DATABASE_URL" -f 09_admin_export_rpc.sql
 psql "$DATABASE_URL" -f 10_fase4_security_rls_indexes.sql
+psql "$DATABASE_URL" -f 11_penguatan_materi_bdl.sql
 psql "$DATABASE_URL" -f olap_queries.sql
+psql "$DATABASE_URL" -f 08_bukti_demo_bdl.sql
 ```
