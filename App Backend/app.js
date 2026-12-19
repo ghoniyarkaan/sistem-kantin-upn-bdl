@@ -9875,7 +9875,7 @@
             const rankClass = rank <= 3 ? `rank-${rank}` : "";
             return `
                 <div class="admin-top-menu-row">
-                  <span class="admin-rank-badge ${rankClass}">#${rank}</span>
+                  <span class="admin-rank-badge ${rankClass}">${rank}</span>
                   <div class="admin-top-menu-info">
                     <div class="admin-top-menu-name">${escapeHtml(item.name)}</div>
                     <div class="admin-top-menu-stand">${escapeHtml(item.standName)} &bull; ${escapeHtml(item.area)}</div>
@@ -10251,26 +10251,30 @@
         }
       };
 
+      const PDF_FONT = "times";
+      const PDF_CELL_PAD = { top: 2.8, right: 2.5, bottom: 2.8, left: 2.5 };
+
       const drawSectionHeading = (badgeLetter, titleText, subText = "") => {
         ensureSpace(26);
         doc.setFillColor(...C_FOREST);
         doc.roundedRect(MARGIN_X, cursorY - 4.2, 6.4, 6.4, 1.4, 1.4, "F");
         doc.setTextColor(255, 255, 255);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
+        doc.setFont(PDF_FONT, "bold");
+        doc.setFontSize(9);
         doc.text(cleanPdfText(badgeLetter), MARGIN_X + 3.2, cursorY + 0.3, { align: "center" });
 
         doc.setTextColor(...C_FOREST);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10.8);
+        doc.setFont(PDF_FONT, "bold");
+        doc.setFontSize(11.4);
         doc.text(cleanPdfText(titleText), MARGIN_X + 9, cursorY + 0.3);
 
         if (subText) {
           doc.setTextColor(...C_MUTED);
-          doc.setFont("helvetica", "italic");
-          doc.setFontSize(8);
-          doc.text(cleanPdfText(subText), MARGIN_X + 9, cursorY + 4.8);
-          cursorY += 7.5;
+          doc.setFont(PDF_FONT, "italic");
+          doc.setFontSize(8.4);
+          const subLines = doc.splitTextToSize(cleanPdfText(subText), CONTENT_W - 10);
+          doc.text(subLines, MARGIN_X + 9, cursorY + 4.8);
+          cursorY += 4.2 + subLines.length * 3.6;
         } else {
           cursorY += 4.2;
         }
@@ -10278,16 +10282,16 @@
         doc.setDrawColor(...C_BORDER);
         doc.setLineWidth(0.35);
         doc.line(MARGIN_X, cursorY, PAGE_W - MARGIN_X, cursorY);
-        cursorY += 3.8;
+        cursorY += 4.0;
       };
 
       const drawSubHeading = (labelText) => {
         ensureSpace(16);
         doc.setTextColor(...C_FOREST);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(9.2);
+        doc.setFont(PDF_FONT, "bold");
+        doc.setFontSize(9.8);
         doc.text(cleanPdfText(labelText), MARGIN_X, cursorY);
-        cursorY += 2.6;
+        cursorY += 2.8;
       };
 
       // =========================================================================
@@ -10299,12 +10303,12 @@
       doc.rect(0, 32, PAGE_W, 1.5, "F");
 
       doc.setTextColor(255, 255, 255);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12.2);
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(12.6);
       doc.text("LAPORAN EKSEKUTIF OPERASIONAL & AUDIT BASIS DATA — YUPIENCLICK", MARGIN_X, 12.2);
 
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.6);
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(9.2);
       doc.text(cleanPdfText(`Periode Aktif: ${periodSpec.fullLabel}`), MARGIN_X, 19.2);
       doc.text(
         cleanPdfText(`Waktu Cetak: ${printedAt}  |  Sumber Data: Supabase Live OLTP & OLAP`),
@@ -10377,19 +10381,19 @@
         doc.roundedRect(x, y, cardW, cardH, 2.2, 2.2, "FD");
 
         doc.setTextColor(...C_MUTED);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.8);
-        doc.text(cleanPdfText(kpi.label), x + 3, y + 5);
+        doc.setFont(PDF_FONT, "bold");
+        doc.setFontSize(7.2);
+        doc.text(cleanPdfText(kpi.label), x + 3, y + 5.1);
 
         doc.setTextColor(...(kpi.accent ? C_TERRA : C_FOREST));
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11.2);
-        doc.text(cleanPdfText(kpi.value), x + 3, y + 11.6);
+        doc.setFont(PDF_FONT, "bold");
+        doc.setFontSize(11.8);
+        doc.text(cleanPdfText(kpi.value), x + 3, y + 11.7);
 
         doc.setTextColor(...C_MUTED);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7);
-        doc.text(cleanPdfText(kpi.sub), x + 3, y + 16.5);
+        doc.setFont(PDF_FONT, "normal");
+        doc.setFontSize(7.5);
+        doc.text(cleanPdfText(kpi.sub), x + 3, y + 16.6);
       });
 
       cursorY += cardH * 2 + 7.5;
@@ -10416,28 +10420,47 @@
           rejPhrase;
       }
 
-      const narLines = doc.splitTextToSize(cleanPdfText(narrativeText), CONTENT_W - 8);
-      const narBoxH = Math.max(16, narLines.length * 4.2 + 8.5);
-      ensureSpace(narBoxH + 4);
+      // Set font & ukuran SEBELUM splitTextToSize agar perhitungan lebar baris 100% akurat
+      const narAccentW = 1.8;
+      const narPadLeft = 4.2; // jarak dari aksen garis hijau kiri
+      const narPadRight = 7.5; // ruang aman minimal 6-8 mm di tepi kanan kotak
+      const narTextX = MARGIN_X + narAccentW + narPadLeft;
+      const narTextMaxW = CONTENT_W - (narAccentW + narPadLeft + narPadRight);
+      const narFontSize = 9;
+      const narLineHeightMm = 4.25;
+
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(narFontSize);
+      const narLines = doc.splitTextToSize(cleanPdfText(narrativeText), narTextMaxW);
+      const narTitleYOffset = 5.6;
+      const narBodyStartYOffset = 10.6;
+      const narBottomPad = 4.8;
+      const narBoxH = Math.max(
+        19,
+        narBodyStartYOffset + Math.max(0, narLines.length - 1) * narLineHeightMm + narBottomPad
+      );
+      ensureSpace(narBoxH + 5);
 
       doc.setFillColor(...C_CREAM_WARM);
       doc.setDrawColor(...C_BORDER);
       doc.setLineWidth(0.3);
       doc.roundedRect(MARGIN_X, cursorY, CONTENT_W, narBoxH, 2, 2, "FD");
       doc.setFillColor(...C_FOREST);
-      doc.rect(MARGIN_X, cursorY, 1.6, narBoxH, "F");
+      doc.rect(MARGIN_X, cursorY, narAccentW, narBoxH, "F");
 
       doc.setTextColor(...C_FOREST);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.2);
-      doc.text("Ringkasan Otomatis", MARGIN_X + 4.5, cursorY + 4.8);
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(9.2);
+      doc.text("Ringkasan Otomatis", narTextX, cursorY + narTitleYOffset);
 
       doc.setTextColor(...C_TEXT);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.2);
-      doc.text(narLines, MARGIN_X + 4.5, cursorY + 9.4);
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(narFontSize);
+      narLines.forEach((line, idx) => {
+        doc.text(String(line), narTextX, cursorY + narBodyStartYOffset + idx * narLineHeightMm);
+      });
 
-      cursorY += narBoxH + 7;
+      cursorY += narBoxH + 7.5;
 
       // =========================================================================
       // BAGIAN B — PERFORMA STAND & PERINGKAT MENU TERLARIS
@@ -10489,8 +10512,17 @@
         body: standTableBody,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 7.8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
+        styles: {
+          font: PDF_FONT,
+          fontSize: 8.4,
+          cellPadding: PDF_CELL_PAD,
+          textColor: C_TEXT,
+          lineColor: C_BORDER,
+          lineWidth: 0.2,
+          overflow: "linebreak",
+          valign: "middle"
+        },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold", halign: "center" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 10, halign: "center" },
@@ -10533,8 +10565,8 @@
         body: menuTableBody,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_TERRA, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_TERRA, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 18, halign: "center", fontStyle: "bold" },
@@ -10588,8 +10620,8 @@
         body: partBody,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           2: { cellWidth: 20, halign: "right" },
@@ -10625,8 +10657,8 @@
         body: peakBody,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 20, halign: "center", fontStyle: "bold" },
@@ -10662,8 +10694,8 @@
         body: segBody,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           1: { cellWidth: 26, halign: "right" },
@@ -10699,8 +10731,8 @@
         ],
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 122 },
@@ -10715,8 +10747,8 @@
         `2. Snapshot Inventaris Menu Terkini saat Dicetak (${printedAt})`
       );
       doc.setTextColor(...C_MUTED);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(8.5);
       doc.text(
         cleanPdfText(
           `Ringkasan Snapshot (${productsRaw.length} menu): AMAN (>10): ${amanCount} menu  |  MENIPIS (1-10): ${menipisCount} menu  |  HABIS (0): ${habisCount} menu`
@@ -10724,7 +10756,7 @@
         MARGIN_X,
         cursorY + 1.2
       );
-      cursorY += 3.8;
+      cursorY += 4.2;
 
       if (alertMenus.length === 0) {
         doc.autoTable({
@@ -10740,7 +10772,7 @@
             ]
           ],
           theme: "grid",
-          styles: { fontSize: 8.2, cellPadding: 3, lineColor: C_BORDER, lineWidth: 0.25 },
+          styles: { font: PDF_FONT, fontSize: 8.6, cellPadding: 3.2, lineColor: C_BORDER, lineWidth: 0.25 },
           margin: { top: 18, bottom: 20, left: MARGIN_X, right: MARGIN_X }
         });
       } else {
@@ -10769,8 +10801,8 @@
           body: alertBody,
           theme: "grid",
           rowPageBreak: "avoid",
-          styles: { fontSize: 7.9, cellPadding: 2.2, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-          headStyles: { fillColor: C_TERRA, textColor: [255, 255, 255], fontStyle: "bold" },
+          styles: { font: PDF_FONT, fontSize: 8.4, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+          headStyles: { font: PDF_FONT, fillColor: C_TERRA, textColor: [255, 255, 255], fontStyle: "bold" },
           alternateRowStyles: { fillColor: C_CREAM },
           columnStyles: {
             0: { cellWidth: 11, halign: "center" },
@@ -10872,8 +10904,9 @@
         showHead: "everyPage",
         rowPageBreak: "avoid",
         styles: {
-          fontSize: 8.5,
-          cellPadding: 2.3,
+          font: PDF_FONT,
+          fontSize: 8.8,
+          cellPadding: PDF_CELL_PAD,
           textColor: C_TEXT,
           lineColor: C_BORDER,
           lineWidth: 0.2,
@@ -10881,10 +10914,11 @@
           valign: "top"
         },
         headStyles: {
+          font: PDF_FONT,
           fillColor: C_FOREST,
           textColor: [255, 255, 255],
           fontStyle: "bold",
-          fontSize: 8.5,
+          fontSize: 8.8,
           valign: "middle"
         },
         alternateRowStyles: { fillColor: C_CREAM },
@@ -10949,8 +10983,8 @@
             }
 
             const isBoldLine = !reachedDetail;
-            doc.setFont("helvetica", isBoldLine ? "bold" : "normal");
-            doc.setFontSize(isBoldLine ? fontSizePt : Math.max(7.6, fontSizePt - 0.5));
+            doc.setFont(PDF_FONT, isBoldLine ? "bold" : "normal");
+            doc.setFontSize(isBoldLine ? fontSizePt : Math.max(8, fontSizePt - 0.5));
             doc.setTextColor(...(isBoldLine ? C_TEXT : C_MUTED));
             doc.text(String(line), startX, y);
             y += lineStepMm;
@@ -10984,8 +11018,8 @@
         body: scdSummaryRows,
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 8, cellPadding: 2.2, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 122 },
@@ -11017,8 +11051,8 @@
           body: adjBody,
           theme: "grid",
           rowPageBreak: "avoid",
-          styles: { fontSize: 7.8, cellPadding: 2.1, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-          headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+          styles: { font: PDF_FONT, fontSize: 8.4, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+          headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
           alternateRowStyles: { fillColor: C_CREAM },
           columnStyles: {
             0: { cellWidth: 10, halign: "center" },
@@ -11069,8 +11103,8 @@
         ],
         theme: "grid",
         rowPageBreak: "avoid",
-        styles: { fontSize: 7.8, cellPadding: 2.3, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
-        headStyles: { fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        styles: { font: PDF_FONT, fontSize: 8.4, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
         alternateRowStyles: { fillColor: C_CREAM },
         columnStyles: {
           0: { cellWidth: 48, fontStyle: "bold" },
@@ -11094,10 +11128,10 @@
         doc.line(MARGIN_X, 285, PAGE_W - MARGIN_X, 285);
 
         doc.setTextColor(...C_MUTED);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.8);
+        doc.setFont(PDF_FONT, "normal");
+        doc.setFontSize(8.4);
         doc.text("YupienClick! • Kantin Digital UPN Veteran Jawa Timur", MARGIN_X, 290);
-        doc.setFont("helvetica", "bold");
+        doc.setFont(PDF_FONT, "bold");
         doc.text(`Halaman ${p} dari ${totalPages}`, PAGE_W - MARGIN_X, 290, { align: "right" });
       }
 
