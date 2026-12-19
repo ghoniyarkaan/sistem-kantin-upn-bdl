@@ -7214,15 +7214,52 @@
         : `OLAP Live • ${days} Hari Terakhir`;
     }
 
+    // Parse Omzet Harian (GROUP BY ROLLUP) lebih dulu agar KPI konsisten dengan total pesanan valid ROLLUP
+    const rollupRaw =
+      payload.daily_rollup || payload.rollup || payload.daily_revenue || [];
+    const rollupList = Array.isArray(rollupRaw) ? rollupRaw : [];
+    const dailyOnly = rollupList.filter((r) => !r.is_grand_total && r.tanggal !== null && r.date_label !== "TOTAL KESELURUHAN");
+    const grandRow = rollupList.find((r) => Boolean(r.is_grand_total));
+
+    const rollupOrderCount = grandRow
+      ? (Number(grandRow.order_count ?? grandRow.jumlah_pesanan ?? grandRow.total_orders ?? grandRow.total_pesanan ?? 0) || 0)
+      : dailyOnly.reduce(
+          (sum, r) => sum + (Number(r.order_count ?? r.jumlah_pesanan ?? r.total_orders ?? r.total_pesanan ?? 0) || 0),
+          0
+        );
+    const rollupRevenue = grandRow
+      ? (Number(grandRow.revenue ?? grandRow.total_omzet ?? grandRow.total_revenue ?? grandRow.omzet ?? 0) || 0)
+      : dailyOnly.reduce(
+          (sum, r) => sum + (Number(r.revenue ?? r.total_omzet ?? r.total_revenue ?? r.omzet ?? 0) || 0),
+          0
+        );
+
     // 1. 4 Kartu KPI
     const kpi = payload.kpi || payload.summary || payload;
-    const totalRev = Number(kpi.total_revenue ?? kpi.total_omzet ?? kpi.omzet ?? 0) || 0;
-    const completedCount = Number(
-      kpi.completed_orders ?? kpi.processed_orders ?? kpi.valid_orders ?? kpi.total_orders ?? 0
+    const kpiRev = Number(
+      kpi.total_omzet ?? kpi.total_revenue ?? kpi.total_pendapatan ?? kpi.omzet ?? kpi.revenue ?? 0
     ) || 0;
-    const avgVal = Number(
-      kpi.avg_order_value ?? kpi.avg_transaction ?? kpi.rata_rata_transaksi ?? (completedCount > 0 ? Math.round(totalRev / completedCount) : 0)
+    const totalRev = kpiRev > 0 ? kpiRev : rollupRevenue;
+
+    const kpiCompleted = Number(
+      kpi.valid_orders ??
+      kpi.processed_orders ??
+      kpi.completed_orders ??
+      kpi.total_orders ??
+      kpi.total_pesanan ??
+      kpi.jumlah_pesanan ??
+      kpi.pesanan_valid ??
+      kpi.pesanan_diproses ??
+      kpi.pesanan_selesai ??
+      kpi.order_count ??
+      0
     ) || 0;
+    const completedCount = rollupOrderCount > 0 ? Math.max(kpiCompleted, rollupOrderCount) : kpiCompleted;
+
+    const kpiAvg = Number(
+      kpi.avg_order_value ?? kpi.avg_transaction ?? kpi.rata_rata_transaksi ?? kpi.rata_rata ?? 0
+    ) || 0;
+    const avgVal = kpiAvg > 0 ? kpiAvg : (completedCount > 0 ? Math.round(totalRev / completedCount) : 0);
     const rejectedCount = Number(kpi.rejected_orders ?? kpi.pesanan_ditolak ?? 0) || 0;
 
     const setTxt = (id, val) => {
@@ -7235,11 +7272,6 @@
     setTxt("olap-kpi-rejected", `${rejectedCount}`);
 
     // 2. Omzet Harian (GROUP BY ROLLUP) — Bar Chart + Tabel
-    const rollupRaw =
-      payload.daily_rollup || payload.rollup || payload.daily_revenue || [];
-    const rollupList = Array.isArray(rollupRaw) ? rollupRaw : [];
-    const dailyOnly = rollupList.filter((r) => !r.is_grand_total && r.tanggal !== null && r.date_label !== "TOTAL KESELURUHAN");
-    const grandRow = rollupList.find((r) => Boolean(r.is_grand_total));
 
     const barWrap = document.getElementById("olap-daily-barchart");
     if (barWrap) {
@@ -7327,13 +7359,57 @@
       if (topList.length === 0) {
         rankList.innerHTML = `<p class="empty-muted">Belum ada data penjualan menu pada rentang ${days} hari terakhir.</p>`;
       } else {
+        // Peta fallback lokal omzet & harga menu stand aktif bila RPC mengembalikan 0 pada kolom omzet
+        const activeMerchant = getActiveMerchant();
+        const localMenuRevMap = new Map();
+        const localProductPriceMap = new Map();
+        if (activeMerchant) {
+          const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+          (appState.merchantOrders || []).forEach((o) => {
+            if (String(o.merchantId) !== String(activeMerchant.id)) return;
+            if (String(o.status || "").trim().toLowerCase() === "ditolak") return;
+            if (o.createdAtIso) {
+              const t = new Date(o.createdAtIso).getTime();
+              if (!Number.isNaN(t) && t < cutoffMs) return;
+            }
+            (o.items || []).forEach((it) => {
+              const key = String(it.name || "").trim().toLowerCase();
+              if (!key) return;
+              const q = Number(it.qty) || 1;
+              const sub = (Number(it.price ?? it.harga ?? 0) || 0) * q;
+              localMenuRevMap.set(key, (localMenuRevMap.get(key) || 0) + sub);
+            });
+          });
+          (appState.products || []).forEach((p) => {
+            if (String(p.merchantId) !== String(activeMerchant.id)) return;
+            const key = String(p.name || "").trim().toLowerCase();
+            if (key && !localProductPriceMap.has(key)) {
+              localProductPriceMap.set(key, Number(p.price) || 0);
+            }
+          });
+        }
+
         rankList.innerHTML = topList
           .map((item, idx) => {
-            const rankNum = Number(item.rank ?? item.peringkat ?? idx + 1) || idx + 1;
+            const rankNum = Number(item.rank ?? item.rank_no ?? item.peringkat ?? idx + 1) || idx + 1;
             const rankCls = rankNum === 1 ? "rank-1" : rankNum === 2 ? "rank-2" : rankNum === 3 ? "rank-3" : "";
-            const name = String(item.menu_name || item.nama_menu || item.name || "Menu");
-            const qty = Number(item.total_qty ?? item.total_terjual ?? item.qty ?? 0) || 0;
-            const rev = Number(item.total_revenue ?? item.total_omzet ?? item.revenue ?? 0) || 0;
+            const name = String(item.menu_name || item.nama_produk || item.nama_menu || item.name || "Menu");
+            const qty = Number(item.total_terjual ?? item.total_qty ?? item.qty ?? 0) || 0;
+            const rawRev = Number(
+              item.total_omzet ??
+              item.total_pendapatan ??
+              item.total_harga ??
+              item.omzet ??
+              item.subtotal ??
+              item.total_revenue ??
+              item.revenue ??
+              0
+            ) || 0;
+            const nameKey = name.trim().toLowerCase();
+            const fallbackRev =
+              localMenuRevMap.get(nameKey) ||
+              (qty > 0 ? qty * (localProductPriceMap.get(nameKey) || 0) : 0);
+            const rev = rawRev > 0 ? rawRev : fallbackRev;
             return `
               <div class="olap-rank-card">
                 <div class="olap-rank-left">
