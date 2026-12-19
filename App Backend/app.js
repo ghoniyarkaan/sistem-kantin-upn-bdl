@@ -160,8 +160,9 @@
     cachedMerchant: initialSavedSession,
     merchants: [],
     products: [],
+    standQueueCounts: {}, // Agregat pesanan Sedang Disiapkan & Menunggu Konfirmasi per stand (zero-PII)
     merchantOrders: [], // Hanya pesanan milik stand yang sedang login
-    buyerOrders: []     // Hanya pesanan milik NPM 11 digit yang dicari pembeli
+    buyerOrders: []     // Hanya pesanan tervalidasi token UUID / WA + Kode Pesanan pembeli
   };
 
   let selectedAreaFilter = "ALL";
@@ -747,6 +748,98 @@
     };
   }
 
+  function getStandQueueInfo(merchantId) {
+    const key = String(merchantId || "");
+    const entry = appState.standQueueCounts && key ? appState.standQueueCounts[key] : null;
+    const preparingCount = Math.max(0, Number(entry?.preparingCount) || 0);
+    const waitingCount = Math.max(0, Number(entry?.waitingCount) || 0);
+    return {
+      preparingCount,
+      waitingCount,
+      activeQueueCount: preparingCount + waitingCount
+    };
+  }
+
+  function buildStandQueueBadgeHtml(merchant, variant = "card") {
+    if (!merchant) return "";
+    const q = getStandQueueInfo(merchant.id);
+    const isOpen = Boolean(merchant.isOpen);
+
+    if (variant === "detail") {
+      if (q.preparingCount > 0) {
+        return `<span class="stand-queue-pill is-detail is-busy"><span class="sq-dot" aria-hidden="true"></span><span>Sedang Disiapkan: <strong>${q.preparingCount} Pesanan</strong>${q.waitingCount > 0 ? ` &bull; ${q.waitingCount} Menunggu` : ""}</span></span>`;
+      }
+      if (q.waitingCount > 0) {
+        return `<span class="stand-queue-pill is-detail is-waiting"><span class="sq-dot" aria-hidden="true"></span><span>Sedang Disiapkan: <strong>0 Pesanan</strong> (${q.waitingCount} Menunggu Konfirmasi)</span></span>`;
+      }
+      return `<span class="stand-queue-pill is-detail ${isOpen ? "is-clear" : "is-closed"}"><span class="sq-dot" aria-hidden="true"></span><span>Sedang Disiapkan: <strong>0 Pesanan</strong>${isOpen ? " (Antrean Kosong)" : ""}</span></span>`;
+    }
+
+    if (!isOpen) {
+      if (q.preparingCount > 0) {
+        return `<div class="stand-queue-row"><span class="stand-queue-pill is-busy"><span class="sq-dot" aria-hidden="true"></span><span>Menyelesaikan <strong>${q.preparingCount} pesanan</strong> disiapkan</span></span></div>`;
+      }
+      return `<div class="stand-queue-row"><span class="stand-queue-pill is-closed"><span class="sq-dot" aria-hidden="true"></span><span>0 pesanan sedang disiapkan</span></span></div>`;
+    }
+
+    if (q.preparingCount > 0) {
+      return `<div class="stand-queue-row"><span class="stand-queue-pill is-busy"><span class="sq-dot" aria-hidden="true"></span><span><strong>${q.preparingCount} pesanan</strong> sedang disiapkan${q.waitingCount > 0 ? ` <small class="sq-sub">(+${q.waitingCount} menunggu)</small>` : ""}</span></span></div>`;
+    }
+    if (q.waitingCount > 0) {
+      return `<div class="stand-queue-row"><span class="stand-queue-pill is-waiting"><span class="sq-dot" aria-hidden="true"></span><span>0 disiapkan &bull; <strong>${q.waitingCount} menunggu</strong></span></span></div>`;
+    }
+    return `<div class="stand-queue-row"><span class="stand-queue-pill is-clear"><span class="sq-dot" aria-hidden="true"></span><span>Antrean kosong (<strong>0</strong> sedang disiapkan)</span></span></div>`;
+  }
+
+  async function fetchStandQueueCountsMap() {
+    if (!db) return {};
+    const nextMap = {};
+    try {
+      const { data, error } = await db.rpc("fn_get_stand_queue_counts");
+      if (!error && data) {
+        const list = Array.isArray(data) ? data : [];
+        list.forEach((row) => {
+          const mid = String(row?.merchant_id || "").trim();
+          if (!mid) return;
+          const prep = Math.max(0, Number(row.preparing_count) || 0);
+          const wait = Math.max(0, Number(row.waiting_count) || 0);
+          nextMap[mid] = {
+            preparingCount: prep,
+            waitingCount: wait,
+            activeQueueCount: prep + wait
+          };
+        });
+        return nextMap;
+      }
+
+      // Fallback ringan (hanya kolom merchant_id & status, tanpa PII) bila skrip 13 belum dijalankan
+      if (error && (error.code === "PGRST202" || /fn_get_stand_queue_counts/i.test(String(error.message || "")))) {
+        const { data: fbRows, error: fbErr } = await db
+          .from("orders")
+          .select("merchant_id, status")
+          .in("status", ["Sedang Disiapkan", "Menunggu Konfirmasi"]);
+        if (!fbErr && Array.isArray(fbRows)) {
+          fbRows.forEach((r) => {
+            const mid = String(r?.merchant_id || "").trim();
+            if (!mid) return;
+            if (!nextMap[mid]) {
+              nextMap[mid] = { preparingCount: 0, waitingCount: 0, activeQueueCount: 0 };
+            }
+            if (r.status === "Sedang Disiapkan") {
+              nextMap[mid].preparingCount += 1;
+            } else if (r.status === "Menunggu Konfirmasi") {
+              nextMap[mid].waitingCount += 1;
+            }
+            nextMap[mid].activeQueueCount = nextMap[mid].preparingCount + nextMap[mid].waitingCount;
+          });
+        }
+      }
+    } catch (_err) {
+      // Pertahankan kelancaran katalog meskipun penghitung antrean sedang sibuk
+    }
+    return nextMap;
+  }
+
   async function syncAllFromSupabase() {
     if (!db) {
       showToast("URL & Anon Key Supabase belum diisi di app.js.", "warning");
@@ -754,10 +847,11 @@
     }
 
     try {
-      // Ambil daftar stand dan menu untuk katalog publik
-      const [mRes, pRes] = await Promise.all([
+      // Ambil daftar stand, menu, dan agregat antrean aktif secara paralel
+      const [mRes, pRes, queueMap] = await Promise.all([
         db.from("merchants").select("*").order("created_at", { ascending: true }),
-        db.from("products").select("*").order("created_at", { ascending: true })
+        db.from("products").select("*").order("created_at", { ascending: true }),
+        fetchStandQueueCountsMap()
       ]);
 
       if (mRes.error) throw mRes.error;
@@ -765,6 +859,7 @@
 
       appState.merchants = (mRes.data || []).map(mapMerchantFromDb);
       appState.products = (pRes.data || []).map(mapProductFromDb);
+      appState.standQueueCounts = queueMap || {};
       hasSyncedMerchantsFromSupabase = true;
 
       if (appState.currentMerchantId) {
@@ -989,6 +1084,10 @@
     renderBuyerStands();
     updateBuyerOrderBadge();
     if (activeStandId) {
+      const activeMerchant = appState.merchants.find((m) => m.id === activeStandId);
+      if (activeMerchant) {
+        renderSelectedStandBanner(activeMerchant);
+      }
       renderStandMenus();
     }
     if (document.getElementById("buyer-tab-orders")?.classList.contains("active")) {
@@ -3328,6 +3427,7 @@
               <div class="stand-meta-line">
                 ${escapeHtml(formatCampusAreaLabel(m.area))} &bull; ${escapeHtml(m.lapak)} &bull; ${escapeHtml(m.shopType)}
               </div>
+              ${buildStandQueueBadgeHtml(m, "card")}
               <p class="stand-desc-line">${escapeHtml(m.desc || "Menyediakan menu segar untuk mahasiswa UPN.")}</p>
               <button
                 type="button"
@@ -3349,6 +3449,33 @@
     triggerGridEnterAnimation();
   }
 
+  function renderSelectedStandBanner(merchant) {
+    const banner = document.getElementById("selected-stand-banner");
+    if (!banner || !merchant) return;
+    banner.innerHTML = `
+      <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo img-smooth-load" loading="lazy" decoding="async" />
+      <div style="flex: 1;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <h2 style="font-size:1.45rem; color:#133C29; margin-right:2px;">${escapeHtml(merchant.shopName)}</h2>
+          <span class="badge-status ${merchant.isOpen ? "badge-open" : "badge-closed"}">
+            ${merchant.isOpen ? "Toko Buka" : "Sedang Tutup"}
+          </span>
+          ${buildStandQueueBadgeHtml(merchant, "detail")}
+        </div>
+        <p style="font-size:0.86rem; color:#5C6B62; margin-bottom:6px;">
+          Pemilik: <strong>${escapeHtml(merchant.ownerName)}</strong> &bull;
+          ${escapeHtml(formatCampusAreaLabel(merchant.area))} (${escapeHtml(merchant.lapak)}) &bull;
+          <span class="copyable-inline-group">
+            <span>WA Stand: ${escapeHtml(merchant.phone)}</span>
+            ${merchant.phone ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(merchant.phone)}" title="Salin nomor WhatsApp">Salin</button>` : ""}
+          </span>
+        </p>
+        <p style="font-size:0.85rem;">${escapeHtml(merchant.desc || "")}</p>
+      </div>
+    `;
+    initSmoothImageReveal(banner);
+  }
+
   function openStandDetail(merchantId, options = {}) {
     const merchant = appState.merchants.find((m) => m.id === merchantId);
     if (!merchant) {
@@ -3367,30 +3494,7 @@
     }
 
     activeStandId = merchantId;
-    const banner = document.getElementById("selected-stand-banner");
-    if (banner) {
-      banner.innerHTML = `
-        <img src="${merchant.shopPhoto}" alt="${escapeHtml(merchant.shopName)}" class="stand-detail-photo img-smooth-load" loading="lazy" decoding="async" />
-        <div style="flex: 1;">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-            <h2 style="font-size:1.45rem; color:#133C29;">${escapeHtml(merchant.shopName)}</h2>
-            <span class="badge-status ${merchant.isOpen ? "badge-open" : "badge-closed"}">
-              ${merchant.isOpen ? "Toko Buka" : "Sedang Tutup"}
-            </span>
-          </div>
-          <p style="font-size:0.86rem; color:#5C6B62; margin-bottom:6px;">
-            Pemilik: <strong>${escapeHtml(merchant.ownerName)}</strong> &bull;
-            ${escapeHtml(formatCampusAreaLabel(merchant.area))} (${escapeHtml(merchant.lapak)}) &bull;
-            <span class="copyable-inline-group">
-              <span>WA Stand: ${escapeHtml(merchant.phone)}</span>
-              ${merchant.phone ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(merchant.phone)}" title="Salin nomor WhatsApp">Salin</button>` : ""}
-            </span>
-          </p>
-          <p style="font-size:0.85rem;">${escapeHtml(merchant.desc || "")}</p>
-        </div>
-      `;
-      initSmoothImageReveal(banner);
-    }
+    renderSelectedStandBanner(merchant);
 
     const buyerNoteEl = document.getElementById("buyer-note");
     if (buyerNoteEl) buyerNoteEl.value = "";

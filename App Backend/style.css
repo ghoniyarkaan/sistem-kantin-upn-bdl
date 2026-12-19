@@ -11930,3 +11930,89 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
   }
 }
 
+/* =========================================================
+   INDIKATOR ANTREAN PESANAN SEDANG DISIAPKAN PADA KARTU & DETAIL STAND
+   ========================================================= */
+.stand-queue-row {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stand-queue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  border: 1px solid transparent;
+}
+
+.stand-queue-pill.is-detail {
+  font-size: 0.76rem;
+  padding: 4px 11px;
+}
+
+.stand-queue-pill strong {
+  font-weight: 800;
+}
+
+.stand-queue-pill .sq-sub {
+  font-size: 0.71rem;
+  opacity: 0.88;
+}
+
+.stand-queue-pill .sq-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stand-queue-pill.is-busy {
+  background: #FFF7ED;
+  color: #9A3412;
+  border-color: rgba(200, 82, 36, 0.28);
+}
+
+.stand-queue-pill.is-busy .sq-dot {
+  background: #EA580C;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.2);
+}
+
+.stand-queue-pill.is-waiting {
+  background: #FEF9C3;
+  color: #854D0E;
+  border-color: rgba(202, 138, 4, 0.28);
+}
+
+.stand-queue-pill.is-waiting .sq-dot {
+  background: #CA8A04;
+}
+
+.stand-queue-pill.is-clear {
+  background: rgba(221, 240, 194, 0.55);
+  color: #16442E;
+  border-color: rgba(19, 60, 41, 0.16);
+}
+
+.stand-queue-pill.is-clear .sq-dot {
+  background: #15803D;
+}
+
+.stand-queue-pill.is-closed {
+  background: #F1F5F9;
+  color: #64748B;
+  border-color: rgba(100, 116, 139, 0.2);
+}
+
+.stand-queue-pill.is-closed .sq-dot {
+  background: #94A3B8;
+}
+
+
