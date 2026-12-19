@@ -4,13 +4,16 @@
   // =========================================================
   // INTERAKSI 3D TILT, SCROLL PARALLAX & CURSOR AS SUNLIGHT
   // Independen dari app.js — khusus area latar putih #buyer-tab-home
+  // Aktif hanya di desktop (>= 769px & hover: hover, pointer: fine);
+  // nonaktif total di mobile seluler & perangkat sentuh.
   // =========================================================
   function initYupienBg3D() {
     const buyerViewEl = document.getElementById("view-buyer");
     const homeTabEl = document.getElementById("buyer-tab-home");
     const zoneEl = document.getElementById("buyer-white-stage");
+    const stageEl = zoneEl ? zoneEl.querySelector(".yupien-bg-stage") : null;
     const tiltEl = document.getElementById("yupienBgTilt");
-    if (!buyerViewEl || !homeTabEl || !zoneEl || !tiltEl) return;
+    if (!buyerViewEl || !homeTabEl || !zoneEl || !stageEl || !tiltEl) return;
 
     const svgEl = tiltEl.querySelector(".yupien-3d-svg");
     const sunLightEl = document.getElementById("ycSunLight");
@@ -21,9 +24,13 @@
       sunLightEl && contactOffsetEl && ambientOffsetEl && ambientBlurEl
     );
 
-    const hoverMedia =
+    const mobileOrTouchMedia =
       typeof window.matchMedia === "function"
-        ? window.matchMedia("(hover: hover)")
+        ? window.matchMedia("(max-width: 768px), (hover: none) and (pointer: coarse)")
+        : null;
+    const desktopHoverMedia =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(hover: hover) and (pointer: fine)")
         : null;
     const reducedMotionMedia =
       typeof window.matchMedia === "function"
@@ -33,18 +40,33 @@
     const LERP = 0.08;
     const SUN_LERP = 0.09;
     const SUN_EPSILON = 0.002;
+    const SCROLL_RESUME_DELAY_MS = 120;
     const DEFAULT_SUN_NX = -0.45;
     const DEFAULT_SUN_NY = -0.45;
 
-    const MAX_ROT_X = 9; // derajat (±9deg)
-    const MAX_ROT_Y = 11; // derajat (±11deg)
-    const MAX_SHIFT_PX = 14; // pergeseran kursor (±14px)
-    const MAX_SCROLL_Y_PX = 18; // parallax vertikal scroll (±18px)
-    const MAX_SCROLL_ROT_X = 3.2; // rotasi lembut mengikuti scroll
+    const MAX_ROT_X = 9;
+    const MAX_ROT_Y = 11;
+    const MAX_SHIFT_PX = 14;
+    const MAX_SCROLL_Y_PX = 18;
+    const MAX_SCROLL_ROT_X = 3.2;
     const MAX_SCROLL_ROT_Y = 2.4;
 
     let isZoneVisible = false;
+    let isStageHidden = false;
+    let isScrolling = false;
     let rafId = null;
+    let scrollResumeTimer = null;
+    let resizeDebounceTimer = null;
+
+    // Cache dimensi & posisi (diperbarui hanya saat init/resize/observer, BUKAN saat scroll)
+    let cachedViewportW = window.innerWidth || 1280;
+    let cachedViewportH = window.innerHeight || 800;
+    let cachedZoneDocTop = 0;
+    let cachedZoneHeight = 800;
+    let cachedSvgCenterX = cachedViewportW * 0.5;
+    let cachedSvgCenterY = cachedViewportH * 0.5;
+    let cachedSvgHalfW = Math.max(120, cachedViewportW * 0.5);
+    let cachedSvgHalfH = Math.max(120, cachedViewportH * 0.5);
 
     // Target dari kursor (desktop hover)
     let pointerRotX = 0;
@@ -52,12 +74,12 @@
     let pointerShiftX = 0;
     let pointerShiftY = 0;
 
-    // Target dari progres scroll di dalam .catalog-white-zone
+    // Target dari progres scroll (diperbarui setelah scroll berhenti 120ms)
     let scrollOffsetY = 0;
     let scrollRotX = 0;
     let scrollRotY = 0;
 
-    // Nilai terinterpolasi saat ini (tilt & parallax)
+    // Nilai terinterpolasi saat ini
     let curRotX = 0;
     let curRotY = 0;
     let curTx = 0;
@@ -70,8 +92,19 @@
     let curSunNy = DEFAULT_SUN_NY;
     let sunDirty = false;
 
-    function isDesktopHover() {
-      return Boolean(hoverMedia && hoverMedia.matches);
+    function isMobileOrTouchDisabled() {
+      if (mobileOrTouchMedia && mobileOrTouchMedia.matches) return true;
+      if (desktopHoverMedia && !desktopHoverMedia.matches) return true;
+      return false;
+    }
+
+    function checkStageHidden() {
+      try {
+        if (window.getComputedStyle(stageEl).display === "none") return true;
+      } catch (_) {
+        // Fallback ke pengecekan ukuran
+      }
+      return false;
     }
 
     function isReducedMotion() {
@@ -81,6 +114,9 @@
     function canRun() {
       if (document.hidden) return false;
       if (isReducedMotion()) return false;
+      if (isMobileOrTouchDisabled()) return false;
+      if (isStageHidden) return false;
+      if (isScrolling) return false;
       if (!buyerViewEl.classList.contains("active")) return false;
       if (!homeTabEl.classList.contains("active")) return false;
       if (!isZoneVisible) return false;
@@ -91,6 +127,30 @@
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
+      }
+    }
+
+    function refreshCachedBounds() {
+      try {
+        cachedViewportW = window.innerWidth || 1280;
+        cachedViewportH = window.innerHeight || 800;
+        isStageHidden = checkStageHidden();
+        if (isStageHidden || isMobileOrTouchDisabled()) return;
+
+        const zoneRect = zoneEl.getBoundingClientRect();
+        cachedZoneDocTop = zoneRect.top + (window.scrollY || window.pageYOffset || 0);
+        cachedZoneHeight = Math.max(1, zoneRect.height || cachedViewportH);
+
+        const refEl = svgEl || tiltEl;
+        const refRect = refEl.getBoundingClientRect();
+        cachedSvgCenterX =
+          refRect.width > 0 ? refRect.left + refRect.width * 0.5 : cachedViewportW * 0.5;
+        cachedSvgCenterY =
+          refRect.height > 0 ? refRect.top + refRect.height * 0.5 : cachedViewportH * 0.5;
+        cachedSvgHalfW = Math.max(120, Math.max(cachedSvgCenterX, cachedViewportW - cachedSvgCenterX));
+        cachedSvgHalfH = Math.max(120, Math.max(cachedSvgCenterY, cachedViewportH - cachedSvgCenterY));
+      } catch (_) {
+        // Fallback aman
       }
     }
 
@@ -112,28 +172,19 @@
 
         ambientBlurEl.setAttribute("stdDeviation", (8.5 + dist * 6.5).toFixed(2));
       } catch (_) {
-        // Abaikan error non-kritis agar tidak mengganggu render utama
+        // Abaikan error non-kritis
       }
     }
 
-    function updateScrollTargets() {
-      if (!zoneEl) return;
-      const rect = zoneEl.getBoundingClientRect();
-      const vh = window.innerHeight || 800;
-      const totalTravel = Math.max(1, rect.height - vh);
-      const rawProgress = Math.max(0, Math.min(1, -rect.top / totalTravel));
+    function updateScrollTargetsFromCache() {
+      const scrollY = window.scrollY || window.pageYOffset || 0;
+      const totalTravel = Math.max(1, cachedZoneHeight - cachedViewportH);
+      const rawProgress = Math.max(0, Math.min(1, (scrollY - cachedZoneDocTop) / totalTravel));
       const centered = rawProgress * 2 - 1;
 
       scrollOffsetY = -centered * MAX_SCROLL_Y_PX;
       scrollRotX = centered * MAX_SCROLL_ROT_X;
       scrollRotY = Math.sin(centered * Math.PI * 0.5) * MAX_SCROLL_ROT_Y;
-
-      // Di perangkat sentuh (hover: none), geser cahaya vertikal sangat tipis mengikuti scroll
-      if (!isDesktopHover() && hasSunFilterNodes) {
-        targetSunNx = DEFAULT_SUN_NX;
-        targetSunNy = Math.max(-0.85, Math.min(0.25, DEFAULT_SUN_NY + centered * 0.16));
-        sunDirty = true;
-      }
     }
 
     function renderStep() {
@@ -156,7 +207,6 @@
         `translate3d(${curTx.toFixed(2)}px, ${curTy.toFixed(2)}px, 0) ` +
         `rotateX(${curRotX.toFixed(2)}deg) rotateY(${curRotY.toFixed(2)}deg)`;
 
-      // Update cahaya & bayangan hanya ketika selisih lerp >= 0.002
       let sunStillMoving = false;
       if (hasSunFilterNodes) {
         const diffSunX = targetSunNx - curSunNx;
@@ -208,15 +258,9 @@
     }
 
     function wakeLoop() {
-      if (isReducedMotion()) {
+      if (isReducedMotion() || isMobileOrTouchDisabled() || isStageHidden) {
         stopLoop();
         tiltEl.style.transform = "none";
-        curSunNx = DEFAULT_SUN_NX;
-        curSunNy = DEFAULT_SUN_NY;
-        targetSunNx = DEFAULT_SUN_NX;
-        targetSunNy = DEFAULT_SUN_NY;
-        sunDirty = false;
-        applySunFilterAttributes(DEFAULT_SUN_NX, DEFAULT_SUN_NY);
         return;
       }
       if (!canRun()) {
@@ -228,16 +272,31 @@
       }
     }
 
-    // Desktop hover: 3D tilt halus + Cursor as Sunlight (relatif terhadap titik tengah SVG)
+    function handleStateReevaluation() {
+      clearTimeout(scrollResumeTimer);
+      isScrolling = false;
+      refreshCachedBounds();
+
+      if (isReducedMotion() || isMobileOrTouchDisabled() || isStageHidden) {
+        stopLoop();
+        tiltEl.style.transform = "none";
+        return;
+      }
+
+      if (canRun()) {
+        updateScrollTargetsFromCache();
+        wakeLoop();
+      } else {
+        stopLoop();
+      }
+    }
+
     window.addEventListener(
       "pointermove",
       (evt) => {
-        if (!isDesktopHover()) return;
         if (!canRun()) return;
-        const vw = window.innerWidth || 1;
-        const vh = window.innerHeight || 1;
-        const normViewX = Math.max(-1, Math.min(1, (evt.clientX / vw) * 2 - 1));
-        const normViewY = Math.max(-1, Math.min(1, (evt.clientY / vh) * 2 - 1));
+        const normViewX = Math.max(-1, Math.min(1, (evt.clientX / cachedViewportW) * 2 - 1));
+        const normViewY = Math.max(-1, Math.min(1, (evt.clientY / cachedViewportH) * 2 - 1));
 
         pointerRotY = normViewX * MAX_ROT_Y;
         pointerRotX = -normViewY * MAX_ROT_X;
@@ -245,15 +304,8 @@
         pointerShiftY = normViewY * MAX_SHIFT_PX;
 
         if (hasSunFilterNodes) {
-          const refEl = svgEl || tiltEl;
-          const rect = refEl.getBoundingClientRect();
-          const cx = rect.width > 0 ? rect.left + rect.width * 0.5 : vw * 0.5;
-          const cy = rect.height > 0 ? rect.top + rect.height * 0.5 : vh * 0.5;
-          const halfW = Math.max(120, Math.max(cx, vw - cx));
-          const halfH = Math.max(120, Math.max(cy, vh - cy));
-
-          targetSunNx = Math.max(-1, Math.min(1, (evt.clientX - cx) / halfW));
-          targetSunNy = Math.max(-1, Math.min(1, (evt.clientY - cy) / halfH));
+          targetSunNx = Math.max(-1, Math.min(1, (evt.clientX - cachedSvgCenterX) / cachedSvgHalfW));
+          targetSunNy = Math.max(-1, Math.min(1, (evt.clientY - cachedSvgCenterY) / cachedSvgHalfH));
           sunDirty = true;
         }
 
@@ -262,10 +314,10 @@
       { passive: true }
     );
 
-    // Kembali perlahan ke cahaya default natural dari kiri atas (-0.45, -0.45) saat kursor keluar
     document.addEventListener(
       "pointerleave",
       () => {
+        if (isMobileOrTouchDisabled() || isStageHidden) return;
         pointerRotX = 0;
         pointerRotY = 0;
         pointerShiftX = 0;
@@ -281,9 +333,21 @@
     window.addEventListener(
       "scroll",
       () => {
-        if (!canRun()) return;
-        updateScrollTargets();
-        wakeLoop();
+        if (isMobileOrTouchDisabled() || isStageHidden || isReducedMotion()) return;
+        if (!buyerViewEl.classList.contains("active") || !homeTabEl.classList.contains("active")) return;
+
+        if (!isScrolling) {
+          isScrolling = true;
+          stopLoop();
+        }
+        clearTimeout(scrollResumeTimer);
+        scrollResumeTimer = setTimeout(() => {
+          isScrolling = false;
+          if (canRun()) {
+            updateScrollTargetsFromCache();
+            wakeLoop();
+          }
+        }, SCROLL_RESUME_DELAY_MS);
       },
       { passive: true }
     );
@@ -291,9 +355,12 @@
     window.addEventListener(
       "resize",
       () => {
-        if (!canRun()) return;
-        updateScrollTargets();
-        wakeLoop();
+        if (isMobileOrTouchDisabled()) {
+          stopLoop();
+          tiltEl.style.transform = "none";
+        }
+        clearTimeout(resizeDebounceTimer);
+        resizeDebounceTimer = setTimeout(handleStateReevaluation, 140);
       },
       { passive: true }
     );
@@ -303,9 +370,14 @@
         (entries) => {
           const entry = entries[0];
           isZoneVisible = Boolean(entry && entry.isIntersecting);
-          if (isZoneVisible) {
-            updateScrollTargets();
-            wakeLoop();
+          if (isZoneVisible && !isMobileOrTouchDisabled() && !isReducedMotion()) {
+            refreshCachedBounds();
+            if (!isStageHidden) {
+              updateScrollTargetsFromCache();
+              wakeLoop();
+            } else {
+              stopLoop();
+            }
           } else {
             stopLoop();
           }
@@ -319,9 +391,8 @@
 
     if (typeof MutationObserver === "function") {
       const viewObserver = new MutationObserver(() => {
-        if (canRun()) {
-          updateScrollTargets();
-          wakeLoop();
+        if (buyerViewEl.classList.contains("active") && homeTabEl.classList.contains("active")) {
+          handleStateReevaluation();
         } else {
           stopLoop();
         }
@@ -332,23 +403,24 @@
 
     document.addEventListener("visibilitychange", () => {
       if (canRun()) {
-        updateScrollTargets();
+        updateScrollTargetsFromCache();
         wakeLoop();
       } else {
         stopLoop();
       }
     });
 
+    if (mobileOrTouchMedia && typeof mobileOrTouchMedia.addEventListener === "function") {
+      mobileOrTouchMedia.addEventListener("change", handleStateReevaluation);
+    }
+    if (desktopHoverMedia && typeof desktopHoverMedia.addEventListener === "function") {
+      desktopHoverMedia.addEventListener("change", handleStateReevaluation);
+    }
     if (reducedMotionMedia && typeof reducedMotionMedia.addEventListener === "function") {
-      reducedMotionMedia.addEventListener("change", () => {
-        wakeLoop();
-      });
+      reducedMotionMedia.addEventListener("change", handleStateReevaluation);
     }
 
-    if (!isReducedMotion()) {
-      updateScrollTargets();
-      wakeLoop();
-    }
+    handleStateReevaluation();
   }
 
   function safeStart() {
