@@ -10785,10 +10785,187 @@
       cursorY = doc.lastAutoTable.finalY + 8;
 
       // =========================================================================
-      // BAGIAN E — RINGKASAN AUDIT HARGA (SCD TIPE 2) & KEPATUHAN SISTEM FASE 4
+      // BAGIAN E — DAFTAR PEMBELI & RINCIAN TRANSAKSI PERIODE TERPILIH
       // =========================================================================
+      ensureSpace(34);
+
+      const normalizePdfOrderStatus = (st) => {
+        const low = String(st || "").trim().toLowerCase();
+        if (low === "selesai") return "Selesai";
+        if (low === "ditolak") return "Ditolak";
+        if (low === "sedang disiapkan") return "Sedang Disiapkan";
+        return "Menunggu Konfirmasi";
+      };
+
+      const uniqueBuyerSet = new Set();
+      const buyerDetailRows = filteredOrders.map((ord) => {
+        const m = merchantMap.get(String(ord.merchant_id));
+        const standName = cleanPdfText(m?.shop_name || ord.merchant_id || "Stand Kantin");
+        const cleanCode = cleanPdfText(String(ord.id || "-").replace(/^#+/, "")) || "-";
+        const timeLabel = cleanPdfText(formatAdminOrderTimestamp(ord) || "-");
+        const rawPickup = cleanPdfText(ord.pickup_time || "");
+        const pickupLabel = rawPickup && rawPickup !== "-" ? `${rawPickup.replace(/\s*WIB$/i, "")} WIB` : "-";
+
+        const buyerName = cleanPdfText(ord.buyer_name || "Pembeli") || "Pembeli";
+        const rawNpm = cleanPdfText(ord.nomor_identitas || ord.npm || "");
+        const npmDisplay = rawNpm || "-";
+        const rawWa = cleanPdfText(ord.wa || "");
+        const waDisplay = rawWa || "-";
+        const segLabel = cleanPdfText(mapBuyerSegmentDisplay(ord.kategori_pembeli, rawNpm));
+
+        const waDigits = rawWa.replace(/\D/g, "");
+        const buyerKey =
+          waDigits.length >= 8
+            ? `wa:${waDigits}`
+            : rawNpm
+              ? `npm:${rawNpm.toLowerCase()}`
+              : `name:${buyerName.toLowerCase()}`;
+        uniqueBuyerSet.add(buyerKey);
+
+        const items = normalizeAdminOrderItems(ord.items);
+        const orderItems =
+          items.length > 0
+            ? items
+            : [{ name: "Paket Pesanan Kantin", qty: 1, price: Number(ord.total) || 0 }];
+        const orderRev =
+          orderItems.reduce((acc, it) => acc + (Number(it.qty) || 0) * (Number(it.price) || 0), 0) ||
+          (Number(ord.total) || 0);
+        const itemsSummaryLines = orderItems.map(
+          (it) => `- ${Number(it.qty) || 1}x ${cleanPdfText(it.name || "Menu")}`
+        );
+
+        const normStatus = normalizePdfOrderStatus(ord.status);
+
+        return [
+          `${cleanCode}\n${timeLabel}\nAmbil: ${pickupLabel}`,
+          `${buyerName}\nSegmen: ${segLabel}\nNPM: ${npmDisplay}\nWA: ${waDisplay}`,
+          `${standName}\n${itemsSummaryLines.join("\n")}`,
+          formatRupiah(orderRev),
+          normStatus
+        ];
+      });
+
       drawSectionHeading(
         "E",
+        "Daftar Pembeli & Rincian Transaksi Periode Terpilih",
+        `Periode: ${periodSpec.fullLabel}  |  Total Pembeli Unik: ${uniqueBuyerSet.size}  |  Nota Valid (Diproses & Selesai): ${validOrders.length}  |  Ditolak: ${rejectedOrders.length}`
+      );
+
+      const buyerTableBody =
+        buyerDetailRows.length > 0
+          ? buyerDetailRows
+          : [
+              [
+                {
+                  content: "Belum ada data pembeli atau transaksi pada periode terpilih.",
+                  colSpan: 5,
+                  styles: { halign: "center", fontStyle: "italic", textColor: C_MUTED, fillColor: C_CREAM }
+                }
+              ]
+            ];
+
+      doc.autoTable({
+        startY: cursorY,
+        head: [["Kode & Waktu", "Data Pembeli", "Stand & Pesanan", "Total", "Status"]],
+        body: buyerTableBody,
+        theme: "grid",
+        showHead: "everyPage",
+        rowPageBreak: "avoid",
+        styles: {
+          fontSize: 8.5,
+          cellPadding: 2.3,
+          textColor: C_TEXT,
+          lineColor: C_BORDER,
+          lineWidth: 0.2,
+          overflow: "linebreak",
+          valign: "top"
+        },
+        headStyles: {
+          fillColor: C_FOREST,
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 8.5,
+          valign: "middle"
+        },
+        alternateRowStyles: { fillColor: C_CREAM },
+        columnStyles: {
+          0: { cellWidth: 32 },
+          1: { cellWidth: 46 },
+          2: { cellWidth: 54 },
+          3: { cellWidth: 24, halign: "right", fontStyle: "bold" },
+          4: { cellWidth: 26, halign: "center", fontStyle: "bold", valign: "middle" }
+        },
+        didParseCell: (data) => {
+          if (data.section !== "body") return;
+          if (data.column.index === 4) {
+            const st = String(data.cell.raw || "").trim().toLowerCase();
+            if (st === "selesai") {
+              data.cell.styles.fillColor = [220, 252, 231];
+              data.cell.styles.textColor = [22, 101, 52];
+            } else if (st === "sedang disiapkan") {
+              data.cell.styles.fillColor = [219, 234, 254];
+              data.cell.styles.textColor = [30, 64, 175];
+            } else if (st === "ditolak") {
+              data.cell.styles.fillColor = [254, 226, 226];
+              data.cell.styles.textColor = [153, 27, 27];
+            } else if (st === "menunggu konfirmasi") {
+              data.cell.styles.fillColor = [254, 243, 199];
+              data.cell.styles.textColor = [146, 64, 14];
+            }
+          }
+        },
+        willDrawCell: (data) => {
+          if (
+            data.section === "body" &&
+            buyerDetailRows.length > 0 &&
+            (data.column.index === 0 || data.column.index === 1 || data.column.index === 2) &&
+            Array.isArray(data.cell.text) &&
+            data.cell.text.length > 1
+          ) {
+            data.cell._customMultiLines = [...data.cell.text];
+            data.cell.text = [];
+          }
+        },
+        didDrawCell: (data) => {
+          const lines = data.cell._customMultiLines;
+          if (!Array.isArray(lines) || lines.length === 0) return;
+
+          const colIdx = data.column.index;
+          const padLeft = typeof data.cell.padding === "function" ? data.cell.padding("left") : 2.3;
+          const padTop = typeof data.cell.padding === "function" ? data.cell.padding("top") : 2.3;
+          const fontSizePt = data.cell.styles.fontSize || 8.5;
+          const lineStepMm = fontSizePt * 0.352778 * 1.18;
+          const startX = data.cell.x + padLeft;
+          let y = data.cell.y + padTop + fontSizePt * 0.352778 * 0.85;
+
+          let reachedDetail = false;
+          lines.forEach((line, idx) => {
+            if (colIdx === 1 && (/^Segmen:/i.test(line) || /^NPM:/i.test(line) || /^WA:/i.test(line))) {
+              reachedDetail = true;
+            } else if (colIdx === 2 && line.startsWith("- ")) {
+              reachedDetail = true;
+            } else if (colIdx === 0 && idx > 0) {
+              reachedDetail = true;
+            }
+
+            const isBoldLine = !reachedDetail;
+            doc.setFont("helvetica", isBoldLine ? "bold" : "normal");
+            doc.setFontSize(isBoldLine ? fontSizePt : Math.max(7.6, fontSizePt - 0.5));
+            doc.setTextColor(...(isBoldLine ? C_TEXT : C_MUTED));
+            doc.text(String(line), startX, y);
+            y += lineStepMm;
+          });
+        },
+        margin: { top: 18, bottom: 20, left: MARGIN_X, right: MARGIN_X }
+      });
+
+      cursorY = doc.lastAutoTable.finalY + 8;
+
+      // =========================================================================
+      // BAGIAN F — RINGKASAN AUDIT HARGA (SCD TIPE 2) & KEPATUHAN SISTEM FASE 4
+      // =========================================================================
+      drawSectionHeading(
+        "F",
         "Ringkasan Audit Harga (SCD Tipe 2) & Kepatuhan Sistem Fase 4",
         `Snapshot metadata harga & kepatuhan arsitektur basis data saat dicetak (${printedAt})`
       );
