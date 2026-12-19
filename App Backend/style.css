@@ -10894,17 +10894,58 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 }
 
 /* Grafik Batang, Peringkat Menu, Peak Hours & Segmen */
-#view-merchant.merchant-theme-dark .bar-col span,
-#view-merchant.merchant-theme-dark .bar-val,
-#view-merchant.merchant-theme-dark .olap-bar-label,
-#view-merchant.merchant-theme-dark .olap-bar-val,
-#view-merchant.merchant-theme-dark .olap-prop-label,
-#view-merchant.merchant-theme-dark .olap-prop-val {
-  color: #E2E8F0 !important;
+#view-merchant.merchant-theme-dark .olap-barchart-wrap {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
+#view-merchant.merchant-theme-dark .olap-bar-track {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-bar-fill {
+  background: linear-gradient(180deg, #F97316 0%, #22C55E 100%) !important;
+}
+
+#view-merchant.merchant-theme-dark .bar-col span,
+#view-merchant.merchant-theme-dark .bar-val,
+#view-merchant.merchant-theme-dark .olap-bar-val {
+  color: #E5E7EB !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-bar-label,
+#view-merchant.merchant-theme-dark .olap-prop-label,
+#view-merchant.merchant-theme-dark .olap-prop-val {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .merchant-main .bar-fill {
+  background: rgba(74, 222, 128, 0.34) !important;
+}
+
+#view-merchant.merchant-theme-dark .merchant-main .bar-col.today .bar-fill {
+  background: linear-gradient(180deg, #4ADE80 0%, #16A34A 100%) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-hbar-head strong {
+  color: #F1F5F9 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-hbar-head span {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-hbar-track,
 #view-merchant.merchant-theme-dark .olap-prop-track {
-  background: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-hbar-fill {
+  background: linear-gradient(90deg, #16A34A 0%, #4ADE80 100%) !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-hbar-fill.is-orange {
+  background: linear-gradient(90deg, #EA580C 0%, #FB923C 100%) !important;
 }
 
 #view-merchant.merchant-theme-dark .olap-rank-card,
@@ -10912,6 +10953,11 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   background: #1f332a !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
   color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-rank-num:not(.rank-1):not(.rank-2):not(.rank-3) {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #F1F5F9 !important;
 }
 
 #view-merchant.merchant-theme-dark .olap-rank-left strong,
@@ -10922,6 +10968,65 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 
 #view-merchant.merchant-theme-dark .olap-rank-metrics small,
 #view-merchant.merchant-theme-dark .top-menu-row small {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-card {
+  background: #1f332a !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-name {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-meta {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-cat {
+  background: rgba(74, 222, 128, 0.16) !important;
+  color: #86EFAC !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-sold {
+  color: #86EFAC !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-omzet {
+  color: #FDBA74 !important;
+}
+
+#view-merchant.merchant-theme-dark .top-menu-rank:not(.rank-1):not(.rank-2):not(.rank-3) {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #FDBA74 !important;
+}
+
+#view-merchant.merchant-theme-dark .sage-highlight-card {
+  background: rgba(28, 52, 40, 0.94) !important;
+  border: 1px solid rgba(134, 239, 172, 0.25) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .sage-highlight-card h3 {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .sage-highlight-card p {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .empty-state-banner {
+  background: rgba(24, 40, 33, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+#view-merchant.merchant-theme-dark .empty-state-banner h3 {
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .empty-state-banner p {
   color: #CBD5E1 !important;
 }
 
@@ -10943,6 +11048,65 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 
 #view-merchant.merchant-theme-dark .clean-table td strong {
   color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .clean-table td small {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .olap-audit-body {
+  border-top-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+#view-merchant.merchant-theme-dark .order-filter-pill,
+#view-merchant.merchant-theme-dark .sub-tab-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #E2E8F0 !important;
+}
+
+#view-merchant.merchant-theme-dark .order-filter-pill.active,
+#view-merchant.merchant-theme-dark .sub-tab-btn.active {
+  background: #235c40 !important;
+  border-color: rgba(134, 239, 172, 0.5) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .merchant-period-btn:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #F8FAFC !important;
+}
+
+#view-merchant.merchant-theme-dark .quick-stock-count {
+  color: #86EFAC !important;
+}
+
+#view-merchant.merchant-theme-dark .quick-stock-count[style*="#b91c1c"] {
+  color: #FCA5A5 !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-qstock.is-plus5 {
+  background: rgba(59, 130, 246, 0.24) !important;
+  border-color: rgba(96, 165, 250, 0.45) !important;
+  color: #BFDBFE !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-qstock.is-minus5 {
+  background: rgba(234, 88, 12, 0.24) !important;
+  border-color: rgba(251, 146, 60, 0.45) !important;
+  color: #FED7AA !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-qstock.is-empty-action {
+  background: rgba(220, 38, 38, 0.24) !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #FECACA !important;
+}
+
+#view-merchant.merchant-theme-dark .btn-qstock.is-restock-action {
+  background: rgba(22, 163, 74, 0.26) !important;
+  border-color: rgba(74, 222, 128, 0.45) !important;
+  color: #BBF7D0 !important;
 }
 
 #view-merchant.merchant-theme-dark .olap-grand-total-row,
