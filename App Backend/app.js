@@ -9923,6 +9923,12 @@
     return `${periodSpec.periodTitle} (${periodSpec.rangeLabel})`;
   }
 
+  // Helper terpusat status transaksi valid Admin (sinkron 100% dengan Panel Admin Web: Selesai + Sedang Disiapkan)
+  function isAdminValidOrderStatus(status) {
+    const low = String(status || "").trim().toLowerCase();
+    return low === "selesai" || low === "sedang disiapkan";
+  }
+
   async function exportAdminAnalyticsPdf() {
     const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
     if (!JsPdfCtor) {
@@ -10019,10 +10025,12 @@
       });
 
       const isDoneStatus = (st) => String(st || "").trim().toLowerCase() === "selesai";
+      const isPrepStatus = (st) => String(st || "").trim().toLowerCase() === "sedang disiapkan";
       const isRejectedStatus = (st) => String(st || "").trim().toLowerCase() === "ditolak";
 
-      const validOrders = filteredOrders.filter((o) => !isRejectedStatus(o.status));
+      const validOrders = filteredOrders.filter((o) => isAdminValidOrderStatus(o.status));
       const doneOrders = filteredOrders.filter((o) => isDoneStatus(o.status));
+      const prepOrders = filteredOrders.filter((o) => isPrepStatus(o.status));
       const rejectedOrders = filteredOrders.filter((o) => isRejectedStatus(o.status));
 
       const standAggMap = new Map();
@@ -10120,21 +10128,21 @@
         if (isDone) {
           totalDoneRevenue += orderRev;
           totalDonePortions += orderQty;
+        }
 
-          const rawNpm = cleanPdfText(ord.nomor_identitas || ord.npm || "");
-          const segLbl = mapBuyerSegmentDisplay(ord.kategori_pembeli, rawNpm);
-          const segBucket = segmentMap.get(segLbl) || segmentMap.get("Umum / Tamu");
-          segBucket.txCount += 1;
-          segBucket.qty += orderQty;
-          segBucket.revenue += orderRev;
+        const rawNpm = cleanPdfText(ord.nomor_identitas || ord.npm || "");
+        const segLbl = mapBuyerSegmentDisplay(ord.kategori_pembeli, rawNpm);
+        const segBucket = segmentMap.get(segLbl) || segmentMap.get("Umum / Tamu");
+        segBucket.txCount += 1;
+        segBucket.qty += orderQty;
+        segBucket.revenue += orderRev;
 
-          const pInfo = mapCampusPartitionInfo(areaLbl);
-          const pBucket = partitionAreaAggMap.get(pInfo.areaDisplay);
-          if (pBucket) {
-            pBucket.txDone += 1;
-            pBucket.qtyDone += orderQty;
-            pBucket.revDone += orderRev;
-          }
+        const pInfo = mapCampusPartitionInfo(areaLbl);
+        const pBucket = partitionAreaAggMap.get(pInfo.areaDisplay);
+        if (pBucket) {
+          pBucket.txDone += 1;
+          pBucket.qtyDone += orderQty;
+          pBucket.revDone += orderRev;
         }
       });
 
@@ -10218,7 +10226,7 @@
         .slice(0, 10);
 
       const { printedAt } = getExportTimestampInfo({ shopName: "Admin_YupienClick" });
-      const avgPerDoneTx = doneOrders.length > 0 ? Math.round(totalDoneRevenue / doneOrders.length) : 0;
+      const avgPerValidTx = validOrders.length > 0 ? Math.round(totalValidRevenue / validOrders.length) : 0;
       const isNilPeriod = validOrders.length === 0;
 
       // Palet & utilitas tata letak PDF
@@ -10314,15 +10322,17 @@
       // 6 Kotak KPI Ringkas (grid 3 x 2)
       const kpiCards = [
         {
-          label: "TOTAL PENDAPATAN (SELESAI)",
-          value: formatRupiah(totalDoneRevenue),
-          sub: `${doneOrders.length} nota selesai`,
+          label: "TOTAL PENDAPATAN (VALID)",
+          value: formatRupiah(totalValidRevenue),
+          sub: "Transaksi Diproses & Selesai",
           accent: true
         },
         {
           label: "TRANSAKSI VALID (NOTA)",
           value: `${validOrders.length} nota`,
-          sub: isNilPeriod ? "Belum ada transaksi valid" : `Omzet valid: ${formatRupiah(totalValidRevenue)}`,
+          sub: isNilPeriod
+            ? "Belum ada transaksi valid"
+            : `${doneOrders.length} selesai • ${prepOrders.length} diproses`,
           accent: false
         },
         {
@@ -10334,13 +10344,13 @@
         {
           label: "TOTAL PORSI TERJUAL",
           value: `${totalValidPortions} porsi`,
-          sub: `${totalDonePortions} porsi selesai`,
+          sub: `${totalDonePortions} selesai • ${Math.max(0, totalValidPortions - totalDonePortions)} diproses`,
           accent: false
         },
         {
           label: "RATA-RATA / TRANSAKSI",
-          value: formatRupiah(avgPerDoneTx),
-          sub: "Nilai rata-rata nota selesai",
+          value: formatRupiah(avgPerValidTx),
+          sub: "Nilai rata-rata nota valid",
           accent: false
         },
         {
@@ -10398,7 +10408,7 @@
             ? `Terdapat ${rejectedOrders.length} pesanan ditolak dengan mekanisme rollback stok otomatis ACID.`
             : "Tidak terdapat pesanan ditolak pada periode ini sehingga tingkat pemenuhan pesanan tetap optimal.";
         narrativeText =
-          `Pada periode ${periodSpec.fullLabel}, tercatat ${validOrders.length} transaksi valid (${totalValidPortions} porsi) dengan realisasi pendapatan selesai sebesar ${formatRupiah(totalDoneRevenue)}. ` +
+          `Pada periode ${periodSpec.fullLabel}, tercatat ${validOrders.length} transaksi valid (${totalValidPortions} porsi) dengan total pendapatan transaksi valid (Diproses & Selesai) sebesar ${formatRupiah(totalValidRevenue)}. ` +
           (topStand
             ? `Kontributor omzet terbesar berasal dari ${topStand.shopName} sebesar ${formatRupiah(topStand.revenue)} (${topStand.txCount} transaksi)`
             : "Aktivitas penjualan tersebar lintas stand kantin") +
@@ -10574,7 +10584,7 @@
 
       doc.autoTable({
         startY: cursorY,
-        head: [["Area Kantin", "Tabel Partisi PostgreSQL", "Jml Stand", "Nota Selesai", "Unit Terjual", "Total Omzet (Rp)"]],
+        head: [["Area Kantin", "Tabel Partisi PostgreSQL", "Jml Stand", "Nota Valid", "Unit Terjual", "Total Omzet (Rp)"]],
         body: partBody,
         theme: "grid",
         rowPageBreak: "avoid",
@@ -10630,7 +10640,7 @@
 
       cursorY = doc.lastAutoTable.finalY + 6.5;
 
-      drawSubHeading("3. Distribusi Segmen Pembeli (Transaksi Selesai)");
+      drawSubHeading("3. Distribusi Segmen Pembeli (Transaksi Valid)");
       const segTotalRev = segmentRows.reduce((acc, s) => acc + s.revenue, 0);
       const segTotalTx = segmentRows.reduce((acc, s) => acc + s.txCount, 0);
       const segTotalQty = segmentRows.reduce((acc, s) => acc + s.qty, 0);
@@ -10648,7 +10658,7 @@
 
       doc.autoTable({
         startY: cursorY,
-        head: [["Segmen Pembeli", "Nota Selesai", "Porsi Terjual", "Total Omzet (Rp)", "% Kontribusi"]],
+        head: [["Segmen Pembeli", "Nota Valid", "Porsi Terjual", "Total Omzet (Rp)", "% Kontribusi"]],
         body: segBody,
         theme: "grid",
         rowPageBreak: "avoid",
@@ -11032,7 +11042,7 @@
     ctx.fillText("Menu Terlaris — Unit Terjual (Pcs)", 18, 28);
     ctx.fillStyle = "#5F6F65";
     ctx.font = "11px Calibri, Arial, sans-serif";
-    ctx.fillText("Peringkat produk dengan penjualan tertinggi (Realisasi Selesai)", 18, 44);
+    ctx.fillText("Peringkat produk dengan penjualan tertinggi (Transaksi Valid)", 18, 44);
 
     const items = (topItems || []).filter((x) => (Number(x.qty) || 0) > 0).slice(0, 6);
     if (items.length === 0) {
@@ -11115,7 +11125,7 @@
     ctx.fillText("Distribusi Omzet per Segmen Pembeli", 18, 28);
     ctx.fillStyle = "#5F6F65";
     ctx.font = "11px Calibri, Arial, sans-serif";
-    ctx.fillText("Proporsi kontribusi pendapatan transaksi Selesai", 18, 44);
+    ctx.fillText("Proporsi kontribusi pendapatan transaksi Valid", 18, 44);
 
     const palette = ["#1B2B22", "#D2693E", "#4D7C5F", "#C89D3C"];
     const totalRev = (segmentItems || []).reduce((acc, s) => acc + (Number(s.revenue) || 0), 0);
@@ -11463,8 +11473,7 @@
         return "Makanan";
       };
 
-      // 4. Olah metrik transaksi (khusus realisasi Selesai untuk KPI Omzet, + rekap semua status)
-      const isDoneStatus = (st) => String(st || "").trim().toLowerCase() === "selesai";
+      // 4. Olah metrik transaksi valid (Selesai + Sedang Disiapkan, sinkron dengan Panel Admin Web, + rekap seluruh status)
       const isRejectedStatus = (st) => String(st || "").trim().toLowerCase() === "ditolak";
       const normalizeStatusLabel = (st) => {
         const s = String(st || "").trim();
@@ -11475,8 +11484,8 @@
         return "Menunggu Konfirmasi";
       };
 
-      const doneOrders = filteredOrders.filter((o) => isDoneStatus(o.status));
-      const menuSalesMap = new Map(); // realisasi Selesai
+      const validOrders = filteredOrders.filter((o) => isAdminValidOrderStatus(o.status));
+      const menuSalesMap = new Map(); // transaksi valid (Selesai + Sedang Disiapkan)
       const segmentMap = new Map([
         ["Mahasiswa UPN", { label: "Mahasiswa UPN", txCount: 0, qty: 0, revenue: 0 }],
         ["Dosen / Tendik", { label: "Dosen / Tendik", txCount: 0, qty: 0, revenue: 0 }],
@@ -11513,8 +11522,8 @@
 
       // Detail item flattened rows for Sheet 2
       const detailItemRows = [];
-      let totalDoneRevenue = 0;
-      let totalDoneQty = 0;
+      let totalValidRevenue = 0;
+      let totalValidQty = 0;
 
       filteredOrders.forEach((ord) => {
         const m = merchantMap.get(String(ord.merchant_id));
@@ -11545,7 +11554,9 @@
           stEntry.amount += orderAmountSum;
         }
 
-        // Peak hour (seluruh pesanan non-ditolak mencerminkan beban antrean ambil)
+        const isValidOrder = isAdminValidOrderStatus(normStatus);
+
+        // Peak hour (seluruh pesanan non-ditolak mencerminkan beban antrean ambil; omzet menghitung transaksi valid)
         if (!isRejectedStatus(ord.status) && pickupSlot && pickupSlot !== "-") {
           const slotKey = pickupSlot.slice(0, 5);
           if (!peakHourMap.has(slotKey)) {
@@ -11554,12 +11565,12 @@
           const ph = peakHourMap.get(slotKey);
           ph.txCount += 1;
           ph.qty += orderQtySum;
-          if (normStatus === "Selesai") ph.revenue += orderAmountSum;
+          if (isValidOrder) ph.revenue += orderAmountSum;
         }
 
-        if (normStatus === "Selesai") {
-          totalDoneRevenue += orderAmountSum;
-          totalDoneQty += orderQtySum;
+        if (isValidOrder) {
+          totalValidRevenue += orderAmountSum;
+          totalValidQty += orderQtySum;
 
           const segEntry = segmentMap.get(segLabel) || segmentMap.get("Umum / Tamu");
           segEntry.txCount += 1;
@@ -11610,7 +11621,7 @@
             note: String(itemNote || "-").trim() || "-"
           });
 
-          if (normStatus === "Selesai") {
+          if (isValidOrder) {
             const mKey = `${standName}::${it.name.toLowerCase()}`;
             if (!menuSalesMap.has(mKey)) {
               menuSalesMap.set(mKey, {
@@ -11956,17 +11967,17 @@
       const s2DataStart = s2HeadRow + 1;
       const s2DataEnd = s2RowPtr - 1;
       const s2TotalRow = s2RowPtr;
-      ws2.getCell(s2TotalRow, 1).value = "TOTAL PERIODE (REALISASI SELESAI)";
+      ws2.getCell(s2TotalRow, 1).value = "TOTAL PERIODE (TRANSAKSI VALID)";
       ws2.mergeCells(s2TotalRow, 1, s2TotalRow, 11);
       ws2.getCell(s2TotalRow, 12).value = {
-        formula: `IFERROR(SUMIFS(L${s2DataStart}:L${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai"),0)`,
-        result: totalDoneQty
+        formula: `IFERROR(SUMIFS(L${s2DataStart}:L${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai")+SUMIFS(L${s2DataStart}:L${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Sedang Disiapkan"),0)`,
+        result: totalValidQty
       };
       ws2.getCell(s2TotalRow, 14).value = {
-        formula: `IFERROR(SUMIFS(N${s2DataStart}:N${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai"),0)`,
-        result: totalDoneRevenue
+        formula: `IFERROR(SUMIFS(N${s2DataStart}:N${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai")+SUMIFS(N${s2DataStart}:N${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Sedang Disiapkan"),0)`,
+        result: totalValidRevenue
       };
-      ws2.getCell(s2TotalRow, 16).value = `${doneOrders.length} Nota Selesai`;
+      ws2.getCell(s2TotalRow, 16).value = `${validOrders.length} Nota Valid`;
       styleTotalRow(ws2, s2TotalRow, 1, 17);
       ws2.getCell(s2TotalRow, 12).alignment = { vertical: "middle", horizontal: "right" };
       ws2.getCell(s2TotalRow, 12).numFmt = FMT_INT;
@@ -12302,7 +12313,7 @@
       s6Row += 1;
 
       const b1HeadRow = s6Row;
-      ["Area Kantin", "Tabel Partisi PostgreSQL", "Kunci Partisi", "Jumlah Stand", "Nota Selesai", "Unit Terjual", "Total Omzet (Rp)"].forEach(
+      ["Area Kantin", "Tabel Partisi PostgreSQL", "Kunci Partisi", "Jumlah Stand", "Nota Valid", "Unit Terjual", "Total Omzet (Rp)"].forEach(
         (h, i) => {
           ws6.getCell(b1HeadRow, i + 1).value = h;
         }
@@ -12366,7 +12377,7 @@
       s6Row += 1;
 
       const b2HeadRow = s6Row;
-      ["Peringkat", "Slot Jam Ambil", "Jumlah Pesanan", "Total Porsi (Pcs)", "Omzet Realisasi (Rp)", "% Beban Antrean", "Tingkat Kepadatan"].forEach(
+      ["Peringkat", "Slot Jam Ambil", "Jumlah Pesanan", "Total Porsi (Pcs)", "Omzet Valid (Rp)", "% Beban Antrean", "Tingkat Kepadatan"].forEach(
         (h, i) => {
           ws6.getCell(b2HeadRow, i + 1).value = h;
         }
@@ -12465,7 +12476,7 @@
       let catQtySum = 0;
       let catRevSum = 0;
 
-      if (doneOrders.length === 0) {
+      if (validOrders.length === 0) {
         styleEmptyMergedRow(ws6, s6Row, 1, 5, "Belum ada data penjualan pada periode ini");
         s6Row += 1;
       } else {
@@ -12532,7 +12543,7 @@
       s7Row += 1;
 
       const s7Head1 = s7Row;
-      ["Nama Stand", "Pemilik", "Area & Lapak", "Status Toko", "Total Menu", "Nota Selesai", "Pesanan Ditolak", "Total Omzet (Rp)"].forEach(
+      ["Nama Stand", "Pemilik", "Area & Lapak", "Status Toko", "Total Menu", "Nota Valid", "Pesanan Ditolak", "Total Omzet (Rp)"].forEach(
         (h, i) => {
           ws7.getCell(s7Head1, i + 1).value = h;
         }
@@ -12544,10 +12555,14 @@
         .map((m) => {
           const mId = String(m.id);
           const mOrders = filteredOrders.filter((o) => String(o.merchant_id) === mId);
-          const mDone = mOrders.filter((o) => isDoneStatus(o.status));
+          const mValid = mOrders.filter((o) => isAdminValidOrderStatus(o.status));
           const mRej = mOrders.filter((o) => isRejectedStatus(o.status));
           const mMenus = productsRaw.filter((p) => String(p.merchant_id) === mId).length;
-          const mRev = mDone.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
+          const mRev = mValid.reduce((acc, o) => {
+            const its = normalizeAdminOrderItems(o.items);
+            const sumIts = its.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+            return acc + (sumIts || (Number(o.total) || 0));
+          }, 0);
           const areaLapak = `${m.area ? formatCampusAreaLabel(m.area) : "Kantin Pusat"} • ${m.lapak || "-"}`;
           return {
             shopName: m.shop_name || "Stand Kantin",
@@ -12555,7 +12570,7 @@
             areaLapak,
             statusToko: m.is_open ? "Buka" : "Tutup",
             menuCount: mMenus,
-            doneCount: mDone.length,
+            doneCount: mValid.length,
             rejCount: mRej.length,
             revenue: mRev
           };
@@ -12727,7 +12742,7 @@
       const tblStartRow = 25;
 
       // --- Tabel Kiri Atas (A..F): Rekap Penjualan per Menu (OLAP RANK) ---
-      ws1.getCell(tblStartRow, 1).value = "REKAP PENJUALAN PER MENU (OLAP RANK — REALISASI SELESAI)";
+      ws1.getCell(tblStartRow, 1).value = "REKAP PENJUALAN PER MENU (OLAP RANK — TRANSAKSI VALID)";
       ws1.getCell(tblStartRow, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: PALETTE.textMain } };
       const tMenuHead = tblStartRow + 1;
       ["Rank", "Nama Menu", "Stand", "Unit (Pcs)", "Omzet (Rp)", "% Omzet"].forEach((h, i) => {
@@ -12789,7 +12804,7 @@
       ws1.getCell(tMenuTotalRow, 6).numFmt = FMT_PCT;
 
       // --- Tabel Kanan Atas (H..L / kol 8..12): Rekap Segmen Pembeli ---
-      ws1.getCell(tblStartRow, 8).value = "REKAP SEGMEN PEMBELI (REALISASI SELESAI)";
+      ws1.getCell(tblStartRow, 8).value = "REKAP SEGMEN PEMBELI (TRANSAKSI VALID)";
       ws1.getCell(tblStartRow, 8).font = { name: "Calibri", size: 11, bold: true, color: { argb: PALETTE.textMain } };
       const tSegHead = tblStartRow + 1;
       ["Segmen Pembeli", "Nota", "Item (Pcs)", "Omzet (Rp)", "% Porsi"].forEach((h, i) => {
@@ -12803,7 +12818,7 @@
       let segQtySum = 0;
       let segRevSum = 0;
 
-      if (doneOrders.length === 0) {
+      if (validOrders.length === 0) {
         styleEmptyMergedRow(ws1, tSegRowPtr, 8, 12, "Tidak ada transaksi pada periode ini");
         tSegRowPtr += 1;
       } else {
@@ -12860,7 +12875,7 @@
       ws1.getCell(secondBlockTitleRow, 1).value = "REKAP PENDAPATAN HARIAN (OLAP GROUP BY ROLLUP)";
       ws1.getCell(secondBlockTitleRow, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: PALETTE.textMain } };
       const tRollHead = secondBlockTitleRow + 1;
-      ["No", "Tanggal Transaksi", "Status", "Nota Selesai", "Unit (Pcs)", "Omzet Harian (Rp)"].forEach((h, i) => {
+      ["No", "Tanggal Transaksi", "Status", "Nota Valid", "Unit (Pcs)", "Omzet Harian (Rp)"].forEach((h, i) => {
         ws1.getCell(tRollHead, i + 1).value = h;
       });
       styleHeaderRow(ws1, tRollHead, 1, 6);
@@ -12883,13 +12898,13 @@
           const r = tRollRowPtr;
           ws1.getCell(r, 1).value = idx + 1;
           ws1.getCell(r, 2).value = formatAdminDateHeading(d.dateISO);
-          ws1.getCell(r, 3).value = "Selesai";
+          ws1.getCell(r, 3).value = "Valid";
           ws1.getCell(r, 4).value = d.txCount;
           ws1.getCell(r, 5).value = d.qty;
           ws1.getCell(r, 6).value = d.revenue;
           styleDataRow(ws1, r, 1, 6, idx % 2 === 1);
           ws1.getCell(r, 1).alignment = { vertical: "middle", horizontal: "center" };
-          applyStatusBadgeStyle(ws1.getCell(r, 3), "Selesai");
+          applyStatusBadgeStyle(ws1.getCell(r, 3), "Valid");
           [4, 5].forEach((c) => {
             ws1.getCell(r, c).alignment = { vertical: "middle", horizontal: "right" };
             ws1.getCell(r, c).numFmt = FMT_INT;
@@ -12979,33 +12994,35 @@
       ws1.getCell(tStatTotalRow, 12).alignment = { vertical: "middle", horizontal: "right" };
       ws1.getCell(tStatTotalRow, 12).numFmt = FMT_PCT;
 
-      // --- 6 Kartu KPI di Baris 4–6 (Khusus Realisasi Selesai untuk Metrik Omzet) ---
-      const kpiDoneNotaFormula =
-        filteredOrders.length > 0 ? `IFERROR(I${tStatStart},0)` : `IFERROR(I${tStatTotalRow},0)`;
-      const avgPerTxResult = doneOrders.length > 0 ? Math.round(totalDoneRevenue / doneOrders.length) : 0;
+      // --- 6 Kartu KPI di Baris 4–6 (Transaksi Valid: Selesai + Sedang Disiapkan) ---
+      const kpiValidNotaFormula =
+        filteredOrders.length > 0
+          ? `IFERROR(I${tStatStart}+I${tStatStart + 1},0)`
+          : `IFERROR(I${tStatTotalRow},0)`;
+      const avgPerTxResult = validOrders.length > 0 ? Math.round(totalValidRevenue / validOrders.length) : 0;
       const kpiSpecs = [
         {
           cols: [1, 2],
-          label: "TOTAL PENDAPATAN (SELESAI)",
-          value: { formula: `IFERROR('Detail Transaksi'!N${s2TotalRow},0)`, result: totalDoneRevenue },
+          label: "TOTAL PENDAPATAN (VALID)",
+          value: { formula: `IFERROR('Detail Transaksi'!N${s2TotalRow},0)`, result: totalValidRevenue },
           numFmt: FMT_CURRENCY,
-          sub: "Realisasi transaksi Selesai",
+          sub: "Transaksi Diproses & Selesai",
           isAccent: true
         },
         {
           cols: [3, 4],
           label: "TOTAL TRANSAKSI (NOTA)",
-          value: { formula: kpiDoneNotaFormula, result: doneOrders.length },
+          value: { formula: kpiValidNotaFormula, result: validOrders.length },
           numFmt: FMT_INT,
-          sub: "Nota berstatus Selesai",
+          sub: "Nota Valid (Diproses & Selesai)",
           isAccent: false
         },
         {
           cols: [5, 6],
           label: "TOTAL ITEM TERJUAL (PCS)",
-          value: { formula: `IFERROR('Detail Transaksi'!L${s2TotalRow},0)`, result: totalDoneQty },
+          value: { formula: `IFERROR('Detail Transaksi'!L${s2TotalRow},0)`, result: totalValidQty },
           numFmt: FMT_INT,
-          sub: "Unit produk terealisasi",
+          sub: "Porsi terjual (Valid)",
           isAccent: false
         },
         {
@@ -13013,7 +13030,7 @@
           label: "RATA-RATA / TRANSAKSI",
           value: { formula: "IFERROR(A5/C5,0)", result: avgPerTxResult },
           numFmt: FMT_CURRENCY,
-          sub: "Nilai rata-rata per nota",
+          sub: "Nilai rata-rata per nota valid",
           isAccent: false
         },
         {
