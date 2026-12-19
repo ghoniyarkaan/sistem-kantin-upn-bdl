@@ -1778,8 +1778,86 @@ body.landing-locked {
 
 .stand-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 18px;
+}
+
+.stand-cards-grid.is-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+.stand-category-group {
+  width: 100%;
+  min-width: 0;
+}
+
+.stand-group-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.stand-group-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.stand-group-title {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--forest-dark);
+  letter-spacing: -0.015em;
+}
+
+.stand-group-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(22, 63, 43, 0.08);
+  border: 1px solid rgba(22, 63, 43, 0.14);
+  color: var(--forest-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stand-group-divider {
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(22, 63, 43, 0.18) 0%, rgba(22, 63, 43, 0.03) 100%);
+}
+
+@media (max-width: 768px) {
+  .stand-cards-grid.is-grouped {
+    gap: 24px;
+  }
+
+  .stand-group-cards {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .stand-group-header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .stand-group-title {
+    font-size: 0.96rem;
+  }
+
+  .stand-group-count-badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+  }
 }
 
 .empty-state-banner {
@@ -4288,7 +4366,7 @@ body.landing-locked {
   padding: 0 28px 48px;
   background-image:
     linear-gradient(180deg, rgba(248, 250, 249, 0.45) 0%, rgba(242, 246, 244, 0.55) 100%),
-    url("gedung-kantin.webp");
+    url("gedung-kantin-versi2.webp");
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -5225,7 +5303,7 @@ body.landing-locked {
 
   .landing-building-img {
     object-fit: cover;
-    object-position: 62% bottom;
+    object-position: center bottom;
     transform: translateZ(0);
   }
 
@@ -5593,71 +5671,6 @@ body.landing-locked {
   .upn-map-card {
     min-width: 0;
     width: 100%;
-  }
-
-  .hero-intro-card {
-    padding: 20px 18px;
-    border-radius: 18px;
-  }
-
-  .hero-intro-card .eyebrow-badge {
-    font-size: 0.67rem;
-    padding: 4px 9px;
-  }
-
-  .hero-intro-card h1 {
-    font-size: 1.48rem;
-    line-height: 1.24;
-    margin-bottom: 8px;
-  }
-
-  .hero-intro-card p {
-    font-size: 0.85rem;
-    line-height: 1.52;
-    margin-bottom: 14px;
-  }
-
-  .hero-quick-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .hero-quick-stats .q-stat {
-    min-width: 0;
-    padding: 10px 12px;
-  }
-
-  .hero-quick-stats .q-stat strong {
-    font-size: 0.88rem;
-    line-height: 1.25;
-  }
-
-  .hero-quick-stats .q-stat span {
-    display: block;
-    font-size: 0.72rem;
-    line-height: 1.3;
-  }
-
-  .hero-quick-stats .q-stat:nth-child(3) {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .hero-cta-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .hero-cta-row button {
-    width: 100%;
-    padding: 10px 12px;
-    font-size: 0.82rem;
-    text-align: center;
   }
 
   .upn-map-card {
@@ -9999,7 +10012,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
         rgba(246, 243, 234, 0.94) calc(84px + 50vw),
         #f6f3ea calc(84px + 56vw)
       ),
-      url("gedung-kantin.webp");
+      url("gedung-kantin-versi2.webp");
     background-size: 100% 100%, 100% auto;
     background-position: top center, top 84px center;
     background-repeat: no-repeat, no-repeat;
@@ -10019,7 +10032,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
         rgba(19, 35, 28, 0.95) calc(84px + 50vw),
         #13231c calc(84px + 56vw)
       ),
-      url("gedung-kantin.webp");
+      url("gedung-kantin-versi2.webp");
   }
 
   /* Header Mobile 2 Baris Sejajar Rapi (Padding Horizontal Seragam 14px) */
@@ -10756,7 +10769,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
   background-color: #111e18;
   background-image:
     linear-gradient(180deg, rgba(17, 30, 24, 0.72) 0%, rgba(17, 30, 24, 0.86) 100%),
-    url("gedung-kantin.webp");
+    url("gedung-kantin-versi2.webp");
   color: #F8FAFC;
 }
 
@@ -11687,15 +11700,76 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
   }
 }
 
+/* Khusus HP Seluler (Touch) <= 768px agar zoom desktop 150%-500% tidak mundur ke kartu lama */
+@media (max-width: 768px) and (hover: none) and (pointer: coarse) {
+  .hero-intro-card {
+    padding: 20px 18px;
+    border-radius: 18px;
+  }
+
+  .hero-intro-card .eyebrow-badge {
+    font-size: 0.67rem;
+    padding: 4px 9px;
+  }
+
+  .hero-intro-card h1 {
+    font-size: 1.48rem;
+    line-height: 1.24;
+    margin-bottom: 8px;
+  }
+
+  .hero-intro-card p {
+    font-size: 0.85rem;
+    line-height: 1.52;
+    margin-bottom: 14px;
+  }
+
+  .hero-quick-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .hero-quick-stats .q-stat {
+    min-width: 0;
+    padding: 10px 12px;
+  }
+
+  .hero-quick-stats .q-stat strong {
+    font-size: 0.88rem;
+    line-height: 1.25;
+  }
+
+  .hero-quick-stats .q-stat span {
+    display: block;
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .hero-cta-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hero-cta-row button {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+}
+
 /* =========================================================
-   HERO BERANDA & PETA UPN — FULL-BLEED DESKTOP (>= 1024px)
-   (Tidak mengubah tampilan Mobile / Tablet < 1024px)
+   HERO BERANDA & PETA UPN — FULL-BLEED DESKTOP (SEMUA ZOOM 25%-500%)
+   Berlaku di seluruh desktop pointer-fine & layar >= 769px;
+   Mobile touch <= 768px tetap memakai layout mobile seluler.
    ========================================================= */
 .hero-tagline-desktop {
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (hover: hover) and (pointer: fine), (min-width: 769px) {
   #view-buyer {
     background: #FFFFFF !important;
     overflow-x: clip;
@@ -11707,13 +11781,16 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     margin-left: calc(50% - 50vw);
     margin-right: calc(50% - 50vw);
     margin-top: -24px;
+    margin-bottom: 0;
     min-height: calc(100vh - 70px);
     min-height: calc(100dvh - 70px);
     display: flex;
     align-items: center;
     position: relative;
     overflow: hidden;
-    background-color: #EEF3EF;
+    border-bottom: none;
+    box-shadow: none;
+    background-color: #FFFFFF;
     background-image: url("gedung-kantin-versi2.webp");
     background-size: cover;
     background-position: center 45%;
@@ -11735,40 +11812,46 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     );
   }
 
-  /* 4. Gradasi halus bawah hero menyatu mulus ke latar putih Daftar Stand Kantin */
+  /* 4. Transisi Multi-Stop Eased Gradient Warm Cream -> Putih Murni (mengunci di 86%) */
   #buyer-tab-home .buyer-hero-stage::after {
     content: "";
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
-    height: 180px;
+    bottom: -2px;
+    height: clamp(160px, 24vh, 240px);
     z-index: 1;
     pointer-events: none;
+    border: none;
     background: linear-gradient(
       to bottom,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.75) 65%,
+      rgba(252, 247, 240, 0) 0%,
+      rgba(252, 247, 240, 0.14) 22%,
+      rgba(252, 247, 240, 0.42) 45%,
+      rgba(253, 250, 246, 0.76) 66%,
+      rgba(255, 255, 255, 0.94) 79%,
+      #ffffff 86%,
       #ffffff 100%
     );
   }
 
-  /* Grid 2 Kolom Seimbang (1.05fr 0.95fr, max-width 1240px, gap 40px) */
+  /* Grid 2 Kolom Fleksibel & Proporsional di Zoom 100%-150% */
   #buyer-tab-home .buyer-hero-stage .hero-upn-grid {
     position: relative;
     z-index: 2;
     width: 100%;
     max-width: 1240px;
     margin: 0 auto;
-    padding: 36px 28px 92px;
+    padding: clamp(24px, 3vw, 36px) clamp(18px, 2.5vw, 28px) clamp(64px, 7vw, 92px);
     display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
     align-items: center;
-    gap: 40px;
+    gap: clamp(20px, 3vw, 40px);
   }
 
   /* 2. Kolom Kiri Tanpa Kotak Pembungkus (Mengambang Bersih di Atas Gedung) */
   #buyer-tab-home .buyer-hero-stage .hero-intro-card {
+    min-width: 0;
     background: transparent !important;
     background-image: none !important;
     border: none !important;
@@ -11813,7 +11896,7 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     display: block;
     font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
     font-weight: 800;
-    font-size: clamp(2.4rem, 3.6vw, 3.25rem);
+    font-size: clamp(1.85rem, 3.3vw, 3.25rem);
     line-height: 1.1;
     letter-spacing: -0.03em;
     color: #143625;
@@ -11825,7 +11908,7 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     font-family: 'Fraunces', Georgia, serif;
     font-style: italic;
     font-weight: 700;
-    font-size: clamp(2.5rem, 3.75vw, 3.35rem);
+    font-size: clamp(1.95rem, 3.5vw, 3.35rem);
     line-height: 1.08;
     letter-spacing: -0.02em;
     font-variation-settings: "SOFT" 100, "WONK" 1;
@@ -11870,11 +11953,11 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     border: 1px solid rgba(255, 255, 255, 0.85);
     box-shadow: 0 6px 18px rgba(19, 60, 41, 0.08);
     font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.08rem;
+    font-size: clamp(0.92rem, 1.25vw, 1.08rem);
     line-height: 1.25;
     text-shadow: none;
     letter-spacing: -0.01em;
-    margin-bottom: 24px;
+    margin-bottom: clamp(16px, 2vw, 24px);
   }
 
   #buyer-tab-home .buyer-hero-stage .hero-intro-card .tagline-yupien {
@@ -11895,11 +11978,12 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
   /* Kartu Statistik Liquid Glass Compact & Seragam (2 Statistik Utama) */
   #buyer-tab-home .buyer-hero-stage .hero-quick-stats {
     display: grid;
-    grid-template-columns: repeat(2, minmax(176px, 198px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
-    gap: 14px;
+    gap: clamp(10px, 1.4vw, 14px);
     margin-bottom: 18px;
-    width: fit-content;
+    width: 100%;
+    max-width: 410px;
   }
 
   #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat {
@@ -11931,7 +12015,8 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
   /* Tombol CTA Compact, Sejajar Kiri, & Transisi Hover Halus */
   #buyer-tab-home .buyer-hero-stage .hero-cta-row {
     justify-content: flex-start;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary,
@@ -11975,19 +12060,117 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
 
   /* 3. Kartu Peta Area Kantin UPN Batas Kota Melayang di Sisi Kanan */
   #buyer-tab-home .buyer-hero-stage .upn-map-card {
+    min-width: 0;
     background: rgba(255, 255, 255, 0.92) !important;
     backdrop-filter: blur(12px) saturate(150%) !important;
     -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
     border: 1.5px solid rgba(255, 255, 255, 0.95) !important;
     border-radius: 20px !important;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12) !important;
-    padding: 20px;
+    padding: clamp(14px, 1.8vw, 20px);
   }
 
   /* Transisi lega dan halus menuju Daftar Stand Kantin di bawah fold */
   #buyer-tab-home #stands-section {
     margin-top: 0 !important;
     padding-top: 52px;
+  }
+}
+
+/* Tumpuk vertikal rapi & anti-overflow saat desktop di-zoom tinggi (150% - 500%) */
+@media (hover: hover) and (pointer: fine) and (max-width: 960px) {
+  #view-buyer,
+  #buyer-tab-home,
+  #buyer-tab-home .buyer-hero-stage {
+    overflow-x: hidden;
+  }
+
+  #buyer-tab-home .buyer-hero-stage {
+    min-height: auto;
+    padding-top: 10px;
+    padding-bottom: 18px;
+    background-position: center center;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-upn-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 20px clamp(12px, 3vw, 24px) 56px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .eyebrow-badge {
+    font-size: clamp(0.62rem, 2.2vw, 0.74rem);
+    padding: 5px 11px;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-line-1 {
+    font-size: clamp(1.38rem, 5.2vw, 2.4rem);
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-line-2 {
+    font-size: clamp(1.45rem, 5.4vw, 2.5rem);
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-intro-card .hero-tagline-desktop {
+    font-size: clamp(0.84rem, 3vw, 1.02rem);
+    padding: 5px 12px;
+    margin-bottom: 16px;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats {
+    max-width: 100%;
+    gap: 10px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat {
+    min-height: 58px;
+    padding: 10px 12px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats .q-stat strong {
+    font-size: clamp(0.95rem, 3.2vw, 1.15rem);
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row {
+    width: 100%;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary,
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-soft {
+    height: auto;
+    min-height: 42px;
+    padding: 9px 14px;
+    font-size: clamp(0.8rem, 2.8vw, 0.92rem);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (max-width: 768px) {
+  #buyer-tab-home .buyer-hero-stage {
+    margin-top: -16px;
+  }
+
+  #buyer-tab-home .buyer-hero-stage::after {
+    height: clamp(110px, 18vh, 160px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (max-width: 480px) {
+  #buyer-tab-home .buyer-hero-stage .hero-quick-stats {
+    grid-template-columns: 1fr;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-primary,
+  #buyer-tab-home .buyer-hero-stage .hero-cta-row .btn-soft {
+    width: 100%;
   }
 }
 
@@ -14055,5 +14238,96 @@ body.drawer-open {
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.22);
     color: #F8FAFC;
+  }
+}
+
+/* =========================================================
+   LOGO 3D PUFFY CLAY TIMBUL "YUPIEN CLICK!" — STICKY STAGE
+   STRICT SCOPING: HANYA AREA LATAR PUTIH #buyer-tab-home
+   (DAFTAR STAND KANTIN HINGGA FAQ, DI BELAKANG KARTU z-index: 0)
+   ========================================================= */
+#view-buyer {
+  overflow-x: clip;
+}
+
+#buyer-tab-home .buyer-white-stage,
+#buyer-tab-home .catalog-white-zone {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  margin-top: 0;
+  margin-bottom: -60px;
+  padding: 0 20px 60px;
+  border-top: none;
+  box-shadow: none;
+  background: #ffffff;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+#buyer-tab-home .yupien-bg-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#buyer-tab-home .yupien-bg-sticky {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1000px;
+  overflow: clip;
+}
+
+#buyer-tab-home .yupien-bg-tilt {
+  will-change: transform;
+  transform-style: preserve-3d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+#buyer-tab-home .yupien-3d-svg {
+  display: block;
+  width: clamp(300px, 58vw, 720px);
+  max-width: 92%;
+  height: auto;
+  opacity: 0.92;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#buyer-tab-home .buyer-white-stage-content {
+  position: relative;
+  z-index: 1;
+  max-width: 1140px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  #buyer-tab-home .buyer-hero-stage::after {
+    height: clamp(110px, 18vh, 160px);
+    bottom: -2px;
+  }
+
+  #buyer-tab-home .buyer-white-stage,
+  #buyer-tab-home .catalog-white-zone {
+    background: transparent;
+    padding: 0 14px 48px;
+    margin-bottom: -48px;
+  }
+
+  #buyer-tab-home .yupien-3d-svg {
+    opacity: 0.80;
   }
 }

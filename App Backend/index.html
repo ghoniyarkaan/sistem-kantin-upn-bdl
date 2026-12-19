@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" href="favicon.png?v=6" />
   <link rel="apple-touch-icon" href="favicon.png?v=6" />
   <link rel="preload" as="image" href="YUPEND.webp" type="image/webp" fetchpriority="high" />
-  <link rel="preload" as="image" href="gedung-kantin.webp" type="image/webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="gedung-kantin2.png" type="image/png" fetchpriority="high" />
   <link rel="preload" as="image" href="ilustrasi.webp" type="image/webp" />
   <link rel="preload" as="image" href="gedung-kantin-versi2.webp" type="image/webp" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -20,6 +20,7 @@
     rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600..800,0..100,0..1&display=swap"
     rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       try {
@@ -122,7 +123,7 @@
 
     <!-- LATAR BESAR: Gedung & Taman (di belakang bola 3D dan kartu portal) -->
     <div class="landing-bg-building" aria-hidden="true">
-      <img src="gedung-kantin.webp" alt="" class="landing-building-img img-smooth-load" decoding="async"
+      <img src="gedung-kantin2.png" alt="" class="landing-building-img img-smooth-load" decoding="async"
         fetchpriority="high"
         onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='gedung-kantin.jpeg';}else{this.style.display='none';}" />
     </div>
@@ -252,10 +253,6 @@
                   <strong>09.00 – 15.00</strong>
                   <span>Jam Pengambilan</span>
                 </div>
-                <div class="q-stat q-stat-extra">
-                  <strong>QRIS + Bot WA</strong>
-                  <span>Konfirmasi Cepat</span>
-                </div>
               </div>
               <div class="hero-cta-row">
                 <button type="button" id="btn-scroll-stands" class="btn-primary">Lihat Daftar Stand</button>
@@ -308,8 +305,119 @@
           </div>
         </section>
 
-        <!-- Bar Pencarian & Daftar Stand -->
-        <div id="stands-section" class="section-block">
+        <!-- AREA LATAR PUTIH: DAFTAR STAND KANTIN HINGGA FAQ + STICKY 3D PUFFY CLAY LOGO -->
+        <div id="buyer-white-stage" class="buyer-white-stage catalog-white-zone">
+          <div class="yupien-bg-stage" aria-hidden="true">
+            <div class="yupien-bg-sticky">
+              <div class="yupien-bg-tilt" id="yupienBgTilt">
+                <svg class="yupien-3d-svg" viewBox="0 0 920 400" xmlns="http://www.w3.org/2000/svg" role="presentation" focusable="false">
+                  <defs>
+                    <!-- Palet pastel matte (doff) lembut yang menyatu dengan background putih -->
+                    <linearGradient id="ycMattePeach" x1="15%" y1="0%" x2="85%" y2="100%">
+                      <stop offset="0%" stop-color="#FBECE3" />
+                      <stop offset="55%" stop-color="#F3D9C9" />
+                      <stop offset="100%" stop-color="#EAC7B3" />
+                    </linearGradient>
+                    <linearGradient id="ycMatteMint" x1="15%" y1="0%" x2="85%" y2="100%">
+                      <stop offset="0%" stop-color="#EEF7F1" />
+                      <stop offset="55%" stop-color="#DCECE2" />
+                      <stop offset="100%" stop-color="#CAE0D3" />
+                    </linearGradient>
+                    <linearGradient id="ycMatteCursor" x1="10%" y1="0%" x2="90%" y2="100%">
+                      <stop offset="0%" stop-color="#F4F5F6" />
+                      <stop offset="100%" stop-color="#DFE2E6" />
+                    </linearGradient>
+
+                    <!-- Filter 3D Matte / Doff Clay (TANPA feSpecularLighting agar tidak glossy) -->
+                    <filter id="ycMatteClay3D" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+                      <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" result="heightMap" />
+
+                      <!-- Pencahayaan diffuse lembut saja (no shiny highlight) -->
+                      <feDiffuseLighting in="heightMap" surfaceScale="9" diffuseConstant="1.05" lighting-color="#FFFFFF" result="rawDiffuse">
+                        <feDistantLight id="ycSunLight" azimuth="225" elevation="56" />
+                      </feDiffuseLighting>
+
+                      <!-- Shadow floor diangkat tinggi agar tetap pastel halus & menyatu ke latar putih -->
+                      <feComponentTransfer in="rawDiffuse" result="softDiffuse">
+                        <feFuncR type="linear" slope="0.16" intercept="0.86" />
+                        <feFuncG type="linear" slope="0.16" intercept="0.86" />
+                        <feFuncB type="linear" slope="0.16" intercept="0.86" />
+                      </feComponentTransfer>
+
+                      <feBlend in="SourceGraphic" in2="softDiffuse" mode="multiply" result="litBody" />
+                      <feComposite in="litBody" in2="SourceAlpha" operator="in" result="clayBody" />
+
+                      <!-- Bayangan kontak halus di sisi kanan-bawah -->
+                      <feOffset id="ycContactOffset" in="SourceAlpha" dx="2.5" dy="5" result="cOff" />
+                      <feGaussianBlur in="cOff" stdDeviation="3.5" result="cBlur" />
+                      <feFlood flood-color="#9A8E86" flood-opacity="0.20" result="cCol" />
+                      <feComposite in="cCol" in2="cBlur" operator="in" result="contactShadow" />
+
+                      <!-- Bayangan ambient tipis menyebar ke dinding putih -->
+                      <feOffset id="ycAmbientOffset" in="SourceAlpha" dx="7" dy="13" result="aOff" />
+                      <feGaussianBlur id="ycAmbientBlur" in="aOff" stdDeviation="11" result="aBlur" />
+                      <feFlood flood-color="#8C7E74" flood-opacity="0.15" result="aCol" />
+                      <feComposite in="aCol" in2="aBlur" operator="in" result="ambShadow" />
+
+                      <feMerge>
+                        <feMergeNode in="ambShadow" />
+                        <feMergeNode in="contactShadow" />
+                        <feMergeNode in="clayBody" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+
+                  <g filter="url(#ycMatteClay3D)">
+                    <!-- 3 percikan di kiri atas huruf Y -->
+                    <g fill="url(#ycMattePeach)">
+                      <rect x="132" y="62" width="11" height="31" rx="5.5" transform="rotate(-14 137 78)" />
+                      <rect x="104" y="82" width="11" height="29" rx="5.5" transform="rotate(-52 109 97)" />
+                      <rect x="93" y="114" width="11" height="26" rx="5.5" transform="rotate(-84 98 127)" />
+                    </g>
+
+                    <!-- Baris 1: YUPIEN (tiap huruf sedikit miring kiri/kanan organik, tetap terbaca) -->
+                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif"
+                       font-size="146" font-weight="700" text-anchor="middle"
+                       fill="url(#ycMattePeach)" stroke="url(#ycMattePeach)" stroke-width="6"
+                       stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+                      <text x="196" y="202" transform="rotate(-6 196 165)">Y</text>
+                      <text x="284" y="194" transform="rotate(4 284 157)">U</text>
+                      <text x="366" y="199" transform="rotate(-3.5 366 162)">P</text>
+                      <text x="434" y="193" transform="rotate(3 434 156)">I</text>
+                      <text x="502" y="199" transform="rotate(-4 502 162)">E</text>
+                      <text x="594" y="195" transform="rotate(5 594 158)">N</text>
+                    </g>
+
+                    <!-- Baris 2: CLICK (tiap huruf sedikit miring kiri/kanan organik, rapat di bawah YUPIEN) -->
+                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif"
+                       font-size="136" font-weight="700" text-anchor="middle"
+                       fill="url(#ycMatteMint)" stroke="url(#ycMatteMint)" stroke-width="6"
+                       stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+                      <text x="296" y="302" transform="rotate(-4.5 296 266)">C</text>
+                      <text x="374" y="297" transform="rotate(3.5 374 261)">L</text>
+                      <text x="430" y="302" transform="rotate(-2.5 430 266)">I</text>
+                      <text x="492" y="298" transform="rotate(4 492 262)">C</text>
+                      <text x="580" y="303" transform="rotate(-5 580 267)">K</text>
+                    </g>
+
+                    <!-- Tanda seru (!) besar gemuk miring di sisi kanan -->
+                    <g fill="url(#ycMattePeach)">
+                      <rect x="678" y="88" width="52" height="156" rx="26" transform="rotate(11 704 166)" />
+                      <ellipse cx="682" cy="276" rx="28" ry="21" transform="rotate(8 682 276)" />
+                    </g>
+
+                    <!-- Ikon kursor 3D matte di bawah huruf I pada CLICK -->
+                    <path d="M 432 280 L 472 306 C 476 309 474 316 469 316 L 453 317 L 444 334 C 441 339 434 338 432 332 L 428 286 C 428 281 429 278 432 280 Z"
+                      fill="url(#ycMatteCursor)" stroke="url(#ycMatteCursor)" stroke-width="4" stroke-linejoin="round" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="buyer-white-stage-content">
+            <!-- Bar Pencarian & Daftar Stand -->
+            <div id="stands-section" class="section-block">
           <div class="section-head-row stands-head-row stands-head-glass">
             <div class="stands-title-block">
               <h2>Daftar Stand Kantin</h2>
@@ -404,6 +512,8 @@
             </button>
           </div>
         </section>
+          </div>
+        </div>
       </div>
 
       <!-- TAB B: DETAIL STAND & MENU FULL-WIDTH (MAKANAN VS MINUMAN) -->
@@ -2770,6 +2880,7 @@
   <!-- CDN Supabase JS v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js?v=20261219"></script>
+  <script src="yupien-bg-3d.js" defer></script>
 </body>
 
 </html>
