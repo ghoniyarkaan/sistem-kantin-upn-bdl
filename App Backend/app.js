@@ -177,6 +177,7 @@
   let tempStockEdits = {};
   let currentMainViewId = "view-landing";
   let currentBuyerSubtab = "home";
+  let activeTrackingToken = null;
   let currentMerchantSubtab = "dashboard";
   let currentMerchantAuthMode = "gateway";
   let lastNonMerchantState = { view: "view-buyer", buyerTab: "home", standId: null };
@@ -477,8 +478,83 @@
 
   const BUYER_PROFILE_STORAGE_KEY = "yupien_buyer_profile";
   const BUYER_RECENT_ORDERS_KEY = "yupien_buyer_recent_orders";
+  const TRACKING_UUID_IN_TEXT_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const TRACKING_HEX32_EXACT_RE = /^[0-9a-f]{32}$/i;
   let latestCheckoutReceipt = null;
   let refreshPickupClockAvailability = null;
+
+  function normalizeTrackingToken(rawVal) {
+    const raw = String(rawVal || "").trim();
+    if (!raw) return "";
+    const uuidMatch = raw.match(TRACKING_UUID_IN_TEXT_RE);
+    if (uuidMatch) {
+      return uuidMatch[0].toLowerCase();
+    }
+    if (TRACKING_HEX32_EXACT_RE.test(raw)) {
+      const hex = raw.toLowerCase();
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+    }
+    return "";
+  }
+
+  function extractTrackingTokenFromUrlParts(rawHash = window.location.hash, rawSearch = window.location.search) {
+    const hashStr = String(rawHash || "").trim();
+    if (hashStr) {
+      const cleanHash = hashStr.replace(/^#+/, "");
+      const qIdx = cleanHash.indexOf("?");
+      if (qIdx !== -1) {
+        try {
+          const hp = new URLSearchParams(cleanHash.slice(qIdx + 1));
+          const qTok = normalizeTrackingToken(hp.get("tracking_token") || hp.get("token") || "");
+          if (qTok) return qTok;
+        } catch (_err) {
+          // abaikan query hash tidak standar
+        }
+      }
+      const routeLower = (qIdx !== -1 ? cleanHash.slice(0, qIdx) : cleanHash).toLowerCase();
+      if (
+        routeLower.startsWith("lacak/") ||
+        routeLower.startsWith("track/") ||
+        routeLower.startsWith("pesanan-saya/") ||
+        routeLower.startsWith("lacak-")
+      ) {
+        const hashTok = normalizeTrackingToken(cleanHash);
+        if (hashTok) return hashTok;
+      }
+    }
+
+    const searchStr = String(rawSearch || "").trim();
+    if (searchStr) {
+      try {
+        const sp = new URLSearchParams(searchStr);
+        const sTok = normalizeTrackingToken(sp.get("tracking_token") || sp.get("token") || "");
+        if (sTok) return sTok;
+      } catch (_err) {
+        // abaikan query search tidak standar
+      }
+    }
+    return "";
+  }
+
+  function buildOrderTrackingUrl(trackingToken) {
+    const cleanTok = normalizeTrackingToken(trackingToken);
+    if (!cleanTok) return "";
+    try {
+      const base =
+        window.location.origin && window.location.origin !== "null"
+          ? `${window.location.origin}${window.location.pathname}`
+          : window.location.href.split("#")[0].split("?")[0];
+      return `${base}#lacak/${cleanTok}`;
+    } catch (_err) {
+      return `#lacak/${cleanTok}`;
+    }
+  }
+
+  function maskTrackingToken(trackingToken) {
+    const cleanTok = normalizeTrackingToken(trackingToken);
+    if (!cleanTok) return "";
+    return `${cleanTok.slice(0, 8)}••••••••${cleanTok.slice(-6)}`;
+  }
 
   function getOrderNpmValue(orderOrIdentity) {
     if (orderOrIdentity && typeof orderOrIdentity === "object") {
@@ -547,9 +623,16 @@
   function saveRecentBuyerOrder(entry) {
     try {
       if (!entry || !entry.orderId) return;
-      const existing = readRecentBuyerOrders().filter((x) => x && x.orderId !== entry.orderId);
+      const allExisting = readRecentBuyerOrders();
+      const prevMatch = allExisting.find((x) => x && x.orderId === entry.orderId);
+      const existing = allExisting.filter((x) => x && x.orderId !== entry.orderId);
+      const cleanToken =
+        normalizeTrackingToken(entry.trackingToken) ||
+        normalizeTrackingToken(prevMatch?.trackingToken) ||
+        "";
       existing.unshift({
         orderId: String(entry.orderId),
+        trackingToken: cleanToken,
         total: Number(entry.total) || 0,
         shopName: String(entry.shopName || "Stand Kantin"),
         wa: String(entry.wa || ""),
@@ -641,6 +724,7 @@
 
     return {
       id: row.id || row.order_id,
+      trackingToken: normalizeTrackingToken(row.tracking_token || row.trackingToken || ""),
       merchantId: row.merchant_id,
       merchantName: row.merchant_name || row.shop_name || "",
       merchantPhone: row.merchant_phone || row.shop_phone || "",
@@ -715,10 +799,11 @@
         appState.merchantOrders = [];
       }
 
-      // PELACAKAN PEMBELI: Tarik pesanan via RPC fn_track_buyer_orders (berbasis No. WA / Kode Pesanan)
+      // PELACAKAN PEMBELI: Tarik pesanan via RPC fn_track_buyer_orders (berbasis Token UUID URL atau Verifikasi Ganda WA + Kode)
       const buyerWaLookup = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
       const buyerCodeLookup = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
-      if (buyerWaLookup.length >= 10 || buyerCodeLookup.length >= 4) {
+      const tokenInCode = normalizeTrackingToken(document.getElementById("filter-order-code")?.value);
+      if (activeTrackingToken || tokenInCode || (buyerWaLookup.length >= 10 && buyerCodeLookup.length >= 4)) {
         await fetchBuyerTrackedOrders({ silent: true, skipRender: true });
       } else {
         appState.buyerOrders = [];
@@ -1217,6 +1302,7 @@
       view: currentMainViewId,
       buyerTab: currentBuyerSubtab,
       standId: currentBuyerSubtab === "stand-detail" ? activeStandId : null,
+      trackingToken: currentBuyerSubtab === "orders" ? (activeTrackingToken || null) : null,
       merchantAuthMode: currentMerchantAuthMode,
       merchantTab: currentMerchantSubtab
     };
@@ -1264,7 +1350,10 @@
     }
     if (snap.buyerTab === "checkout") return "#isi-data-diri";
     if (snap.buyerTab === "qris") return "#pembayaran-qris";
-    if (snap.buyerTab === "orders") return "#pesanan-saya";
+    if (snap.buyerTab === "orders") {
+      const tok = normalizeTrackingToken(snap.trackingToken);
+      return tok ? `#lacak/${tok}` : "#pesanan-saya";
+    }
     if (snap.buyerTab === "stands") return "#daftar-stand";
     return "#beranda";
   }
@@ -1275,6 +1364,7 @@
       a.view === b.view &&
       a.buyerTab === b.buyerTab &&
       (a.standId || null) === (b.standId || null) &&
+      (a.trackingToken || null) === (b.trackingToken || null) &&
       a.merchantAuthMode === b.merchantAuthMode &&
       a.merchantTab === b.merchantTab
     );
@@ -1330,6 +1420,9 @@
       } else if (view === "view-admin") {
         openAdminPanelView({ skipHistory: true });
       } else if (view === "view-buyer") {
+        if (snap.buyerTab === "orders") {
+          activeTrackingToken = normalizeTrackingToken(snap.trackingToken) || null;
+        }
         renderBuyerStands();
         updateBuyerOrderBadge();
         switchMainView("view-buyer", { skipHistory: true });
@@ -1472,12 +1565,21 @@
       };
     }
 
-    if (clean === "pesanan-saya") {
+    const urlTrackingToken = extractTrackingTokenFromUrlParts(rawHash, window.location.search);
+    const cleanBase = clean.split("?")[0].split("/")[0].toLowerCase();
+    if (
+      clean === "pesanan-saya" ||
+      cleanBase === "pesanan-saya" ||
+      cleanBase === "lacak" ||
+      cleanBase === "track" ||
+      (urlTrackingToken && (!clean || clean === "landing"))
+    ) {
       return {
         yupien: true,
         view: "view-buyer",
         buyerTab: "orders",
         standId: null,
+        trackingToken: urlTrackingToken || null,
         merchantAuthMode: "register",
         merchantTab: "dashboard"
       };
@@ -1513,9 +1615,21 @@
   function initHistoryNavigation() {
     const initialHash = window.location.hash || "";
     const lowerInitialHash = initialHash.toLowerCase();
+    const initialUrlToken = extractTrackingTokenFromUrlParts(initialHash, window.location.search);
+    const isDirectOrderTrackRoute =
+      Boolean(initialUrlToken) ||
+      lowerInitialHash === "#pesanan-saya" ||
+      lowerInitialHash.startsWith("#pesanan-saya/") ||
+      lowerInitialHash.startsWith("#pesanan-saya?") ||
+      lowerInitialHash.startsWith("#lacak/") ||
+      lowerInitialHash.startsWith("#track/");
     const isPreservedHash =
-      lowerInitialHash.startsWith("#pedagang") || lowerInitialHash === "#admin-pengelola";
-    const initialSnap = isPreservedHash ? resolveNavSnapshotFromHash(initialHash) : null;
+      lowerInitialHash.startsWith("#pedagang") ||
+      lowerInitialHash === "#admin-pengelola" ||
+      isDirectOrderTrackRoute;
+    const initialSnap = isPreservedHash
+      ? resolveNavSnapshotFromHash(initialHash || (initialUrlToken ? `#lacak/${initialUrlToken}` : ""))
+      : null;
 
     if (initialSnap) {
       if (initialSnap.view === "view-merchant" && !getActiveMerchant()) {
@@ -3106,11 +3220,14 @@
     } else if (tabName === "orders") {
       document.getElementById("buyer-tab-orders")?.classList.add("active");
       autoFillBuyerTrackingInput();
+      renderActiveTrackingTokenBar();
       renderRecentBuyerOrderChips();
       renderLatestCheckoutReceipt();
       const waInputVal = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
-      const codeInputVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
-      if (waInputVal.length >= 10 || codeInputVal.length >= 4) {
+      const rawCodeVal = document.getElementById("filter-order-code")?.value || "";
+      const tokenInInput = normalizeTrackingToken(rawCodeVal);
+      const codeInputVal = normalizeOrderCodeInput(rawCodeVal);
+      if (activeTrackingToken || tokenInInput || (waInputVal.length >= 10 && codeInputVal.length >= 4)) {
         fetchBuyerTrackedOrders({ silent: true });
       } else {
         renderBuyerOrders();
@@ -3240,6 +3357,9 @@
     }
 
     if (buyerCart.length > 0 && activeStandId && activeStandId !== merchantId) {
+      if (activeQrisReservation) {
+        releaseActiveQrisReservation("cancelled", { skipSync: true });
+      }
       buyerCart = [];
       isCartEditMode = false;
       selectedCartDeleteIds.clear();
@@ -3413,6 +3533,9 @@
       });
     }
 
+    if (activeQrisReservation) {
+      releaseActiveQrisReservation("cancelled");
+    }
     renderBuyerCart();
     showToast(`${product.name} ditambahkan ke keranjang.`);
   }
@@ -3432,6 +3555,9 @@
       return;
     } else {
       buyerCart[idx].qty = nextQty;
+    }
+    if (activeQrisReservation) {
+      releaseActiveQrisReservation("cancelled");
     }
     renderBuyerCart();
   }
@@ -3480,6 +3606,9 @@
     if (idx === -1) return;
     const removedName = buyerCart[idx].name;
     buyerCart.splice(idx, 1);
+    if (activeQrisReservation) {
+      releaseActiveQrisReservation("cancelled");
+    }
     renderBuyerCart();
     showToast(`${removedName} dihapus dari keranjang.`);
   }
@@ -3871,11 +4000,150 @@
     };
   }
 
-  function openQrisPaymentModal(payload) {
+  const QRIS_RESERVATION_STORAGE_KEY = "yupien_active_qris_reservation";
+  const QRIS_RESERVATION_TTL_MINUTES = 15;
+  const QRIS_RESERVATION_TTL_MS = QRIS_RESERVATION_TTL_MINUTES * 60 * 1000;
+  let activeQrisReservation = null;
+  let qrisCountdownTimerId = null;
+  let isHandlingQrisExpiry = false;
+
+  function formatCountdownMmSs(remainingMs) {
+    const totalSec = Math.max(0, Math.ceil(Number(remainingMs || 0) / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function persistActiveQrisReservation(resObj) {
+    try {
+      if (!resObj) {
+        sessionStorage.removeItem(QRIS_RESERVATION_STORAGE_KEY);
+        return;
+      }
+      sessionStorage.setItem(QRIS_RESERVATION_STORAGE_KEY, JSON.stringify(resObj));
+    } catch (_err) {
+      // Abaikan jika sessionStorage dibatasi
+    }
+  }
+
+  function stopQrisCountdownLoop() {
+    if (qrisCountdownTimerId) {
+      clearInterval(qrisCountdownTimerId);
+      qrisCountdownTimerId = null;
+    }
+  }
+
+  function renderQrisCountdownTick() {
+    const bannerEl = document.getElementById("qris-expiry-timer-banner");
+    const statusTextEl = document.getElementById("qris-timer-status-text");
+    const digitsEl = document.getElementById("qris-timer-countdown");
+    const fillEl = document.getElementById("qris-timer-progress-fill");
+    if (!bannerEl || !digitsEl) return;
+
+    if (!activeQrisReservation) {
+      digitsEl.textContent = "15:00";
+      if (fillEl) fillEl.style.width = "100%";
+      bannerEl.classList.remove("is-warning", "is-urgent");
+      return;
+    }
+
+    const nowMs = Date.now();
+    const remainingMs = Math.max(0, activeQrisReservation.expiresAtMs - nowMs);
+    const totalMs = Math.max(60000, activeQrisReservation.totalDurationMs || QRIS_RESERVATION_TTL_MS);
+    const pct = Math.max(0, Math.min(100, (remainingMs / totalMs) * 100));
+    const isServerLocked = Boolean(activeQrisReservation.reservationToken);
+
+    digitsEl.textContent = formatCountdownMmSs(remainingMs);
+    if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+
+    bannerEl.classList.toggle("is-urgent", remainingMs <= 60 * 1000);
+    bannerEl.classList.toggle("is-warning", remainingMs > 60 * 1000 && remainingMs <= 3 * 60 * 1000);
+
+    if (statusTextEl) {
+      if (remainingMs <= 0) {
+        statusTextEl.textContent = "Waktu pembayaran habis — mengembalikan stok otomatis...";
+      } else if (remainingMs <= 60 * 1000) {
+        statusTextEl.textContent = "Segera unggah bukti QRIS sebelum stok dilepas otomatis:";
+      } else if (remainingMs <= 3 * 60 * 1000) {
+        statusTextEl.textContent = "Waktu hampir habis — Sisa Waktu Pembayaran:";
+      } else {
+        statusTextEl.textContent = isServerLocked
+          ? "Stok Dikunci Sementara (15 Menit) — Sisa Waktu:"
+          : "Batas Waktu Sesi Pembayaran QRIS:";
+      }
+    }
+
+    if (remainingMs <= 0 && !isHandlingQrisExpiry) {
+      handleQrisTimerExpired();
+    }
+  }
+
+  function startQrisCountdownLoop() {
+    stopQrisCountdownLoop();
+    renderQrisCountdownTick();
+    qrisCountdownTimerId = setInterval(renderQrisCountdownTick, 500);
+  }
+
+  async function releaseActiveQrisReservation(reason = "cancelled", options = {}) {
+    stopQrisCountdownLoop();
+    const prev = activeQrisReservation;
+    activeQrisReservation = null;
+    persistActiveQrisReservation(null);
+
+    const tok = prev?.reservationToken ? String(prev.reservationToken).trim() : "";
+    if (!tok || !db) return;
+
+    try {
+      await db.rpc("fn_release_checkout_reservation", {
+        p_reservation_token: tok,
+        p_reason: reason === "expired" ? "expired" : "cancelled"
+      });
+      if (!options.skipSync) {
+        await syncAllFromSupabase();
+      }
+    } catch (_err) {
+      // Abaikan jika sudah di-sweep oleh pg_cron di server
+    }
+  }
+
+  async function handleQrisTimerExpired() {
+    if (isHandlingQrisExpiry) return;
+    isHandlingQrisExpiry = true;
+    try {
+      await releaseActiveQrisReservation("expired", { skipSync: false });
+      showToast(
+        "Waktu pembayaran QRIS (15 menit) telah habis dan stok dikembalikan otomatis. Silakan ulangi checkout.",
+        "warning"
+      );
+      if (currentMainViewId === "view-buyer" && currentBuyerSubtab === "qris") {
+        switchBuyerSubtab("checkout");
+      }
+    } finally {
+      isHandlingQrisExpiry = false;
+    }
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && activeQrisReservation) {
+      renderQrisCountdownTick();
+    }
+  });
+
+  function openQrisPaymentModal(payload, reservationMeta = null) {
     const merchant = appState.merchants.find((m) => m.id === payload.merchantId);
     if (!merchant) return;
 
     pendingCheckoutPayload = payload;
+    const totalMs = Number(reservationMeta?.totalDurationMs) || QRIS_RESERVATION_TTL_MS;
+    const expiresAtMs = Number(reservationMeta?.expiresAtMs) || (Date.now() + totalMs);
+    activeQrisReservation = {
+      reservationToken: reservationMeta?.reservationToken || "",
+      expiresAtMs,
+      totalDurationMs: totalMs,
+      payload
+    };
+    persistActiveQrisReservation(activeQrisReservation);
+
     document.getElementById("qris-modal-stand-name").textContent = `${merchant.shopName} (${merchant.lapak})`;
     document.getElementById("qris-modal-img").src = merchant.qrisPhoto;
     document.getElementById("qris-modal-amount").textContent = formatRupiah(payload.total);
@@ -3892,14 +4160,146 @@
     if (previewWrap) previewWrap.style.display = "none";
     setFieldError("input-proof-file", "err-proof-file", "");
     switchBuyerSubtab("qris");
+    startQrisCountdownLoop();
   }
 
-  function closeQrisModalByUser() {
+  async function startQrisPaymentWithReservation(payload) {
+    if (!payload) return;
+    const proceedBtn = document.getElementById("btn-proceed-qris");
+    const origHtml = proceedBtn ? proceedBtn.innerHTML : "";
+    if (proceedBtn) {
+      proceedBtn.disabled = true;
+      proceedBtn.textContent = "Mengunci Stok (15 Menit)...";
+    }
+
+    try {
+      if (activeQrisReservation?.reservationToken) {
+        await releaseActiveQrisReservation("cancelled", { skipSync: true });
+      }
+
+      let reservationMeta = {
+        reservationToken: "",
+        expiresAtMs: Date.now() + QRIS_RESERVATION_TTL_MS,
+        totalDurationMs: QRIS_RESERVATION_TTL_MS
+      };
+
+      if (db) {
+        const selectedCat = ["mahasiswa_upn", "dosen", "umum"].includes(payload.kategoriPembeli)
+          ? payload.kategoriPembeli
+          : "umum";
+        const cleanNpm = selectedCat === "mahasiswa_upn" ? getOrderNpmValue(payload.nomorIdentitas) : "";
+        const { data: resData, error: resErr } = await db.rpc("fn_reserve_checkout_stock", {
+          p_merchant_id: payload.merchantId,
+          p_buyer_name: payload.buyerName,
+          p_kategori_pembeli: selectedCat,
+          p_nomor_identitas: cleanNpm || null,
+          p_wa: payload.wa,
+          p_pickup_time: payload.pickupTime,
+          p_note: payload.note || "",
+          p_items: payload.items,
+          p_ttl_minutes: QRIS_RESERVATION_TTL_MINUTES
+        });
+
+        if (resErr) {
+          const isUnmigrated =
+            resErr.code === "PGRST202" || /fn_reserve_checkout_stock/i.test(String(resErr.message || ""));
+          if (!isUnmigrated) {
+            throw new Error(resErr.message || "Gagal mengunci stok produk.");
+          }
+        } else if (resData) {
+          const row = Array.isArray(resData) ? resData[0] : resData;
+          if (!row?.success) {
+            showToast(row?.message || "Stok menu tidak mencukupi.", "error");
+            await syncAllFromSupabase();
+            return;
+          }
+          const ttlSec = Math.max(60, Number(row.ttl_seconds) || QRIS_RESERVATION_TTL_MINUTES * 60);
+          const serverExpMs = row.expires_at ? Date.parse(row.expires_at) : NaN;
+          const serverNowMs = row.server_now ? Date.parse(row.server_now) : NaN;
+          const durationMs =
+            Number.isFinite(serverExpMs) && Number.isFinite(serverNowMs)
+              ? Math.max(10000, serverExpMs - serverNowMs)
+              : ttlSec * 1000;
+
+          if (row.total !== undefined && row.total !== null && Number.isFinite(Number(row.total))) {
+            payload.total = Number(row.total);
+          }
+          reservationMeta = {
+            reservationToken: String(row.reservation_token || "").trim(),
+            expiresAtMs: Date.now() + durationMs,
+            totalDurationMs: ttlSec * 1000
+          };
+          await syncAllFromSupabase();
+        }
+      }
+
+      openQrisPaymentModal(payload, reservationMeta);
+    } catch (err) {
+      showToast(err?.message || "Gagal memulai sesi pembayaran QRIS.", "error");
+    } finally {
+      if (proceedBtn) {
+        proceedBtn.disabled = false;
+        proceedBtn.innerHTML = origHtml;
+      }
+    }
+  }
+
+  async function closeQrisModalByUser() {
+    const hadServerLock = Boolean(activeQrisReservation?.reservationToken);
+    await releaseActiveQrisReservation("cancelled", { skipSync: false });
+    if (hadServerLock) {
+      showToast("Pembayaran dibatalkan & stok sementara telah dikembalikan.", "info");
+    }
     switchBuyerSubtab("checkout");
   }
 
   function closeQrisModalAfterSuccess() {
-    // Transisi langsung ke halaman status pesanan setelah bukti QRIS tersimpan
+    stopQrisCountdownLoop();
+    activeQrisReservation = null;
+    persistActiveQrisReservation(null);
+  }
+
+  async function tryRestoreActiveQrisReservationOnLoad() {
+    try {
+      const raw = sessionStorage.getItem(QRIS_RESERVATION_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.payload || !saved.expiresAtMs) {
+        persistActiveQrisReservation(null);
+        return;
+      }
+      if (Date.now() >= Number(saved.expiresAtMs) - 1500) {
+        activeQrisReservation = saved;
+        await releaseActiveQrisReservation("expired", { skipSync: false });
+        return;
+      }
+      activeQrisReservation = saved;
+      pendingCheckoutPayload = saved.payload;
+      if (saved.payload.merchantId) {
+        activeStandId = saved.payload.merchantId;
+      }
+      if (Array.isArray(saved.payload.items) && buyerCart.length === 0) {
+        buyerCart = saved.payload.items.map((it) => ({
+          productId: it.productId || it.product_id,
+          name: it.name,
+          price: Number(it.price) || 0,
+          qty: Number(it.qty) || 1,
+          maxOrder: Number(it.qty) || 10,
+          varian: it.varian || { catatan: "" }
+        }));
+        renderBuyerCart();
+      }
+      if ((window.location.hash || "").toLowerCase() === "#pembayaran-qris") {
+        switchMainView("view-buyer", { skipHistory: true });
+        openQrisPaymentModal(saved.payload, {
+          reservationToken: saved.reservationToken || "",
+          expiresAtMs: Number(saved.expiresAtMs),
+          totalDurationMs: Number(saved.totalDurationMs) || QRIS_RESERVATION_TTL_MS
+        });
+      }
+    } catch (_err) {
+      persistActiveQrisReservation(null);
+    }
   }
 
   function buildOrderWhatsAppUrl(order, mode = "confirm") {
@@ -3919,6 +4319,7 @@
 
     const isPickupMode = mode === "pickup" || order.status === "Selesai";
     const npmValue = getOrderNpmValue(order);
+    const trackingUrl = buildOrderTrackingUrl(order.trackingToken);
     const messageLines = [
       isPickupMode
         ? "*YUPIEN CLICK! — BUKTI PENGAMBILAN PESANAN*"
@@ -3940,6 +4341,7 @@
       "",
       `*Total Bayar (QRIS):* ${formatRupiah(order.total)}`,
       "Bukti transfer sudah diunggah di portal YupienClick.",
+      ...(trackingUrl ? [`*Link Status Pesanan:* ${trackingUrl}`] : []),
       "",
       isPickupMode
         ? "Terima kasih, saya sedang menuju stand untuk mengambil pesanan."
@@ -3954,17 +4356,31 @@
     if (row && typeof row === "object") {
       return {
         success: Boolean(row.success),
+        code: row.code ? String(row.code) : "",
         order_id: row.order_id ? String(row.order_id) : "",
+        tracking_token: normalizeTrackingToken(row.tracking_token || row.trackingToken || ""),
         total: row.total !== undefined && row.total !== null ? Number(row.total) : null,
         message: row.message ? String(row.message) : ""
       };
     }
-    return { success: false, order_id: "", total: null, message: "Respons server checkout tidak dikenali." };
+    return {
+      success: false,
+      code: "",
+      order_id: "",
+      tracking_token: "",
+      total: null,
+      message: "Respons server checkout tidak dikenali."
+    };
   }
 
   async function finalizeOrderWithProof(evt) {
     evt.preventDefault();
     if (!pendingCheckoutPayload) return;
+
+    if (activeQrisReservation && Date.now() >= activeQrisReservation.expiresAtMs) {
+      await handleQrisTimerExpired();
+      return;
+    }
 
     const fileInput = document.getElementById("input-proof-file");
     const file = fileInput?.files?.[0];
@@ -4014,7 +4430,8 @@
         selectedCat === "mahasiswa_upn"
           ? getOrderNpmValue(pendingCheckoutPayload.nomorIdentitas)
           : "";
-      const { data: rpcData, error: rpcErr } = await db.rpc("fn_checkout_acid_lock", {
+      const reservationToken = activeQrisReservation?.reservationToken || null;
+      const baseCheckoutParams = {
         p_merchant_id: pendingCheckoutPayload.merchantId,
         p_buyer_name: pendingCheckoutPayload.buyerName,
         p_kategori_pembeli: selectedCat,
@@ -4026,7 +4443,25 @@
         p_items: rpcItems,
         p_created_at_label: createdAtLabel,
         p_date_key: dateStr
-      });
+      };
+
+      let { data: rpcData, error: rpcErr } = await db.rpc(
+        "fn_checkout_acid_lock",
+        reservationToken
+          ? { ...baseCheckoutParams, p_reservation_token: reservationToken }
+          : baseCheckoutParams
+      );
+
+      // Fallback jika signature 12-param p_reservation_token belum dieksekusi di Supabase
+      if (
+        rpcErr &&
+        reservationToken &&
+        (rpcErr.code === "PGRST202" || /p_reservation_token|fn_checkout_acid_lock/i.test(String(rpcErr.message || "")))
+      ) {
+        const fallbackRes = await db.rpc("fn_checkout_acid_lock", baseCheckoutParams);
+        rpcData = fallbackRes.data;
+        rpcErr = fallbackRes.error;
+      }
 
       if (rpcErr) {
         throw new Error(rpcErr.message || "Gagal memproses transaksi di server.");
@@ -4034,6 +4469,15 @@
 
       const res = parseCheckoutRpcResult(rpcData);
       if (!res.success) {
+        if (res.code === "RESERVATION_EXPIRED") {
+          stopQrisCountdownLoop();
+          activeQrisReservation = null;
+          persistActiveQrisReservation(null);
+          showToast(res.message || "Waktu pembayaran QRIS telah berakhir.", "warning");
+          await syncAllFromSupabase();
+          switchBuyerSubtab("checkout");
+          return;
+        }
         // JANGAN kosongkan keranjang jika transaksi ditolak (mis. stok habis berebut)
         const serverMsg = res.message || "Checkout ditolak oleh server (stok mungkin berubah).";
         setFieldError("input-proof-file", "err-proof-file", serverMsg);
@@ -4043,11 +4487,12 @@
       }
 
       const serverOrderId = res.order_id || "ORD-SERVER";
+      const serverTrackingToken = res.tracking_token || "";
       const serverTotal = res.total !== null && Number.isFinite(res.total) ? res.total : pendingCheckoutPayload.total;
       const merchant = appState.merchants.find((m) => m.id === pendingCheckoutPayload.merchantId);
       const shopName = merchant ? merchant.shopName : "Stand Kantin";
 
-      // Simpan profil & riwayat order_id terbaru ke localStorage
+      // Simpan profil & riwayat order_id + trackingToken terbaru ke localStorage
       saveBuyerProfileToStorage({
         nama: pendingCheckoutPayload.buyerName,
         kategori_pembeli: pendingCheckoutPayload.kategoriPembeli,
@@ -4056,6 +4501,7 @@
       });
       saveRecentBuyerOrder({
         orderId: serverOrderId,
+        trackingToken: serverTrackingToken,
         total: serverTotal,
         shopName,
         wa: pendingCheckoutPayload.wa,
@@ -4065,6 +4511,7 @@
       // Siapkan kartu struk & status lengkap untuk langsung ditampilkan
       latestCheckoutReceipt = {
         id: serverOrderId,
+        trackingToken: serverTrackingToken,
         merchantId: pendingCheckoutPayload.merchantId,
         merchantName: shopName,
         merchantPhone: merchant?.phone || "",
@@ -4081,6 +4528,7 @@
       };
 
       const buyerWa = pendingCheckoutPayload.wa;
+      activeTrackingToken = serverTrackingToken || null;
       buyerCart = [];
       isCartEditMode = false;
       selectedCartDeleteIds.clear();
@@ -4091,11 +4539,11 @@
       applySavedBuyerProfileToForm({ onlyIfEmpty: false });
       renderBuyerCart();
 
-      // Auto-isi pelacakan WA dan tampilkan halaman Status Pesanan + Struk
+      // Auto-isi pelacakan WA + Kode Pesanan dan arahkan ke URL token aman (#lacak/<uuid>)
       const waFilterEl = document.getElementById("filter-order-wa");
       const codeFilterEl = document.getElementById("filter-order-code");
       if (waFilterEl) waFilterEl.value = buyerWa;
-      if (codeFilterEl) codeFilterEl.value = "";
+      if (codeFilterEl) codeFilterEl.value = serverOrderId;
 
       await syncAllFromSupabase();
       showToast(`Pesanan ${serverOrderId} berhasil dibuat! Silakan konfirmasi via WhatsApp.`);
@@ -4114,19 +4562,67 @@
   let isTrackingBuyerOrders = false;
 
   function normalizeOrderCodeInput(rawCode) {
+    const asToken = normalizeTrackingToken(rawCode);
+    if (asToken) return asToken;
     return String(rawCode || "").trim().replace(/^#+/, "").toUpperCase();
+  }
+
+  function renderActiveTrackingTokenBar() {
+    const bar = document.getElementById("buyer-active-token-bar");
+    if (!bar) return;
+    const cleanTok = normalizeTrackingToken(activeTrackingToken);
+    if (!cleanTok) {
+      bar.hidden = true;
+      bar.innerHTML = "";
+      return;
+    }
+    const trackUrl = buildOrderTrackingUrl(cleanTok);
+    bar.hidden = false;
+    bar.innerHTML = `
+      <div class="buyer-token-bar-left">
+        <span class="token-security-pill">&#128274; Token URL Aman</span>
+        <span>Pelacakan terkunci pada token: <code class="token-masked-code">${escapeHtml(maskTrackingToken(cleanTok))}</code></span>
+      </div>
+      <div class="buyer-token-bar-actions">
+        ${
+          trackUrl
+            ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(trackUrl)}" title="Salin tautan pelacakan aman">Salin Link Lacak</button>`
+            : ""
+        }
+        <button type="button" id="btn-clear-tracking-token" class="btn-soft btn-sm">Cari Pesanan Lain</button>
+      </div>
+    `;
+    document.getElementById("btn-clear-tracking-token")?.addEventListener("click", () => {
+      activeTrackingToken = null;
+      const codeEl = document.getElementById("filter-order-code");
+      if (codeEl) codeEl.value = "";
+      appState.buyerOrders = [];
+      updateBuyerOrderBadge();
+      if (currentMainViewId === "view-buyer" && currentBuyerSubtab === "orders") {
+        commitNavHistory(true);
+      }
+      renderActiveTrackingTokenBar();
+      renderBuyerOrders();
+    });
   }
 
   async function fetchBuyerTrackedOrders(options = {}) {
     if (!db) return;
     const waRaw = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
-    const codeRaw = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+    const rawCodeField = document.getElementById("filter-order-code")?.value || "";
+    const tokenFromInput = normalizeTrackingToken(rawCodeField);
+    const codeRaw = tokenFromInput ? "" : normalizeOrderCodeInput(rawCodeField);
+    const effectiveToken = tokenFromInput || normalizeTrackingToken(activeTrackingToken) || "";
 
-    if (waRaw.length < 10 && codeRaw.length < 4) {
+    if (!effectiveToken && (waRaw.length < 10 || codeRaw.length < 4)) {
       appState.buyerOrders = [];
       updateBuyerOrderBadge();
       if (!options.skipRender) renderBuyerOrders();
       return;
+    }
+
+    if (tokenFromInput && activeTrackingToken !== tokenFromInput) {
+      activeTrackingToken = tokenFromInput;
     }
 
     if (isTrackingBuyerOrders && options.silent) return;
@@ -4140,10 +4636,31 @@
     }
 
     try {
-      const { data, error } = await db.rpc("fn_track_buyer_orders", {
-        p_wa: waRaw || null,
-        p_order_id: codeRaw || null
-      });
+      const rpcPayload = effectiveToken
+        ? { p_tracking_token: effectiveToken, p_wa: null, p_order_id: null }
+        : { p_tracking_token: null, p_wa: waRaw, p_order_id: codeRaw };
+
+      let { data, error } = await db.rpc("fn_track_buyer_orders", rpcPayload);
+
+      // Fallback transisi jika migrasi 11_tracking_token_url_security.sql belum dieksekusi di Supabase
+      if (
+        error &&
+        (error.code === "PGRST202" || /p_tracking_token|function.*fn_track_buyer_orders/i.test(String(error.message || "")))
+      ) {
+        if (waRaw.length >= 10 && codeRaw.length >= 4) {
+          const legacyRes = await db.rpc("fn_track_buyer_orders", {
+            p_wa: waRaw,
+            p_order_id: codeRaw
+          });
+          data = legacyRes.data;
+          error = legacyRes.error;
+        } else {
+          throw new Error(
+            "Skema SQL tracking_token belum diaktifkan di Supabase. Jalankan file 11_tracking_token_url_security.sql terlebih dahulu."
+          );
+        }
+      }
+
       if (error) throw error;
 
       let rows = [];
@@ -4156,8 +4673,34 @@
       }
 
       appState.buyerOrders = rows.map(mapOrderFromDb);
+
+      // Perbarui cache lokal & promosikan URL ke #lacak/<tracking_token> bila pesanan tunggal memiliki token
+      appState.buyerOrders.forEach((ord) => {
+        if (ord.id && ord.trackingToken) {
+          const m = appState.merchants.find((x) => x.id === ord.merchantId);
+          saveRecentBuyerOrder({
+            orderId: ord.id,
+            trackingToken: ord.trackingToken,
+            total: ord.total,
+            shopName: m?.shopName || ord.merchantName || "Stand Kantin",
+            wa: ord.wa,
+            createdAt: ord.createdAt
+          });
+        }
+      });
+
+      if (appState.buyerOrders.length === 1 && appState.buyerOrders[0].trackingToken) {
+        activeTrackingToken = appState.buyerOrders[0].trackingToken;
+        if (currentMainViewId === "view-buyer" && currentBuyerSubtab === "orders") {
+          commitNavHistory(true);
+        }
+      }
+
       updateBuyerOrderBadge();
-      if (!options.skipRender) renderBuyerOrders();
+      if (!options.skipRender) {
+        renderActiveTrackingTokenBar();
+        renderBuyerOrders();
+      }
     } catch (err) {
       if (!options.silent) {
         showToast("Gagal melacak pesanan: " + (err?.message || "Terjadi gangguan koneksi server."), "error");
@@ -4166,7 +4709,7 @@
       isTrackingBuyerOrders = false;
       if (trackBtn) {
         trackBtn.disabled = false;
-        trackBtn.textContent = origTrackText || "Lacak Pesanan";
+        trackBtn.textContent = origTrackText || "Lacak";
       }
     }
   }
@@ -4182,13 +4725,19 @@
     }
     wrap.hidden = false;
     wrap.innerHTML = `
-      <span class="buyer-recent-label">Riwayat Kode Pesanan Terbaru:</span>
+      <span class="buyer-recent-label">Riwayat Pesanan Perangkat Ini:</span>
       ${recents
         .slice(0, 6)
         .map(
           (r) => `
-            <button type="button" class="buyer-recent-chip" data-recent-oid="${escapeHtml(r.orderId)}" data-recent-wa="${escapeHtml(r.wa || "")}">
-              ${escapeHtml(r.orderId)} &bull; ${escapeHtml(r.shopName)}
+            <button
+              type="button"
+              class="buyer-recent-chip"
+              data-recent-oid="${escapeHtml(r.orderId)}"
+              data-recent-wa="${escapeHtml(r.wa || "")}"
+              data-recent-token="${escapeHtml(normalizeTrackingToken(r.trackingToken) || "")}"
+            >
+              ${r.trackingToken ? "&#128274; " : ""}${escapeHtml(r.orderId)} &bull; ${escapeHtml(r.shopName)}
             </button>
           `
         )
@@ -4198,8 +4747,18 @@
       btn.addEventListener("click", async () => {
         const waEl = document.getElementById("filter-order-wa");
         const codeEl = document.getElementById("filter-order-code");
+        const chipToken = normalizeTrackingToken(btn.dataset.recentToken);
         if (waEl && btn.dataset.recentWa) waEl.value = btn.dataset.recentWa;
         if (codeEl) codeEl.value = btn.dataset.recentOid || "";
+        if (chipToken) {
+          activeTrackingToken = chipToken;
+          if (currentMainViewId === "view-buyer" && currentBuyerSubtab === "orders") {
+            commitNavHistory(false);
+          }
+        } else {
+          activeTrackingToken = null;
+        }
+        renderActiveTrackingTokenBar();
         await fetchBuyerTrackedOrders();
       });
     });
@@ -4217,6 +4776,7 @@
     const r = latestCheckoutReceipt;
     const npmLabel = formatBuyerNpmLabel(r.nomorIdentitas);
     const waUrl = buildOrderWhatsAppUrl(r, "confirm");
+    const receiptTrackUrl = buildOrderTrackingUrl(r.trackingToken);
     wrap.hidden = false;
     wrap.innerHTML = `
       <div class="buyer-receipt-card">
@@ -4270,6 +4830,11 @@
               ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn-primary btn-sm" style="text-decoration:none;">Konfirmasi via WhatsApp &nearr;</a>`
               : ""
           }
+          ${
+            receiptTrackUrl
+              ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(receiptTrackUrl)}">&#128274; Salin Link Lacak</button>`
+              : ""
+          }
           <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(r.id)}">Salin ID Pesanan</button>
           <button type="button" class="btn-copy-inline" data-copy-text="${Math.round(Number(r.total) || 0)}">Salin Nominal</button>
         </div>
@@ -4292,24 +4857,29 @@
     }
   }
 
-  // Render Pesanan Pembeli (Berbasis No. WhatsApp + Opsional Kode Pesanan via fn_track_buyer_orders)
+  // Render Pesanan Pembeli (Berbasis Token UUID URL atau Verifikasi Ganda WA + Kode Pesanan via fn_track_buyer_orders)
   function renderBuyerOrders() {
     const container = document.getElementById("buyer-orders-list");
     if (!container) return;
 
+    renderActiveTrackingTokenBar();
     renderRecentBuyerOrderChips();
     renderLatestCheckoutReceipt();
 
     const waQuery = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
-    const codeQuery = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
+    const rawCodeInput = document.getElementById("filter-order-code")?.value || "";
+    const tokenInInput = normalizeTrackingToken(rawCodeInput);
+    const codeQuery = tokenInInput ? "" : normalizeOrderCodeInput(rawCodeInput);
+    const hasTokenMode = Boolean(normalizeTrackingToken(activeTrackingToken) || tokenInInput);
 
-    if (waQuery.length < 10 && codeQuery.length < 4) {
+    if (!hasTokenMode && (waQuery.length < 10 || codeQuery.length < 4)) {
       container.innerHTML = `
         <div class="empty-state-banner">
-          <h3>Lacak Pesanan dengan No. WhatsApp Anda</h3>
+          <h3>Pelacakan Pesanan Terproteksi Token</h3>
           <p>
-            Masukkan <strong>No. WhatsApp Anda</strong> (minimal 10 digit, mis. <code>08xxxxxxxxxx</code>) atau
-            <strong>Kode Pesanan</strong> pada kolom di atas lalu klik <strong>Lacak</strong> untuk memantau tahapan pesanan secara real-time.
+            Demi keamanan privasi pembeli, buka <strong>Link Pelacakan (Token UUID)</strong> pesanan Anda, klik salah satu chip
+            <strong>Riwayat Pesanan Perangkat Ini</strong>, atau masukkan kombinasi <strong>No. WhatsApp + Kode Pesanan (ORD-...)</strong>
+            secara bersamaan lalu klik <strong>Lacak</strong>.
           </p>
         </div>
       `;
@@ -4317,11 +4887,14 @@
     }
 
     if (appState.buyerOrders.length === 0) {
-      const labelFilter = [waQuery ? `WA ${waQuery}` : "", codeQuery ? `Kode ${codeQuery}` : ""].filter(Boolean).join(" • ");
+      const activeTok = normalizeTrackingToken(activeTrackingToken) || tokenInInput;
+      const labelFilter = activeTok
+        ? `Token ${maskTrackingToken(activeTok)}`
+        : [waQuery ? `WA ${waQuery}` : "", codeQuery ? `Kode ${codeQuery}` : ""].filter(Boolean).join(" • ");
       container.innerHTML = `
         <div class="empty-state-banner">
-          <h3>Tidak Ada Pesanan untuk ${escapeHtml(labelFilter)}</h3>
-          <p>Pastikan nomor WhatsApp atau kode pesanan sudah sesuai dengan yang Anda masukkan saat checkout.</p>
+          <h3>Pesanan Tidak Ditemukan (${escapeHtml(labelFilter)})</h3>
+          <p>Pastikan tautan token UUID utuh, atau kombinasi No. WhatsApp dan Kode Pesanan (ORD-...) sudah sesuai dengan data saat checkout.</p>
         </div>
       `;
       return;
@@ -4369,12 +4942,18 @@
         const step2Class = isPrep ? "is-active" : isDone ? "is-done" : "";
         const step3Class = isDone ? "is-done" : "";
 
+        const orderTrackUrl = buildOrderTrackingUrl(o.trackingToken);
         return `
           <article class="order-status-card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
               <div class="copyable-inline-group">
                 <strong>${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
                 <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
+                ${
+                  orderTrackUrl
+                    ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(orderTrackUrl)}" title="Salin Link Pelacakan Token UUID">&#128274; Salin Link</button>`
+                    : ""
+                }
               </div>
               <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
             </div>
@@ -11650,7 +12229,7 @@
     });
 
     document.getElementById("btn-qris-back-checkout")?.addEventListener("click", () => {
-      switchBuyerSubtab("checkout");
+      closeQrisModalByUser();
     });
 
     document.querySelectorAll(".area-filter-btn").forEach((el) => {
@@ -11663,29 +12242,56 @@
     document.getElementById("buyer-type-filter")?.addEventListener("change", renderBuyerStands);
     document.getElementById("stand-menu-search")?.addEventListener("input", renderStandMenus);
 
-    // Pelacakan Pesanan Saya berbasis No. WhatsApp (+ opsional Kode Pesanan via fn_track_buyer_orders)
+    // Pelacakan Pesanan Saya berbasis Token UUID URL atau Verifikasi Ganda (No. WA + Kode Pesanan)
     let buyerTrackDebounceTimer = null;
     document.getElementById("filter-order-wa")?.addEventListener("input", (e) => {
       e.target.value = e.target.value.replace(/\D/g, "").slice(0, 14);
       clearTimeout(buyerTrackDebounceTimer);
-      if (e.target.value.length >= 10) {
+      const rawCode = document.getElementById("filter-order-code")?.value || "";
+      const tokenVal = normalizeTrackingToken(rawCode);
+      const codeVal = tokenVal ? "" : normalizeOrderCodeInput(rawCode);
+      if (!tokenVal && activeTrackingToken) {
+        activeTrackingToken = null;
+        renderActiveTrackingTokenBar();
+      }
+      if (tokenVal || (e.target.value.length >= 10 && codeVal.length >= 4)) {
         buyerTrackDebounceTimer = setTimeout(() => {
           fetchBuyerTrackedOrders();
         }, 320);
-      } else {
-        const codeVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
-        if (codeVal.length < 4) {
-          appState.buyerOrders = [];
-          updateBuyerOrderBadge();
-          renderBuyerOrders();
-        }
+      } else if (!activeTrackingToken) {
+        appState.buyerOrders = [];
+        updateBuyerOrderBadge();
+        renderBuyerOrders();
       }
     });
 
     document.getElementById("filter-order-code")?.addEventListener("input", (e) => {
+      clearTimeout(buyerTrackDebounceTimer);
+      const extractedTok = normalizeTrackingToken(e.target.value);
+      if (extractedTok) {
+        if (e.target.value !== extractedTok) {
+          e.target.value = extractedTok;
+        }
+        activeTrackingToken = extractedTok;
+        renderActiveTrackingTokenBar();
+        buyerTrackDebounceTimer = setTimeout(() => {
+          fetchBuyerTrackedOrders();
+        }, 220);
+        return;
+      }
+      if (activeTrackingToken) {
+        activeTrackingToken = null;
+        renderActiveTrackingTokenBar();
+      }
       const cleaned = normalizeOrderCodeInput(e.target.value);
       if (e.target.value !== cleaned) {
         e.target.value = cleaned;
+      }
+      const waDigits = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
+      if (waDigits.length >= 10 && cleaned.length >= 4) {
+        buyerTrackDebounceTimer = setTimeout(() => {
+          fetchBuyerTrackedOrders();
+        }, 320);
       }
     });
 
@@ -11705,9 +12311,14 @@
 
     document.getElementById("btn-track-orders")?.addEventListener("click", () => {
       const waVal = (document.getElementById("filter-order-wa")?.value || "").replace(/\D/g, "").trim();
-      const codeVal = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
-      if (waVal.length < 10 && codeVal.length < 4) {
-        showToast("Masukkan No. WhatsApp minimal 10 digit atau Kode Pesanan untuk melacak.", "warning");
+      const rawCode = document.getElementById("filter-order-code")?.value || "";
+      const tokenVal = normalizeTrackingToken(rawCode) || normalizeTrackingToken(activeTrackingToken);
+      const codeVal = normalizeTrackingToken(rawCode) ? "" : normalizeOrderCodeInput(rawCode);
+      if (!tokenVal && (waVal.length < 10 || codeVal.length < 4)) {
+        showToast(
+          "Demi keamanan, masukkan No. WhatsApp sekaligus Kode Pesanan (ORD-...), atau tempel Token/Link Pelacakan UUID.",
+          "warning"
+        );
         return;
       }
       fetchBuyerTrackedOrders();
@@ -11757,10 +12368,10 @@
 
     initDesktopDigitalClock();
 
-    document.getElementById("form-buyer-checkout")?.addEventListener("submit", (e) => {
+    document.getElementById("form-buyer-checkout")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = validateBuyerCheckoutForm();
-      if (payload) openQrisPaymentModal(payload);
+      if (payload) await startQrisPaymentWithReservation(payload);
     });
 
     document.getElementById("input-proof-file")?.addEventListener("change", async (e) => {
@@ -13119,6 +13730,13 @@
       startupHash === "#pedagang-lupa-password";
     const isMerchantPortalStartup = isMerchantStartup && !isAuthHashOnStartup;
     const isAdminStartup = startupHash === "#admin-pengelola";
+    const startupUrlToken = extractTrackingTokenFromUrlParts(window.location.hash, window.location.search);
+    const isTrackingLinkStartup =
+      Boolean(startupUrlToken) ||
+      startupHash.startsWith("#lacak/") ||
+      startupHash.startsWith("#track/") ||
+      startupHash.startsWith("#pesanan-saya/") ||
+      startupHash.startsWith("#pesanan-saya?");
 
     const expiredOnLoad = checkMerchantIdleExpiration({
       redirectToGateway: false,
@@ -13132,7 +13750,8 @@
 
     const skipSplashForDirectPortal =
       (isMerchantPortalStartup && Boolean(appState.currentMerchantId) && !expiredOnLoad) ||
-      isAdminStartup;
+      isAdminStartup ||
+      isTrackingLinkStartup;
 
     if (skipSplashForDirectPortal) {
       document.body.classList.remove("splash-active");
@@ -13173,6 +13792,7 @@
 
     // Sinkronisasi data terbaru Supabase di background tanpa memblokir tampilan awal
     await syncAllFromSupabase();
+    await tryRestoreActiveQrisReservationOnLoad();
     if (pendingInitialHash) {
       const hashToApply = pendingInitialHash;
       pendingInitialHash = "";

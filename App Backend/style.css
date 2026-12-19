@@ -11737,3 +11737,196 @@ body.merchant-portal-dark #modal-merchant-receipt .receipt-total-amount {
     padding-top: 52px;
   }
 }
+
+/* =========================================================
+   KEAMANAN URL PELACAKAN PESANAN (TRACKING TOKEN UUID)
+   ========================================================= */
+.buyer-active-token-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(221, 240, 194, 0.72), rgba(255, 255, 255, 0.92));
+  border: 1px solid rgba(19, 60, 41, 0.18);
+  box-shadow: 0 4px 14px rgba(19, 60, 41, 0.05);
+}
+
+.buyer-active-token-bar[hidden] {
+  display: none !important;
+}
+
+.buyer-token-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: #133C29;
+}
+
+.token-security-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #133C29;
+  color: #FFFFFF;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.token-masked-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(19, 60, 41, 0.08);
+  color: #16442E;
+}
+
+.buyer-token-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .buyer-active-token-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .buyer-token-bar-actions {
+    justify-content: flex-start;
+  }
+}
+
+/* =========================================================
+   TIMER KADALUARSA TRANSAKSI PEMBAYARAN QRIS (15 MENIT)
+   ========================================================= */
+.qris-expiry-timer-banner {
+  margin: 0 22px 6px;
+  padding: 11px 15px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(221, 240, 194, 0.78), rgba(250, 248, 242, 0.96));
+  border: 1px solid rgba(19, 60, 41, 0.18);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.qris-timer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.qris-timer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #133C29;
+}
+
+.qris-timer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #15803D;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.18);
+}
+
+.qris-timer-digits {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #133C29;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(19, 60, 41, 0.16);
+}
+
+.qris-timer-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(19, 60, 41, 0.1);
+  overflow: hidden;
+}
+
+.qris-timer-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #133C29, #7AB868);
+  transition: width 0.45s linear, background 0.25s ease;
+}
+
+.qris-expiry-timer-banner.is-warning {
+  background: linear-gradient(135deg, #FEF3C7, #FFFBEB);
+  border-color: rgba(217, 119, 6, 0.36);
+}
+
+.qris-expiry-timer-banner.is-warning .qris-timer-label,
+.qris-expiry-timer-banner.is-warning .qris-timer-digits {
+  color: #92400E;
+  border-color: rgba(217, 119, 6, 0.32);
+}
+
+.qris-expiry-timer-banner.is-warning .qris-timer-dot {
+  background: #D97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
+}
+
+.qris-expiry-timer-banner.is-warning .qris-timer-progress-fill {
+  background: linear-gradient(90deg, #D97706, #F59E0B);
+}
+
+.qris-expiry-timer-banner.is-urgent {
+  background: linear-gradient(135deg, #FEE2E2, #FFF5F5);
+  border-color: rgba(185, 28, 28, 0.36);
+}
+
+.qris-expiry-timer-banner.is-urgent .qris-timer-label,
+.qris-expiry-timer-banner.is-urgent .qris-timer-digits {
+  color: #991B1B;
+  border-color: rgba(185, 28, 28, 0.32);
+}
+
+.qris-expiry-timer-banner.is-urgent .qris-timer-dot {
+  background: #DC2626;
+  animation: qrisUrgentPulse 1s ease-in-out infinite;
+}
+
+.qris-expiry-timer-banner.is-urgent .qris-timer-progress-fill {
+  background: linear-gradient(90deg, #991B1B, #EF4444);
+}
+
+@keyframes qrisUrgentPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.35);
+  }
+}
+
+@media (max-width: 640px) {
+  .qris-expiry-timer-banner {
+    margin: 0 14px 6px;
+    padding: 10px 12px;
+  }
+}
+

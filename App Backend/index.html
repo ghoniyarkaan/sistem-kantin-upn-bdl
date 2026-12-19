@@ -522,6 +522,19 @@
             </div>
           </div>
 
+          <div id="qris-expiry-timer-banner" class="qris-expiry-timer-banner" role="timer" aria-live="polite">
+            <div class="qris-timer-top">
+              <span class="qris-timer-label">
+                <span class="qris-timer-dot" aria-hidden="true"></span>
+                <span id="qris-timer-status-text">Stok Dikunci Sementara — Sisa Waktu Pembayaran:</span>
+              </span>
+              <strong id="qris-timer-countdown" class="qris-timer-digits">15:00</strong>
+            </div>
+            <div class="qris-timer-progress-track" aria-hidden="true">
+              <div id="qris-timer-progress-fill" class="qris-timer-progress-fill" style="width: 100%;"></div>
+            </div>
+          </div>
+
           <div class="modal-body">
             <div class="qris-modal-grid">
               <div class="qris-scan-column">
@@ -572,22 +585,23 @@
         </div>
       </div>
 
-      <!-- TAB C: PESANAN SAYA (PELACAKAN VIA NO. WHATSAPP + KODE PESANAN) -->
+      <!-- TAB C: PESANAN SAYA (PELACAKAN AMAN VIA TOKEN UUID URL / VERIFIKASI GANDA WA + KODE) -->
       <div id="buyer-tab-orders" class="buyer-subview">
         <div class="section-head-row orders-head-row">
           <div class="orders-head-info">
             <h2 class="orders-title-glass">Status Pesanan & Konfirmasi</h2>
-            <p>Masukkan <strong>No. WhatsApp Anda</strong> (opsional: Kode Pesanan) untuk memantau tahapan pesanan secara real-time.</p>
+            <p>Buka <strong>Link Pelacakan (Token UUID)</strong> Anda, atau masukkan kombinasi <strong>No. WhatsApp + Kode Pesanan</strong> untuk memantau pesanan secara aman.</p>
           </div>
           <div class="search-filter-bar orders-track-bar">
             <input type="tel" id="filter-order-wa" class="input-control" placeholder="No. WhatsApp (08xxxxxxxxxx)"
               inputmode="numeric" maxlength="14" />
             <input type="text" id="filter-order-code" class="input-control orders-code-input"
-              placeholder="Kode Pesanan (opsional, mis: ORD-...)" maxlength="24" />
+              placeholder="Kode ORD-... atau Token UUID" maxlength="120" />
             <button type="button" id="btn-track-orders" class="btn-primary btn-sm">Lacak</button>
           </div>
         </div>
 
+        <div id="buyer-active-token-bar" class="buyer-active-token-bar" hidden></div>
         <div id="buyer-recent-orders-chips" class="buyer-recent-chips" hidden></div>
         <div id="buyer-latest-receipt-wrap" class="buyer-latest-receipt-wrap" hidden></div>
 
