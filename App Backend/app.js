@@ -1546,6 +1546,26 @@
     });
 
     window.addEventListener("popstate", (evt) => {
+      if (
+        typeof isMobileOrderDetailOpen === "function" &&
+        isMobileOrderDetailOpen() &&
+        !(evt.state && evt.state.modal === "mobile-order-detail")
+      ) {
+        if (typeof closeMobileOrderDetail === "function") {
+          closeMobileOrderDetail({ fromPopstate: true });
+        }
+        if (
+          evt.state &&
+          evt.state.yupien &&
+          evt.state.view === "view-buyer" &&
+          evt.state.buyerTab === "orders" &&
+          currentMainViewId === "view-buyer" &&
+          currentBuyerSubtab === "orders"
+        ) {
+          return;
+        }
+      }
+
       if (evt.state && evt.state.yupien) {
         if (typeof evt.state.idx === "number") {
           historyStepSeq = Math.max(historyStepSeq, evt.state.idx);
@@ -1628,6 +1648,9 @@
       }
     }
 
+    if (typeof closeMobileOrderDetail === "function" && viewId !== "view-buyer") {
+      closeMobileOrderDetail({ fromPopstate: true });
+    }
     currentMainViewId = viewId;
     const isLanding = viewId === "view-landing";
     document.documentElement.classList.toggle("landing-locked", isLanding);
@@ -3029,7 +3052,8 @@
       document.querySelector("#view-merchant .merchant-layout.sidebar-open")
     );
     const cartDrawerOpen = Boolean(document.getElementById("buyer-cart-drawer")?.classList.contains("open"));
-    const shouldLock = merchantSidebarOpen || cartDrawerOpen;
+    const orderDetailOpen = Boolean(document.getElementById("mobile-order-detail-overlay")?.classList.contains("is-open"));
+    const shouldLock = merchantSidebarOpen || cartDrawerOpen || orderDetailOpen;
 
     if (shouldLock && !isDrawerScrollLocked) {
       drawerSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
@@ -3135,6 +3159,9 @@
   }
 
   function switchBuyerSubtab(tabName, options = {}) {
+    if (tabName !== "orders" && typeof closeMobileOrderDetail === "function") {
+      closeMobileOrderDetail({ fromPopstate: true });
+    }
     currentBuyerSubtab = tabName || "home";
     setCartDrawerOpen(false);
     if (tabName === "home" || tabName === "stands") {
@@ -4356,10 +4383,488 @@
   }
 
   // Render Pesanan Pembeli (Berbasis No. WhatsApp + Opsional Kode Pesanan via fn_track_buyer_orders)
+  // =========================================================
+  // MASTER-DETAIL PESANAN TERPADU (DESKTOP & MOBILE) — TIKET PENGAMBILAN KANTIN
+  // Satu komponen kartu ringkas & panel detail responsif (Drawer Desktop / Full-Screen Mobile)
+  // Optimasi 60fps: event delegation tunggal, render on-demand, zero leak Escape listener
+  // =========================================================
+  let mobileOrderStatusFilter = "ALL";
+  let activeMobileOrderDetailId = null;
+  let mobileOrderDetailPushedHistory = false;
+  let mobileOrderDetailEventsBound = false;
+  let ordersContainerDelegatedBound = false;
+  let statusPillsDelegatedBound = false;
+
+  function isMobileOrderDetailOpen() {
+    return Boolean(
+      activeMobileOrderDetailId ||
+      document.getElementById("mobile-order-detail-overlay")?.classList.contains("is-open")
+    );
+  }
+
+  function onOrderDetailKeydown(evt) {
+    if (evt.key === "Escape" && isMobileOrderDetailOpen()) {
+      evt.preventDefault();
+      closeMobileOrderDetail({ fromPopstate: false });
+    }
+  }
+
+  function getOrderStatusPresentation(o) {
+    const isWait = o.status === "Menunggu Konfirmasi";
+    const isPrep = o.status === "Sedang Disiapkan";
+    const isDone = o.status === "Selesai";
+    const isRejected = o.status === "Ditolak";
+
+    let badgeClass = "st-wait";
+    let badgeText = "Menunggu Konfirmasi Pembayaran";
+    let badgeShortText = "Menunggu";
+    let stageBannerClass = "stage-wait";
+    let accentClass = "is-wait";
+    let stageBannerText =
+      "Tahap 1: Bukti transfer QRIS sudah terkirim. Pedagang sedang memeriksa pembayaran & mutasi bank di Portal Pedagang.";
+
+    if (isPrep) {
+      badgeClass = "st-prep";
+      badgeText = "Pesanan Sedang Disiapkan";
+      badgeShortText = "Disiapkan";
+      stageBannerClass = "stage-prep";
+      accentClass = "is-prep";
+      stageBannerText =
+        "Tahap 2: Pembayaran telah dikonfirmasi! Pesanan Anda sedang dimasak / disiapkan oleh pedagang.";
+    } else if (isDone) {
+      badgeClass = "st-done";
+      badgeText = "Selesai Dibuat / Siap Diambil";
+      badgeShortText = "Siap Diambil";
+      stageBannerClass = "stage-done";
+      accentClass = "is-done";
+      stageBannerText =
+        "Tahap 3: Pesanan telah selesai dibuat dan siap diambil di stand! Klik tombol di bawah untuk mengirim bukti ambil via WhatsApp.";
+    } else if (isRejected) {
+      badgeClass = "st-reject";
+      badgeText = "Pesanan Ditolak";
+      badgeShortText = "Ditolak";
+      stageBannerClass = "stage-reject";
+      accentClass = "is-reject";
+      stageBannerText =
+        "Pesanan ini ditolak oleh pedagang dan stok telah dikembalikan. Hubungi pedagang jika ada pertanyaan.";
+    }
+
+    const step1Class = isWait ? "is-active" : isPrep || isDone ? "is-done" : "";
+    const step2Class = isPrep ? "is-active" : isDone ? "is-done" : "";
+    const step3Class = isDone ? "is-done" : "";
+
+    return {
+      isWait,
+      isPrep,
+      isDone,
+      isRejected,
+      badgeClass,
+      badgeText,
+      badgeShortText,
+      stageBannerClass,
+      stageBannerText,
+      accentClass,
+      step1Class,
+      step2Class,
+      step3Class
+    };
+  }
+
+  function applyMobileOrderStatusFilterDom() {
+    const container = document.getElementById("buyer-orders-list");
+    if (!container) return;
+
+    const cards = Array.from(container.querySelectorAll(".order-status-card"));
+    let visibleCount = 0;
+
+    cards.forEach((card) => {
+      const cardStatus = card.dataset.orderStatus || "";
+      const isMatch = mobileOrderStatusFilter === "ALL" || cardStatus === mobileOrderStatusFilter;
+      card.classList.toggle("is-mobile-filtered-out", !isMatch);
+      if (isMatch) visibleCount += 1;
+    });
+
+    let emptyNote = container.querySelector(".mobile-filter-empty-note");
+    if (cards.length > 0 && visibleCount === 0) {
+      if (!emptyNote) {
+        emptyNote = document.createElement("div");
+        emptyNote.className = "mobile-filter-empty-note";
+        container.appendChild(emptyNote);
+      }
+      const labelMap = {
+        "Menunggu Konfirmasi": "Menunggu",
+        "Sedang Disiapkan": "Disiapkan",
+        Selesai: "Siap Diambil"
+      };
+      const filterLabel = labelMap[mobileOrderStatusFilter] || mobileOrderStatusFilter;
+      emptyNote.innerHTML = `
+        <strong>Belum ada pesanan berstatus "${escapeHtml(filterLabel)}"</strong>
+        <span>Klik tab "Semua" untuk melihat seluruh tiket pesanan Anda.</span>
+      `;
+    } else if (emptyNote) {
+      emptyNote.remove();
+    }
+  }
+
+  function bindStatusPillsDelegationOnce() {
+    if (statusPillsDelegatedBound) return;
+    const pillsEl = document.getElementById("mobile-orders-status-pills");
+    if (!pillsEl) return;
+    statusPillsDelegatedBound = true;
+
+    pillsEl.addEventListener("click", (evt) => {
+      const btn = evt.target?.closest?.(".mobile-status-pill");
+      if (!btn || !pillsEl.contains(btn)) return;
+      mobileOrderStatusFilter = btn.dataset.statusFilter || "ALL";
+      renderMobileOrderStatusPills(appState.buyerOrders);
+      applyMobileOrderStatusFilterDom();
+    });
+  }
+
+  function renderMobileOrderStatusPills(orders) {
+    const pillsEl = document.getElementById("mobile-orders-status-pills");
+    if (!pillsEl) return;
+
+    bindStatusPillsDelegationOnce();
+
+    if (!Array.isArray(orders) || orders.length === 0) {
+      pillsEl.hidden = true;
+      pillsEl.innerHTML = "";
+      mobileOrderStatusFilter = "ALL";
+      return;
+    }
+
+    const counts = {
+      ALL: orders.length,
+      "Menunggu Konfirmasi": 0,
+      "Sedang Disiapkan": 0,
+      Selesai: 0
+    };
+    orders.forEach((o) => {
+      if (o.status === "Menunggu Konfirmasi") counts["Menunggu Konfirmasi"] += 1;
+      else if (o.status === "Sedang Disiapkan") counts["Sedang Disiapkan"] += 1;
+      else if (o.status === "Selesai") counts.Selesai += 1;
+    });
+
+    const pillDefs = [
+      { key: "ALL", label: "Semua", count: counts.ALL },
+      { key: "Menunggu Konfirmasi", label: "Menunggu", count: counts["Menunggu Konfirmasi"] },
+      { key: "Sedang Disiapkan", label: "Disiapkan", count: counts["Sedang Disiapkan"] },
+      { key: "Selesai", label: "Siap Diambil", count: counts.Selesai }
+    ];
+
+    pillsEl.hidden = false;
+    pillsEl.innerHTML = pillDefs
+      .map((p) => {
+        const isActive = mobileOrderStatusFilter === p.key;
+        return `
+          <button
+            type="button"
+            role="tab"
+            aria-selected="${isActive ? "true" : "false"}"
+            class="mobile-status-pill ${isActive ? "is-active" : ""}"
+            data-status-filter="${escapeHtml(p.key)}"
+          >
+            <span>${escapeHtml(p.label)}</span>
+            <span class="mobile-status-pill-count">${p.count}</span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  function renderMobileOrderDetailContent(order) {
+    const overlay = document.getElementById("mobile-order-detail-overlay");
+    const headerOrderIdEl = document.getElementById("mod-header-order-id");
+    const headerCopyBtn = document.getElementById("btn-mod-copy-id");
+    const bodyEl = document.getElementById("mod-scroll-body");
+    const bottomEl = document.getElementById("mod-sticky-bottom");
+    if (!overlay || !bodyEl || !bottomEl || !order) return;
+
+    const merchant = appState.merchants.find((m) => m.id === order.merchantId);
+    const shopName = merchant ? merchant.shopName : order.merchantName || "Stand Kantin";
+    const defaultWa = merchant ? merchant.phone : order.merchantPhone || "";
+    const npmLabel = formatBuyerNpmLabel(order);
+    const st = getOrderStatusPresentation(order);
+
+    if (headerOrderIdEl) headerOrderIdEl.textContent = order.id || "-";
+    if (headerCopyBtn) headerCopyBtn.setAttribute("data-copy-text", order.id || "");
+
+    const itemsHtml = (order.items || [])
+      .map((it) => {
+        const itemNote = getOrderItemVarianNote(it);
+        const subtotal = (Number(it.price) || 0) * (Number(it.qty) || 1);
+        return `
+          <li class="mod-receipt-item">
+            <div class="mod-receipt-item-left">
+              <span class="mod-receipt-item-qty">${it.qty}&times;</span>
+              <div class="mod-receipt-item-text">
+                <span class="mod-receipt-item-name">${escapeHtml(it.name)}</span>
+                ${itemNote ? `<span class="order-item-varian-tag">Catatan: ${escapeHtml(itemNote)}</span>` : ""}
+              </div>
+            </div>
+            <span class="mod-receipt-item-price">${formatRupiah(subtotal)}</span>
+          </li>
+        `;
+      })
+      .join("");
+
+    bodyEl.innerHTML = `
+      <section class="mod-ticket-hero ${st.accentClass}">
+        <div class="mod-hero-top">
+          <div class="mod-hero-stand-wrap">
+            <span class="mod-hero-kicker">TIKET PENGAMBILAN KANTIN</span>
+            <h3 class="mod-hero-stand-name">${escapeHtml(shopName)}</h3>
+          </div>
+          <span class="status-badge mod-hero-badge ${st.badgeClass}">${escapeHtml(st.badgeShortText)}</span>
+        </div>
+
+        <div class="mod-pickup-callout">
+          <div class="mod-pickup-callout-label">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15.5 14"></polyline>
+            </svg>
+            <span>Jadwal Pengambilan</span>
+          </div>
+          <strong class="mod-pickup-callout-time">${escapeHtml(order.pickupTime || "-")} WIB</strong>
+        </div>
+
+        ${!st.isRejected
+        ? `
+              <div class="mod-stepper" aria-label="Tahapan status pesanan">
+                <div class="mod-step ${st.step1Class}">
+                  <span class="mod-step-dot">${st.isPrep || st.isDone ? "&#10003;" : "1"}</span>
+                  <span class="mod-step-label">Konfirmasi</span>
+                </div>
+                <div class="mod-step ${st.step2Class}">
+                  <span class="mod-step-dot">${st.isDone ? "&#10003;" : "2"}</span>
+                  <span class="mod-step-label">Disiapkan</span>
+                </div>
+                <div class="mod-step ${st.step3Class}">
+                  <span class="mod-step-dot">${st.isDone ? "&#10003;" : "3"}</span>
+                  <span class="mod-step-label">Siap Diambil</span>
+                </div>
+              </div>
+            `
+        : ""
+      }
+
+        <div class="mod-stage-guide ${st.stageBannerClass}">
+          ${st.stageBannerText}
+        </div>
+        ${st.isRejected && order.rejectionReason
+        ? `<div class="order-rejection-box mod-rejection-box"><strong>Alasan Penolakan:</strong> ${escapeHtml(order.rejectionReason)}</div>`
+        : ""
+      }
+      </section>
+
+      <section class="mod-receipt-ticket" aria-label="Struk rincian pesanan">
+        <div class="mod-ticket-section mod-ticket-buyer">
+          <div class="mod-ticket-row">
+            <span class="mod-ticket-label">Pemesan</span>
+            <strong class="mod-ticket-value">${escapeHtml(order.buyerName || "-")}</strong>
+          </div>
+          <div class="mod-ticket-row">
+            <span class="mod-ticket-label">${npmLabel ? "Identitas" : "No. WhatsApp"}</span>
+            <span class="mod-ticket-value">${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : escapeHtml(order.wa || "-")}</span>
+          </div>
+          ${!st.isDone && defaultWa
+        ? `
+              <div class="mod-ticket-row">
+                <span class="mod-ticket-label">WA Pedagang</span>
+                <span class="mod-ticket-value mod-ticket-wa-inline">
+                  <span class="allow-select">${escapeHtml(defaultWa)}</span>
+                  <button type="button" class="btn-copy-inline mod-mini-copy" data-copy-text="${escapeHtml(defaultWa)}" title="Salin nomor WhatsApp">Salin WA</button>
+                </span>
+              </div>
+            `
+        : ""
+      }
+        </div>
+
+        <div class="mod-ticket-perforation" aria-hidden="true"></div>
+
+        <div class="mod-ticket-section mod-ticket-items">
+          <div class="mod-ticket-section-head">Rincian Menu</div>
+          <ul class="mod-receipt-list">
+            ${itemsHtml}
+          </ul>
+
+          ${order.note
+        ? `<div class="mod-order-note"><strong>Catatan Pesanan:</strong> <em>"${escapeHtml(order.note)}"</em></div>`
+        : ""
+      }
+
+          <div class="mod-ticket-total-row">
+            <div class="mod-ticket-total-left">
+              <span class="mod-ticket-total-label">Total Pembayaran</span>
+              <strong class="mod-ticket-total-amount">${formatRupiah(order.total)}</strong>
+            </div>
+            <button
+              type="button"
+              class="btn-copy-inline mod-copy-total-btn"
+              data-copy-text="${Math.round(Number(order.total) || 0)}"
+              title="Salin nominal transfer"
+            >
+              Salin
+            </button>
+          </div>
+        </div>
+      </section>
+    `;
+
+    const waMode = st.isDone ? "pickup" : "confirm";
+    const waBtnLabel = st.isDone
+      ? "Kirim Bukti Ambil via WhatsApp &nearr;"
+      : "Hubungi Pedagang via WhatsApp &nearr;";
+    const waBtnClass = st.isDone
+      ? "btn-wa-pickup-ready mod-primary-wa-btn"
+      : "btn-wa-pickup-ready mod-primary-wa-btn is-confirm-mode";
+
+    bottomEl.innerHTML = `
+      <button
+        type="button"
+        class="${waBtnClass}"
+        data-oid="${escapeHtml(order.id)}"
+        data-mode="${waMode}"
+      >
+        ${waBtnLabel}
+      </button>
+    `;
+  }
+
+  function bindMobileOrderDetailEventsOnce() {
+    if (mobileOrderDetailEventsBound) return;
+    mobileOrderDetailEventsBound = true;
+
+    document.getElementById("btn-mod-back")?.addEventListener("click", () => {
+      closeMobileOrderDetail({ fromPopstate: false });
+    });
+
+    document.getElementById("mobile-order-detail-backdrop")?.addEventListener("click", () => {
+      closeMobileOrderDetail({ fromPopstate: false });
+    });
+
+    // Event delegation tunggal pada Sticky Bottom Bar untuk tombol WhatsApp
+    document.getElementById("mod-sticky-bottom")?.addEventListener("click", (evt) => {
+      const btn = evt.target?.closest?.(".mod-primary-wa-btn");
+      if (!btn) return;
+      const oid = btn.dataset.oid;
+      const mode = btn.dataset.mode || "confirm";
+      const targetOrder = appState.buyerOrders.find((x) => x.id === oid);
+      if (!targetOrder) return;
+      const waUrl = buildOrderWhatsAppUrl(targetOrder, mode);
+      if (!waUrl) {
+        showToast("Nomor WhatsApp pedagang tidak tersedia atau belum valid.", "error");
+        return;
+      }
+      window.open(waUrl, "_blank", "noopener");
+    });
+  }
+
+  function bindOrdersContainerDelegationOnce() {
+    if (ordersContainerDelegatedBound) return;
+    const container = document.getElementById("buyer-orders-list");
+    if (!container) return;
+    ordersContainerDelegatedBound = true;
+
+    container.addEventListener("click", (evt) => {
+      if (evt.target?.closest?.("button, a")) return;
+      const ticketEl = evt.target?.closest?.(".osc-mobile-ticket");
+      if (!ticketEl || !container.contains(ticketEl)) return;
+      const oid = ticketEl.dataset.openOrderDetail;
+      if (oid) openMobileOrderDetail(oid);
+    });
+
+    container.addEventListener("keydown", (evt) => {
+      if (evt.key !== "Enter" && evt.key !== " ") return;
+      const ticketEl = evt.target?.closest?.(".osc-mobile-ticket");
+      if (!ticketEl || !container.contains(ticketEl)) return;
+      evt.preventDefault();
+      const oid = ticketEl.dataset.openOrderDetail;
+      if (oid) openMobileOrderDetail(oid);
+    });
+  }
+
+  function openMobileOrderDetail(orderId) {
+    const order = appState.buyerOrders.find((x) => x.id === orderId);
+    const overlay = document.getElementById("mobile-order-detail-overlay");
+    const backdrop = document.getElementById("mobile-order-detail-backdrop");
+    if (!order || !overlay) return;
+
+    bindMobileOrderDetailEventsOnce();
+    activeMobileOrderDetailId = order.id;
+    renderMobileOrderDetailContent(order);
+
+    const scrollBody = document.getElementById("mod-scroll-body");
+    if (scrollBody) scrollBody.scrollTop = 0;
+
+    overlay.setAttribute("aria-hidden", "false");
+    overlay.classList.add("is-open");
+    if (backdrop) {
+      backdrop.setAttribute("aria-hidden", "false");
+      backdrop.classList.add("is-open");
+    }
+    document.addEventListener("keydown", onOrderDetailKeydown);
+    syncMobileDrawerScrollLock();
+
+    if (!mobileOrderDetailPushedHistory && window.history && typeof window.history.pushState === "function") {
+      try {
+        const snap = buildNavSnapshot();
+        const payload = {
+          ...snap,
+          idx: ++historyStepSeq,
+          modal: "mobile-order-detail",
+          detailOrderId: order.id
+        };
+        window.history.pushState(payload, "", buildNavHash(snap));
+        mobileOrderDetailPushedHistory = true;
+      } catch (_err) {
+        // Abaikan jika history API dibatasi pada file://
+      }
+    }
+  }
+
+  function closeMobileOrderDetail(options = {}) {
+    const overlay = document.getElementById("mobile-order-detail-overlay");
+    const backdrop = document.getElementById("mobile-order-detail-backdrop");
+    const wasOpen = Boolean(activeMobileOrderDetailId || overlay?.classList.contains("is-open"));
+    activeMobileOrderDetailId = null;
+
+    document.removeEventListener("keydown", onOrderDetailKeydown);
+
+    if (overlay) {
+      overlay.classList.remove("is-open");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+    if (backdrop) {
+      backdrop.classList.remove("is-open");
+      backdrop.setAttribute("aria-hidden", "true");
+    }
+    if (wasOpen) {
+      syncMobileDrawerScrollLock();
+    }
+
+    if (!options.fromPopstate && mobileOrderDetailPushedHistory) {
+      mobileOrderDetailPushedHistory = false;
+      try {
+        if (window.history.state && window.history.state.modal === "mobile-order-detail") {
+          window.history.back();
+        }
+      } catch (_err) {
+        // Abaikan
+      }
+    } else if (options.fromPopstate) {
+      mobileOrderDetailPushedHistory = false;
+    }
+  }
+
   function renderBuyerOrders() {
     const container = document.getElementById("buyer-orders-list");
     if (!container) return;
 
+    bindOrdersContainerDelegationOnce();
     renderRecentBuyerOrderChips();
     renderLatestCheckoutReceipt();
 
@@ -4367,6 +4872,8 @@
     const codeQuery = normalizeOrderCodeInput(document.getElementById("filter-order-code")?.value);
 
     if (waQuery.length < 10 && codeQuery.length < 4) {
+      renderMobileOrderStatusPills([]);
+      if (isMobileOrderDetailOpen()) closeMobileOrderDetail({ fromPopstate: true });
       container.innerHTML = `
         <div class="empty-state-banner">
           <h3>Lacak Pesanan dengan No. WhatsApp Anda</h3>
@@ -4380,6 +4887,8 @@
     }
 
     if (appState.buyerOrders.length === 0) {
+      renderMobileOrderStatusPills([]);
+      if (isMobileOrderDetailOpen()) closeMobileOrderDetail({ fromPopstate: true });
       const labelFilter = [waQuery ? `WA ${waQuery}` : "", codeQuery ? `Kode ${codeQuery}` : ""].filter(Boolean).join(" • ");
       container.innerHTML = `
         <div class="empty-state-banner">
@@ -4390,174 +4899,77 @@
       return;
     }
 
+    renderMobileOrderStatusPills(appState.buyerOrders);
+
+    // Satu komponen Master "Tiket Kantin" terpadu untuk Desktop & Mobile (ringan, hemat DOM)
     container.innerHTML = appState.buyerOrders
       .map((o) => {
         const merchant = appState.merchants.find((m) => m.id === o.merchantId);
         const shopName = merchant ? merchant.shopName : o.merchantName || "Stand Kantin";
-        const defaultWa = merchant ? merchant.phone : o.merchantPhone || "";
-        const npmLabel = formatBuyerNpmLabel(o);
+        const st = getOrderStatusPresentation(o);
 
-        const isWait = o.status === "Menunggu Konfirmasi";
-        const isPrep = o.status === "Sedang Disiapkan";
-        const isDone = o.status === "Selesai";
-        const isRejected = o.status === "Ditolak";
+        const itemsArr = Array.isArray(o.items) ? o.items : [];
+        const firstItem = itemsArr[0];
+        const firstItemPreview = firstItem
+          ? `${firstItem.qty}× ${firstItem.name}`
+          : "Detail pesanan tersedia";
+        const extraItemCount = Math.max(0, itemsArr.length - 1);
 
-        let badgeClass = "st-wait";
-        let badgeText = "Menunggu Konfirmasi Pembayaran";
-        let stageBannerClass = "stage-wait";
-        let stageBannerText =
-          "Tahap 1: Bukti transfer QRIS sudah terkirim. Pedagang sedang memeriksa pembayaran & mutasi bank di Portal Pedagang.";
-
-        if (isPrep) {
-          badgeClass = "st-prep";
-          badgeText = "Pesanan Sedang Disiapkan";
-          stageBannerClass = "stage-prep";
-          stageBannerText =
-            "Tahap 2: Pembayaran telah dikonfirmasi! Pesanan Anda sedang dimasak / disiapkan oleh pedagang.";
-        } else if (isDone) {
-          badgeClass = "st-done";
-          badgeText = "Selesai Dibuat / Siap Diambil";
-          stageBannerClass = "stage-done";
-          stageBannerText =
-            "Tahap 3: Pesanan telah selesai dibuat dan siap diambil di stand! Klik tombol di bawah untuk mengirim bukti ambil via WhatsApp.";
-        } else if (isRejected) {
-          badgeClass = "st-reject";
-          badgeText = "Pesanan Ditolak";
-          stageBannerClass = "stage-reject";
-          stageBannerText =
-            "Pesanan ini ditolak oleh pedagang dan stok telah dikembalikan. Hubungi pedagang jika ada pertanyaan.";
-        }
-
-        const step1Class = isWait ? "is-active" : isPrep || isDone ? "is-done" : "";
-        const step2Class = isPrep ? "is-active" : isDone ? "is-done" : "";
-        const step3Class = isDone ? "is-done" : "";
+        const dot1Class = st.isRejected ? "is-reject" : st.isPrep || st.isDone ? "is-done" : "is-active";
+        const dot2Class = st.isRejected ? "" : st.isDone ? "is-done" : st.isPrep ? "is-active" : "";
+        const dot3Class = st.isRejected ? "" : st.isDone ? "is-done" : "";
 
         return `
-          <article class="order-status-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-              <div class="copyable-inline-group">
-                <strong>${escapeHtml(o.id)} &bull; ${escapeHtml(shopName)}</strong>
-                <button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(o.id)}" title="Salin ID Pesanan">Salin ID</button>
+          <article class="order-status-card" data-order-id="${escapeHtml(o.id)}" data-order-status="${escapeHtml(o.status)}">
+            <div
+              class="osc-mobile-ticket ${st.accentClass}"
+              role="button"
+              tabindex="0"
+              data-open-order-detail="${escapeHtml(o.id)}"
+              aria-label="Lihat detail tiket pesanan ${escapeHtml(o.id)} di ${escapeHtml(shopName)}"
+            >
+              <div class="omt-row-top">
+                <strong class="omt-stand-name">${escapeHtml(shopName)}</strong>
+                <span class="status-badge omt-status-badge ${st.badgeClass}">${escapeHtml(st.badgeShortText)}</span>
               </div>
-              <span class="status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
-            </div>
-            <p style="font-size:0.82rem; color:#5C6B62; margin-bottom:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span>Pemesan: <strong>${escapeHtml(o.buyerName)}</strong></span>
-              ${npmLabel ? `<span class="buyer-category-pill">${escapeHtml(npmLabel)}</span>` : `<span>&bull; WA: ${escapeHtml(o.wa || "-")}</span>`}
-              <span>&bull; Ambil <strong>${escapeHtml(o.pickupTime)} WIB</strong></span>
-            </p>
-            <ul style="padding-left:18px; font-size:0.84rem; margin-bottom:10px;">
-              ${(o.items || [])
-                .map((it) => {
-                  const itemNote = getOrderItemVarianNote(it);
-                  return `<li>${it.qty}&times; ${escapeHtml(it.name)} (${formatRupiah((Number(it.price) || 0) * (Number(it.qty) || 1))})${itemNote ? ` <span class="order-item-varian-tag">Catatan: ${escapeHtml(itemNote)}</span>` : ""}</li>`;
-                })
-                .join("")}
-            </ul>
-            ${o.note ? `<p style="font-size:0.8rem; color:#5C6B62; margin-bottom:10px;">Catatan Pesanan: <em>"${escapeHtml(o.note)}"</em></p>` : ""}
-
-            ${!isRejected
-            ? `
-                  <div class="order-stage-stepper" aria-label="Tahapan status pesanan">
-                    <div class="order-stage-step ${step1Class}">
-                      <span class="stage-num">${isPrep || isDone ? "&#10003;" : "1"}</span>
-                      <span class="stage-label">Menunggu Konfirmasi Pembayaran</span>
-                    </div>
-                    <div class="order-stage-step ${step2Class}">
-                      <span class="stage-num">${isDone ? "&#10003;" : "2"}</span>
-                      <span class="stage-label">Pesanan Sedang Disiapkan</span>
-                    </div>
-                    <div class="order-stage-step ${step3Class}">
-                      <span class="stage-num">${isDone ? "&#10003;" : "3"}</span>
-                      <span class="stage-label">Selesai Dibuat / Siap Diambil</span>
-                    </div>
-                  </div>
-                `
-            : ""
-          }
-
-            <div class="order-stage-banner ${stageBannerClass}">
-              ${stageBannerText}
-            </div>
-            ${isRejected && o.rejectionReason
-            ? `<div class="order-rejection-box"><strong>Alasan Penolakan:</strong> ${escapeHtml(o.rejectionReason)}</div>`
-            : ""
-          }
-
-            ${isDone
-            ? `
-                  <div style="margin-bottom:10px;">
-                    <button
-                      type="button"
-                      class="btn-wa-pickup-ready btn-direct-wa"
-                      data-oid="${escapeHtml(o.id)}"
-                      data-mode="pickup"
-                    >
-                      Kirim Bukti Ambil via WhatsApp &nearr;
-                    </button>
-                  </div>
-                `
-            : `
-                  <div style="background:#FAF8F2; border:1px solid #E6E2D6; border-radius:10px; padding:10px; margin-bottom:10px;">
-                    <label for="wa-target-${escapeHtml(o.id)}" style="display:block; font-size:0.76rem; font-weight:700; margin-bottom:5px; color:#133C29;">
-                      No. WhatsApp Tujuan Konfirmasi:
-                    </label>
-                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                      <input
-                        type="tel"
-                        id="wa-target-${escapeHtml(o.id)}"
-                        class="input-control wa-target-readonly"
-                        style="padding:7px 10px; font-size:0.84rem; flex:1; min-width:130px;"
-                        value="${escapeHtml(defaultWa)}"
-                        readonly
-                        aria-readonly="true"
-                        title="Nomor WhatsApp resmi pedagang (tidak dapat diubah)"
-                      />
-                      ${defaultWa ? `<button type="button" class="btn-copy-inline" data-copy-text="${escapeHtml(defaultWa)}" title="Salin nomor WhatsApp">Salin WA</button>` : ""}
-                      <button
-                        type="button"
-                        class="btn-soft btn-sm btn-direct-wa"
-                        data-oid="${escapeHtml(o.id)}"
-                        data-mode="confirm"
-                        style="white-space:nowrap;"
-                      >
-                        Hubungi WA &nearr;
-                      </button>
-                    </div>
-                  </div>
-                `
-          }
-
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid #E6E2D6;">
-              <div class="copyable-inline-group">
-                <strong style="color:#133C29;">Total: ${formatRupiah(o.total)}</strong>
-                <button type="button" class="btn-copy-inline" data-copy-text="${Math.round(Number(o.total) || 0)}" title="Salin nominal transfer">Salin</button>
+              <div class="omt-row-meta">
+                <span class="omt-order-code allow-select">${escapeHtml(o.id)}</span>
+                <span class="omt-pickup-chip">Ambil ${escapeHtml(o.pickupTime || "-")} WIB</span>
               </div>
-              <span style="font-size:0.78rem; font-weight:700; color:${isDone ? "#15803D" : isPrep ? "#1E40AF" : isRejected ? "#B91C1C" : "#854D0E"};">
-                ${isDone ? "&#10003; Siap Diambil" : isPrep ? "Sedang Diproses" : isRejected ? "Dibatalkan" : "Menunggu Verifikasi"}
-              </span>
+              <div class="omt-row-preview">
+                <span class="omt-item-preview">${escapeHtml(firstItemPreview)}</span>
+                ${extraItemCount > 0 ? `<span class="omt-more-badge">+${extraItemCount} menu lain</span>` : ""}
+              </div>
+              <div class="omt-row-footer">
+                <strong class="omt-total-price">${formatRupiah(o.total)}</strong>
+                <div class="omt-footer-right">
+                  <span class="omt-mini-dots" aria-hidden="true">
+                    <i class="omt-dot ${dot1Class}"></i>
+                    <i class="omt-dot-line ${st.isPrep || st.isDone ? "is-done" : ""}"></i>
+                    <i class="omt-dot ${dot2Class}"></i>
+                    <i class="omt-dot-line ${st.isDone ? "is-done" : ""}"></i>
+                    <i class="omt-dot ${dot3Class}"></i>
+                  </span>
+                  <span class="omt-detail-cta">Detail &rsaquo;</span>
+                </div>
+              </div>
             </div>
           </article>
         `;
       })
       .join("");
 
-    // Event klik langsung menuju WhatsApp resmi pedagang sesuai data pesanan/stand
-    container.querySelectorAll(".btn-direct-wa").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const oid = btn.dataset.oid;
-        const mode = btn.dataset.mode || "confirm";
-        const order = appState.buyerOrders.find((x) => x.id === oid);
-        if (!order) return;
+    applyMobileOrderStatusFilterDom();
 
-        const waUrl = buildOrderWhatsAppUrl(order, mode);
-        if (!waUrl) {
-          showToast("Nomor WhatsApp pedagang tidak tersedia atau belum valid.", "error");
-          return;
-        }
-        window.open(waUrl, "_blank", "noopener");
-      });
-    });
+    // Jika panel detail sedang terbuka saat realtime update masuk, sinkronkan kontennya langsung
+    if (activeMobileOrderDetailId) {
+      const updatedOrder = appState.buyerOrders.find((x) => x.id === activeMobileOrderDetailId);
+      if (updatedOrder) {
+        renderMobileOrderDetailContent(updatedOrder);
+      } else {
+        closeMobileOrderDetail({ fromPopstate: true });
+      }
+    }
   }
 
   // =========================================================

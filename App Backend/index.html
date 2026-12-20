@@ -720,6 +720,10 @@
         <div id="buyer-recent-orders-chips" class="buyer-recent-chips" hidden></div>
         <div id="buyer-latest-receipt-wrap" class="buyer-latest-receipt-wrap" hidden></div>
 
+        <!-- Filter Status Cepat (Desktop & Mobile) -->
+        <div id="mobile-orders-status-pills" class="mobile-orders-status-pills" role="tablist"
+          aria-label="Filter status pesanan" hidden></div>
+
         <div id="buyer-orders-list" class="buyer-orders-grid"></div>
       </div>
     </main>
@@ -2875,6 +2879,26 @@
         </form>
       </div>
     </div>
+  </div>
+
+  <!-- PANEL DETAIL PESANAN RESPONSIF (DRAWER KANAN DESKTOP / FULL-SCREEN MOBILE) — TIKET PENGAMBILAN KANTIN -->
+  <div id="mobile-order-detail-backdrop" class="mobile-order-detail-backdrop" aria-hidden="true"></div>
+  <div id="mobile-order-detail-overlay" class="mobile-order-detail-overlay" aria-hidden="true" role="dialog"
+    aria-modal="true" aria-labelledby="mod-header-title">
+    <header class="mod-sticky-header">
+      <button type="button" id="btn-mod-back" class="mod-back-btn" aria-label="Tutup detail pesanan">
+        <span class="mod-back-mobile"><span class="mod-back-arrow" aria-hidden="true">&larr;</span><span>Kembali</span></span>
+        <span class="mod-back-desktop"><span class="mod-back-arrow" aria-hidden="true">&times;</span><span>Tutup</span></span>
+      </button>
+      <span id="mod-header-title" class="mod-header-title">Detail Pesanan</span>
+      <div class="mod-header-id-group">
+        <span id="mod-header-order-id" class="mod-header-order-id allow-select">ORD-0000</span>
+        <button type="button" id="btn-mod-copy-id" class="btn-copy-inline mod-copy-id-btn" data-copy-text=""
+          title="Salin ID Pesanan">Salin ID</button>
+      </div>
+    </header>
+    <div id="mod-scroll-body" class="mod-scroll-body"></div>
+    <div id="mod-sticky-bottom" class="mod-sticky-bottom"></div>
   </div>
 
   <!-- CDN Supabase JS v2 -->
