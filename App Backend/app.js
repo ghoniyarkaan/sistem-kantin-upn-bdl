@@ -6417,8 +6417,9 @@
         return;
       }
       listEl.innerHTML = rows
+        .slice(0, 5)
         .map((r, idx) => {
-          const rank = Number(r.peringkat) || idx + 1;
+          const rank = idx + 1;
           const rankClass = rank >= 1 && rank <= 3 ? ` rank-${rank}` : "";
           const matchedMerchant = (appState.merchants || []).find(
             (m) => String(m.shopName || "").trim().toLowerCase() === String(r.nama_stand || "").trim().toLowerCase()
@@ -6482,6 +6483,13 @@
       return;
     }
 
+    const refreshBtn = document.getElementById("btn-refresh-top-menu");
+    const origRefreshLabel = refreshBtn ? refreshBtn.textContent : "Muat Ulang";
+    if (force && refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Memuat...";
+    }
+
     topMenuLoading = true;
     try {
       // Sesuai kolom aktual 04_view_menu_terlaris.sql:
@@ -6491,6 +6499,7 @@
         .from("v_menu_terlaris")
         .select(cols)
         .order("total_terjual", { ascending: false })
+        .order("total_omzet", { ascending: false })
         .limit(5);
 
       if (activeShopName) {
@@ -6505,6 +6514,7 @@
           .from("v_menu_terlaris")
           .select(cols)
           .order("total_terjual", { ascending: false })
+          .order("total_omzet", { ascending: false })
           .limit(5);
         if (!globalRes.error && Array.isArray(globalRes.data)) {
           data = globalRes.data;
@@ -6521,6 +6531,9 @@
       } else {
         renderRows(buildLocalTopMenusFallback());
       }
+      if (force) {
+        showToast("Data menu terlaris OLAP berhasil dimuat ulang.");
+      }
     } catch (err) {
       console.warn("Gagal memuat v_menu_terlaris, menggunakan fallback lokal:", err);
       const localRows = buildLocalTopMenusFallback();
@@ -6533,6 +6546,10 @@
       }
     } finally {
       topMenuLoading = false;
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = origRefreshLabel || "Muat Ulang";
+      }
     }
   }
 
