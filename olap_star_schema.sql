@@ -52,7 +52,7 @@ CREATE TABLE dim_produk (
     id_produk_sk    SERIAL PRIMARY KEY,          -- surrogate key
     id_produk_bk    VARCHAR(20)  NOT NULL,        -- business/natural key
     nama_produk     VARCHAR(150) NOT NULL,
-    kategori        VARCHAR(50)  NOT NULL,        -- Makanan / Minuman / Snack
+    kategori        VARCHAR(50)  NOT NULL,        -- Foods / Drinks / Dessert / Snack
     harga           NUMERIC(12, 2) NOT NULL,
     id_stand        INT          NOT NULL REFERENCES dim_stand(id_stand),
     -- SCD Type 2 tracking columns
@@ -119,20 +119,20 @@ INSERT INTO dim_stand (nama_stand, nama_pedagang, area_kantin, nomor_lapak, akti
 -- dim_produk (SCD Type 2: produk P001 punya 2 versi — riwayat kenaikan harga)
 INSERT INTO dim_produk (id_produk_bk, nama_produk, kategori, harga, id_stand, tanggal_mulai, tanggal_selesai, is_current, versi) VALUES
 -- Stand F-01
-('P001', 'Nasi Goreng Spesial',  'Makanan',  12000, 1, '2026-01-01', '2026-10-31', FALSE, 1),  -- harga lama
-('P001', 'Nasi Goreng Spesial',  'Makanan',  15000, 1, '2026-11-01', NULL,          TRUE,  2),  -- harga baru (SCD Type 2)
-('P002', 'Es Jeruk Peras',       'Minuman',   7000, 1, '2026-01-01', NULL,          TRUE,  1),
+('P001', 'Nasi Goreng Spesial',  'Foods',    12000, 1, '2026-01-01', '2026-10-31', FALSE, 1),  -- harga lama
+('P001', 'Nasi Goreng Spesial',  'Foods',    15000, 1, '2026-11-01', NULL,          TRUE,  2),  -- harga baru (SCD Type 2)
+('P002', 'Es Jeruk Peras',       'Drinks',    7000, 1, '2026-01-01', NULL,          TRUE,  1),
 -- Stand F-02
-('P003', 'Mie Ayam Original',    'Makanan',  13000, 2, '2026-01-01', NULL,          TRUE,  1),
-('P004', 'Mie Ayam Bakso',       'Makanan',  16000, 2, '2026-01-01', NULL,          TRUE,  1),
+('P003', 'Mie Ayam Original',    'Foods',    13000, 2, '2026-01-01', NULL,          TRUE,  1),
+('P004', 'Mie Ayam Bakso',       'Foods',    16000, 2, '2026-01-01', NULL,          TRUE,  1),
 -- Stand B-01
-('P005', 'Nasi Rendang',         'Makanan',  18000, 3, '2026-01-01', NULL,          TRUE,  1),
-('P006', 'Nasi Ayam Pop',        'Makanan',  15000, 3, '2026-01-01', NULL,          TRUE,  1),
+('P005', 'Nasi Rendang',         'Foods',    18000, 3, '2026-01-01', NULL,          TRUE,  1),
+('P006', 'Nasi Ayam Pop',        'Foods',    15000, 3, '2026-01-01', NULL,          TRUE,  1),
 -- Stand B-02
-('P007', 'Es Teh Manis',         'Minuman',   5000, 4, '2026-01-01', NULL,          TRUE,  1),
-('P008', 'Es Campur',            'Minuman',   8000, 4, '2026-01-01', NULL,          TRUE,  1),
+('P007', 'Es Teh Manis',         'Drinks',    5000, 4, '2026-01-01', NULL,          TRUE,  1),
+('P008', 'Es Campur',            'Dessert',   8000, 4, '2026-01-01', NULL,          TRUE,  1),
 -- Stand P-01
-('P009', 'Paket Hemat Nasi+Lauk','Makanan',  20000, 5, '2026-01-01', NULL,          TRUE,  1),
+('P009', 'Paket Hemat Nasi+Lauk','Foods',    20000, 5, '2026-01-01', NULL,          TRUE,  1),
 ('P010', 'Gorengan Mix',         'Snack',     5000, 5, '2026-01-01', NULL,          TRUE,  1);
 
 -- ============================================================

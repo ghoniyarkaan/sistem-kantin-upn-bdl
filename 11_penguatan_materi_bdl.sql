@@ -39,7 +39,7 @@ SELECT
   m.is_open AS stand_buka,
   ROW(
     p.name::TEXT,
-    COALESCE(p.category, 'Makanan')::TEXT,
+    COALESCE(p.category, 'Foods')::TEXT,
     COALESCE(p.price, 0)::NUMERIC(12, 2),
     COALESCE(p.stock, 0)::INT,
     CASE
@@ -70,14 +70,14 @@ AS $$
       m.shop_name,
       COALESCE(m.area, 'Kantin Pusat') AS area,
       COALESCE(m.lapak, '-') AS lapak,
-      COALESCE(m.shop_type, 'Kantin') AS shop_type,
+      COALESCE(m.shop_type, 'Foods') AS shop_type,
       COALESCE(m.is_open, FALSE) AS is_open,
       XMLAGG(
         XMLELEMENT(
           NAME "menu",
           XMLATTRIBUTES(
             p.id AS "id",
-            COALESCE(p.category, 'Makanan') AS "kategori",
+            COALESCE(p.category, 'Foods') AS "kategori",
             CASE
               WHEN COALESCE(p.stock, 0) = 0 THEN 'HABIS'
               WHEN COALESCE(p.stock, 0) <= 10 THEN 'MENIPIS'
@@ -208,9 +208,9 @@ SELECT
   COUNT(DISTINCT fp.id_transaksi)::INT AS jumlah_transaksi,
   COALESCE(SUM(fp.jumlah_item), 0)::INT AS total_porsi,
   COALESCE(SUM(fp.total_harga), 0)::NUMERIC(14, 2) AS total_omzet,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) = 'makanan'), 0)::NUMERIC(14, 2) AS omzet_makanan,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) = 'minuman'), 0)::NUMERIC(14, 2) AS omzet_minuman,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) NOT IN ('makanan', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_snack_lainnya
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) IN ('foods', 'makanan')), 0)::NUMERIC(14, 2) AS omzet_makanan,
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) IN ('drinks', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_minuman,
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) NOT IN ('foods', 'makanan', 'drinks', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_snack_lainnya
 FROM public.fakta_penjualan fp
 JOIN public.dim_waktu dw  ON dw.id_waktu     = fp.id_waktu
 JOIN public.dim_stand ds  ON ds.id_stand     = fp.id_stand
@@ -292,9 +292,9 @@ CREATE OR REPLACE VIEW public.v_olap_pivot_kategori_stand AS
 SELECT
   ds.nama_stand,
   ds.area_kantin,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) = 'makanan'), 0)::NUMERIC(14, 2) AS omzet_makanan,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) = 'minuman'), 0)::NUMERIC(14, 2) AS omzet_minuman,
-  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) NOT IN ('makanan', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_snack_lainnya,
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) IN ('foods', 'makanan')), 0)::NUMERIC(14, 2) AS omzet_makanan,
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) IN ('drinks', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_minuman,
+  COALESCE(SUM(fp.total_harga) FILTER (WHERE lower(dp.kategori) NOT IN ('foods', 'makanan', 'drinks', 'minuman')), 0)::NUMERIC(14, 2) AS omzet_snack_lainnya,
   COALESCE(SUM(fp.total_harga), 0)::NUMERIC(14, 2) AS total_omzet,
   RANK() OVER (ORDER BY COALESCE(SUM(fp.total_harga), 0) DESC)::INT AS peringkat_omzet
 FROM public.fakta_penjualan fp

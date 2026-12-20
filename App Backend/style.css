@@ -6516,7 +6516,7 @@ body.splash-active #view-landing .landing-center-card .logo-showcase {
 .menu-category-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  text-align: left;
   font-size: 1.06rem;
   font-weight: 800;
   color: #133C29;
@@ -16216,5 +16216,300 @@ body.drawer-open {
 
   .mod-sticky-bottom {
     padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* =========================================================
+   STRIP 3 KOTAK INFO RINGKAS (DI BAWAH "BACA SYARAT & KETENTUAN")
+   & FOOTER TERRACOTTA 4 KOLOM FUNGSIONAL KHAS YUPIENCLICK
+   ========================================================= */
+.faq-info-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+  width: 100%;
+}
+
+.faq-info-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid rgba(20, 83, 56, 0.11);
+  box-shadow: 0 2px 10px rgba(20, 83, 56, 0.04);
+  min-width: 0;
+  contain: layout style paint;
+}
+
+.faq-info-icon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(217, 83, 30, 0.10);
+  color: #D9531E;
+  margin-top: 1px;
+}
+
+.faq-info-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.faq-info-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #64748B;
+  line-height: 1.25;
+}
+
+.faq-info-value {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #143625;
+  line-height: 1.3;
+  margin: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.faq-info-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #475569;
+}
+
+/* Footer Terracotta 4 Kolom */
+.buyer-footer {
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  background: #D9531E;
+  border-top: 3.5px solid #5C2812;
+  color: #FFFFFF;
+  padding: 32px 24px 18px;
+  box-shadow: 0 -4px 16px rgba(92, 40, 18, 0.14);
+}
+
+.buyer-footer[hidden] {
+  display: none;
+}
+
+.buyer-footer-inner {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+}
+
+.buyer-footer-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.9fr 1fr 1.15fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.buyer-footer-col {
+  min-width: 0;
+}
+
+.buyer-footer-brand {
+  display: block;
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+}
+
+.buyer-footer-tagline {
+  margin: 0 0 12px;
+  font-size: 0.83rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.90);
+  max-width: 310px;
+}
+
+.buyer-footer-hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(92, 40, 18, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #FFF7ED;
+  font-variant-numeric: tabular-nums;
+}
+
+.buyer-footer-hours-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #F0A830;
+  flex-shrink: 0;
+}
+
+.buyer-footer-heading {
+  margin: 0 0 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #FFE4C7;
+}
+
+.buyer-footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.buyer-footer-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: color 150ms ease, transform 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buyer-footer-link:hover {
+  color: #FFFFFF;
+  transform: translateX(2px);
+}
+
+.buyer-footer-pay-badge {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.buyer-footer-location {
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.48;
+  color: #FFFFFF;
+}
+
+.buyer-footer-help-note {
+  margin: 0 0 12px;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.buyer-footer-merchant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.buyer-footer-merchant-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.buyer-footer-bottom {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.20);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (min-width: 1024px) {
+  /* Ruang aman kanan agar tombol musiman 2027 (fixed bottom-right) tidak menimpa teks footer */
+  .buyer-footer-bottom {
+    padding-right: 112px;
+  }
+}
+
+@media (max-width: 960px) and (min-width: 769px) {
+  .buyer-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+}
+
+@media (max-width: 768px) {
+  .faq-info-strip {
+    grid-template-columns: 1fr;
+    gap: 9px;
+    margin-top: 18px;
+  }
+
+  .faq-info-card {
+    padding: 11px 12px;
+  }
+
+  .buyer-footer {
+    padding: 24px 16px 18px;
+  }
+
+  .buyer-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+
+  .buyer-footer-col-brand {
+    grid-column: 1 / -1;
+  }
+
+  .buyer-footer-tagline {
+    max-width: 100%;
+  }
+
+  .buyer-footer-col:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .buyer-footer-bottom {
+    margin-top: 18px;
+    padding-top: 12px;
   }
 }

@@ -83,28 +83,28 @@ CREATE INDEX idx_pusat_waktu  ON transaksi_kantin_pusat     (jam_pesan);
 INSERT INTO transaksi_kantin
     (kode_transaksi, area_kantin, id_stand, nama_stand, id_produk, nama_produk, kategori, jumlah_item, harga_satuan, total_harga, metode_bayar, jam_pesan)
 VALUES
-('TRX-FK-0001', 'Fasilkom', 1, 'Warung Pak Budi',  'P001', 'Nasi Goreng Spesial', 'Makanan', 2, 15000, 30000, 'qris',         '2026-11-30 08:15:00+07'),
-('TRX-FK-0002', 'Fasilkom', 1, 'Warung Pak Budi',  'P002', 'Es Jeruk Peras',      'Minuman', 3,  7000, 21000, 'tunai',        '2026-11-30 08:20:00+07'),
-('TRX-FK-0003', 'Fasilkom', 2, 'Mie Ayam Bu Sari', 'P003', 'Mie Ayam Original',   'Makanan', 1, 13000, 13000, 'dompetdigital','2026-11-30 09:00:00+07'),
-('TRX-FK-0004', 'Fasilkom', 2, 'Mie Ayam Bu Sari', 'P004', 'Mie Ayam Bakso',      'Makanan', 2, 16000, 32000, 'tunai',        '2026-11-30 10:30:00+07'),
-('TRX-FK-0005', 'Fasilkom', 1, 'Warung Pak Budi',  'P001', 'Nasi Goreng Spesial', 'Makanan', 1, 15000, 15000, 'qris',         '2026-11-30 11:45:00+07');
+('TRX-FK-0001', 'Fasilkom', 1, 'Warung Pak Budi',  'P001', 'Nasi Goreng Spesial', 'Foods',   2, 15000, 30000, 'qris',         '2026-11-30 08:15:00+07'),
+('TRX-FK-0002', 'Fasilkom', 1, 'Warung Pak Budi',  'P002', 'Es Jeruk Peras',      'Drinks',  3,  7000, 21000, 'tunai',        '2026-11-30 08:20:00+07'),
+('TRX-FK-0003', 'Fasilkom', 2, 'Mie Ayam Bu Sari', 'P003', 'Mie Ayam Original',   'Foods',   1, 13000, 13000, 'dompetdigital','2026-11-30 09:00:00+07'),
+('TRX-FK-0004', 'Fasilkom', 2, 'Mie Ayam Bu Sari', 'P004', 'Mie Ayam Bakso',      'Foods',   2, 16000, 32000, 'tunai',        '2026-11-30 10:30:00+07'),
+('TRX-FK-0005', 'Fasilkom', 1, 'Warung Pak Budi',  'P001', 'Nasi Goreng Spesial', 'Foods',   1, 15000, 15000, 'qris',         '2026-11-30 11:45:00+07');
 
 -- ● Kantin FEB
 INSERT INTO transaksi_kantin
     (kode_transaksi, area_kantin, id_stand, nama_stand, id_produk, nama_produk, kategori, jumlah_item, harga_satuan, total_harga, metode_bayar, jam_pesan)
 VALUES
-('TRX-FB-0001', 'FEB', 3, 'Nasi Padang Minang',  'P005', 'Nasi Rendang',   'Makanan', 3, 18000, 54000, 'qris',  '2026-11-30 11:00:00+07'),
-('TRX-FB-0002', 'FEB', 3, 'Nasi Padang Minang',  'P006', 'Nasi Ayam Pop',  'Makanan', 2, 15000, 30000, 'tunai', '2026-11-30 12:00:00+07'),
-('TRX-FB-0003', 'FEB', 4, 'Es Teh Manis Pak Jo', 'P007', 'Es Teh Manis',   'Minuman', 5,  5000, 25000, 'tunai', '2026-11-30 12:15:00+07'),
-('TRX-FB-0004', 'FEB', 4, 'Es Teh Manis Pak Jo', 'P008', 'Es Campur',      'Minuman', 2,  8000, 16000, 'qris',  '2026-11-30 13:00:00+07');
+('TRX-FB-0001', 'FEB', 3, 'Nasi Padang Minang',  'P005', 'Nasi Rendang',   'Foods',   3, 18000, 54000, 'qris',  '2026-11-30 11:00:00+07'),
+('TRX-FB-0002', 'FEB', 3, 'Nasi Padang Minang',  'P006', 'Nasi Ayam Pop',  'Foods',   2, 15000, 30000, 'tunai', '2026-11-30 12:00:00+07'),
+('TRX-FB-0003', 'FEB', 4, 'Es Teh Manis Pak Jo', 'P007', 'Es Teh Manis',   'Drinks',  5,  5000, 25000, 'tunai', '2026-11-30 12:15:00+07'),
+('TRX-FB-0004', 'FEB', 4, 'Es Teh Manis Pak Jo', 'P008', 'Es Campur',      'Dessert', 2,  8000, 16000, 'qris',  '2026-11-30 13:00:00+07');
 
 -- ● Kantin Pusat
 INSERT INTO transaksi_kantin
     (kode_transaksi, area_kantin, id_stand, nama_stand, id_produk, nama_produk, kategori, jumlah_item, harga_satuan, total_harga, metode_bayar, jam_pesan)
 VALUES
-('TRX-PS-0001', 'Pusat', 5, 'Kantin Pusat Utama', 'P009', 'Paket Hemat Nasi+Lauk', 'Makanan', 4, 20000, 80000,  'dompetdigital','2026-11-30 11:30:00+07'),
-('TRX-PS-0002', 'Pusat', 5, 'Kantin Pusat Utama', 'P010', 'Gorengan Mix',          'Snack',   6,  5000, 30000,  'tunai',        '2026-11-30 14:00:00+07'),
-('TRX-PS-0003', 'Pusat', 5, 'Kantin Pusat Utama', 'P009', 'Paket Hemat Nasi+Lauk', 'Makanan', 2, 20000, 40000,  'qris',         '2026-11-30 14:30:00+07');
+('TRX-PS-0001', 'Pusat', 5, 'Kantin Pusat Utama', 'P009', 'Paket Hemat Nasi+Lauk', 'Foods', 4, 20000, 80000,  'dompetdigital','2026-11-30 11:30:00+07'),
+('TRX-PS-0002', 'Pusat', 5, 'Kantin Pusat Utama', 'P010', 'Gorengan Mix',          'Snack', 6,  5000, 30000,  'tunai',        '2026-11-30 14:00:00+07'),
+('TRX-PS-0003', 'Pusat', 5, 'Kantin Pusat Utama', 'P009', 'Paket Hemat Nasi+Lauk', 'Foods', 2, 20000, 40000,  'qris',         '2026-11-30 14:30:00+07');
 
 -- ============================================================
 -- VERIFIKASI — lihat distribusi data per partisi

@@ -85,9 +85,18 @@ BEGIN
             v_price     := COALESCE((v_item->>'price')::NUMERIC, (v_item->>'harga')::NUMERIC, 0);
             v_prod_name := COALESCE(v_item->>'name', v_item->>'nama_produk', 'Menu Kantin');
 
-            -- Cek kategori asli dari tabel products
+            -- Cek kategori asli dari tabel products (dinormalisasi ke Foods / Drinks / Dessert / Snack)
             SELECT category, name, price INTO v_product FROM public.products WHERE id = v_prod_id LIMIT 1;
-            v_prod_cat := COALESCE(v_product.category, 'Makanan');
+            v_prod_cat := CASE
+                WHEN lower(btrim(COALESCE(v_product.category, ''))) LIKE '%dessert%' THEN 'Dessert'
+                WHEN lower(btrim(COALESCE(v_product.category, ''))) LIKE '%snack%'
+                  OR lower(btrim(COALESCE(v_product.category, ''))) LIKE '%camil%'
+                  OR lower(btrim(COALESCE(v_product.category, ''))) LIKE '%jajan%' THEN 'Snack'
+                WHEN lower(btrim(COALESCE(v_product.category, ''))) LIKE '%minum%'
+                  OR lower(btrim(COALESCE(v_product.category, ''))) LIKE '%drink%'
+                  OR lower(btrim(COALESCE(v_product.category, ''))) LIKE '%beverage%' THEN 'Drinks'
+                ELSE 'Foods'
+            END;
             IF v_price = 0 AND v_product.price IS NOT NULL THEN v_price := v_product.price; END IF;
 
             -- D. SINKRONISASI DIM_PRODUK (SCD TIPE 2: Cek perubahan harga)

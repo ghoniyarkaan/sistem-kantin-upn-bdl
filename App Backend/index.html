@@ -433,12 +433,14 @@
                 </div>
                 <div class="search-filter-bar stands-filter-bar">
                   <input type="text" id="buyer-search-input" class="input-control"
-                    placeholder="Cari nama stand atau makanan..." />
+                    placeholder="Cari nama stand atau menu..." />
                   <select id="buyer-type-filter" class="input-control">
                     <option value="ALL">Semua Jenis Toko</option>
-                    <option value="Makanan">Makanan</option>
-                    <option value="Minuman">Minuman</option>
-                    <option value="Makanan & minuman">Makanan & minuman</option>
+                    <option value="Foods">Foods</option>
+                    <option value="Drinks">Drinks</option>
+                    <option value="Foods & Drinks">Foods &amp; Drinks</option>
+                    <option value="Dessert">Dessert</option>
+                    <option value="Snack">Snack</option>
                   </select>
                 </div>
               </div>
@@ -524,6 +526,54 @@
                 <button type="button" id="btn-open-terms-modal" class="btn-terms-minimal-link">
                   Baca Syarat &amp; Ketentuan
                 </button>
+              </div>
+
+              <!-- Strip 3 Kotak Info Ringkas Sebelum Footer -->
+              <div class="faq-info-strip" aria-label="Informasi layanan YupienClick">
+                <div class="faq-info-card">
+                  <span class="faq-info-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="9"></circle>
+                      <polyline points="12 7 12 12 15.5 14"></polyline>
+                    </svg>
+                  </span>
+                  <div class="faq-info-body">
+                    <span class="faq-info-label">Jam Pengambilan</span>
+                    <strong class="faq-info-value">09.00 &ndash; 15.00 WIB</strong>
+                    <p class="faq-info-desc">Pre-order lebih awal, ambil tanpa antre</p>
+                  </div>
+                </div>
+                <div class="faq-info-card">
+                  <span class="faq-info-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                      <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                      <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                      <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h2v2h-2zM19 14h2v2h-2z"></path>
+                    </svg>
+                  </span>
+                  <div class="faq-info-body">
+                    <span class="faq-info-label">Pembayaran</span>
+                    <strong class="faq-info-value">QRIS Stand</strong>
+                    <p class="faq-info-desc">Tanpa saldo mengendap, bukti via WhatsApp</p>
+                  </div>
+                </div>
+                <div class="faq-info-card">
+                  <span class="faq-info-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                      stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                      <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
+                  </span>
+                  <div class="faq-info-body">
+                    <span class="faq-info-label">Area Layanan</span>
+                    <strong class="faq-info-value">Kantin Pusat, FP &amp; Asrama</strong>
+                    <p class="faq-info-desc">UPN &ldquo;Veteran&rdquo; Jawa Timur</p>
+                  </div>
+                </div>
               </div>
             </section>
           </div>
@@ -744,12 +794,63 @@
     </main>
 
     <footer id="buyer-footer" class="buyer-footer" hidden>
-      <div class="buyer-footer-left">
-        <strong class="buyer-footer-brand">Kantin Kampus</strong>
-        <p class="buyer-footer-tagline">Pesan cepat, kuliah semangat.</p>
-      </div>
-      <div class="buyer-footer-right">
-        <p class="buyer-footer-copy">&copy; 2026 YUPIEN CLICK! &bull; Sistem untuk warga kampus</p>
+      <div class="buyer-footer-inner">
+        <div class="buyer-footer-grid">
+          <!-- Kolom 1: Brand & Jam Operasional -->
+          <div class="buyer-footer-col buyer-footer-col-brand">
+            <strong class="buyer-footer-brand">YUPIEN CLICK!</strong>
+            <p class="buyer-footer-tagline">
+              Pre-order makanan &amp; minuman kantin kampus lebih cepat, bayar cashless langsung ke stand, dan ambil
+              sesuai jadwal tanpa antre.
+            </p>
+            <div class="buyer-footer-hours">
+              <span class="buyer-footer-hours-dot" aria-hidden="true"></span>
+              <span>Senin &ndash; Jumat, 09.00 &ndash; 15.00 WIB</span>
+            </div>
+          </div>
+
+          <!-- Kolom 2: Navigasi Cepat -->
+          <div class="buyer-footer-col">
+            <h4 class="buyer-footer-heading">Navigasi</h4>
+            <ul class="buyer-footer-links">
+              <li><button type="button" class="buyer-footer-link" data-footer-nav="home">Beranda &amp; Peta UPN</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-nav="stands">Daftar Stand</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-nav="orders">Pesanan Saya</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-nav="faq">FAQ</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-nav="terms">Syarat &amp; Ketentuan</button></li>
+            </ul>
+          </div>
+
+          <!-- Kolom 3: Area & Pembayaran -->
+          <div class="buyer-footer-col">
+            <h4 class="buyer-footer-heading">Area &amp; Pembayaran</h4>
+            <ul class="buyer-footer-links">
+              <li><button type="button" class="buyer-footer-link" data-footer-area="Kantin Pusat">Kantin Pusat</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-area="Kantin FP">Kantin FP</button></li>
+              <li><button type="button" class="buyer-footer-link" data-footer-area="Kantin Asrama">Kantin Asrama</button></li>
+            </ul>
+            <p class="buyer-footer-pay-badge">QRIS Stand &amp; Konfirmasi WA</p>
+          </div>
+
+          <!-- Kolom 4: Lokasi & Bantuan -->
+          <div class="buyer-footer-col">
+            <h4 class="buyer-footer-heading">Lokasi &amp; Bantuan</h4>
+            <p class="buyer-footer-location">
+              UPN &ldquo;Veteran&rdquo; Jawa Timur,<br />
+              Gunung Anyar, Surabaya
+            </p>
+            <p class="buyer-footer-help-note">
+              Kendala pesanan? Hubungi langsung nomor WhatsApp stand pada tiket pesanan Anda.
+            </p>
+            <button type="button" class="buyer-footer-merchant-btn" data-footer-action="merchant">
+              Daftar / Kelola Stand &rarr;
+            </button>
+          </div>
+        </div>
+
+        <div class="buyer-footer-bottom">
+          <p class="buyer-footer-copy">&copy; 2026 YUPIEN CLICK! &bull; Sistem Pre-Order Kantin Kampus</p>
+        </div>
       </div>
     </footer>
   </section>
@@ -1003,9 +1104,11 @@
                 <label for="reg-type">Jenis Toko <span class="req">*</span></label>
                 <select id="reg-type" class="input-control" required>
                   <option value="">-- Pilih Jenis Toko --</option>
-                  <option value="Makanan">Makanan</option>
-                  <option value="Minuman">Minuman</option>
-                  <option value="Makanan & minuman">Makanan & minuman</option>
+                  <option value="Foods">Foods</option>
+                  <option value="Drinks">Drinks</option>
+                  <option value="Foods & Drinks">Foods &amp; Drinks</option>
+                  <option value="Dessert">Dessert</option>
+                  <option value="Snack">Snack</option>
                 </select>
                 <small class="field-error" id="err-reg-type"></small>
               </div>
@@ -1502,10 +1605,10 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / DASHBOARD</span>
               <h2>Dashboard</h2>
-              <p id="dashboard-greeting">Selamat datang! Mulailah dengan menambahkan menu makanan & minuman Anda.</p>
+              <p id="dashboard-greeting">Selamat datang! Mulailah dengan menambahkan menu stand Anda.</p>
             </div>
             <button type="button" id="btn-quick-add-menu" class="btn-primary btn-sm">
-              + Tambah Menu Makanan / Minuman
+              + Tambah Menu Baru
             </button>
           </div>
 
@@ -1936,9 +2039,11 @@
                     <div class="form-group">
                       <label for="prof-shop-type">Jenis Toko <span class="req">*</span></label>
                       <select id="prof-shop-type" class="input-control">
-                        <option value="Makanan">Makanan</option>
-                        <option value="Minuman">Minuman</option>
-                        <option value="Makanan & minuman">Makanan &amp; minuman</option>
+                        <option value="Foods">Foods</option>
+                        <option value="Drinks">Drinks</option>
+                        <option value="Foods & Drinks">Foods &amp; Drinks</option>
+                        <option value="Dessert">Dessert</option>
+                        <option value="Snack">Snack</option>
                       </select>
                     </div>
                   </div>
@@ -2158,7 +2263,7 @@
       <div class="modal-body">
         <form id="form-merchant-menu" novalidate autocomplete="off">
           <input type="hidden" id="edit-menu-id" value="" />
-          <input type="hidden" id="menu-category" value="Makanan" />
+          <input type="hidden" id="menu-category" value="Foods" />
 
           <div class="form-group">
             <label for="menu-name">Nama Menu <span class="req">*</span></label>
@@ -2171,14 +2276,14 @@
             <div class="form-group">
               <label>Kategori <span class="req">*</span></label>
               <div class="menu-cat-toggle" role="radiogroup" aria-label="Pilih kategori menu">
-                <button type="button" class="menu-cat-pill active" data-mcat="Makanan" role="radio"
-                  aria-checked="true">Makanan</button>
-                <button type="button" class="menu-cat-pill" data-mcat="Minuman" role="radio"
-                  aria-checked="false">Minuman</button>
+                <button type="button" class="menu-cat-pill active" data-mcat="Foods" role="radio"
+                  aria-checked="true">Foods</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Drinks" role="radio"
+                  aria-checked="false">Drinks</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Dessert" role="radio"
+                  aria-checked="false">Dessert</button>
                 <button type="button" class="menu-cat-pill" data-mcat="Snack" role="radio"
                   aria-checked="false">Snack</button>
-                <button type="button" class="menu-cat-pill" data-mcat="Paket / Lainnya" role="radio"
-                  aria-checked="false">Paket / Lainnya</button>
               </div>
               <small class="field-error" id="err-menu-category"></small>
             </div>

@@ -404,7 +404,7 @@
           email: merchantObj.email || "",
           ownerName: merchantObj.ownerName || "",
           shopName: merchantObj.shopName || "",
-          shopType: merchantObj.shopType || "Makanan",
+          shopType: normalizeStandShopType(merchantObj.shopType),
           area: merchantObj.area || "Kantin UPN",
           lapak: merchantObj.lapak || "",
           phone: merchantObj.phone || "",
@@ -444,14 +444,93 @@
   // =========================================================
   // 4. SINKRONISASI DATA SUPABASE (DENGAN PRIVASI PESANAN)
   // =========================================================
+  const STAND_SHOP_TYPES = Object.freeze([
+    "Foods",
+    "Drinks",
+    "Foods & Drinks",
+    "Dessert",
+    "Snack"
+  ]);
+
+  const MENU_CATEGORIES = Object.freeze([
+    "Foods",
+    "Drinks",
+    "Dessert",
+    "Snack"
+  ]);
+
+  function normalizeStandShopType(rawValue, fallback = "Foods") {
+    const raw = String(rawValue || "").trim();
+    if (!raw) return fallback;
+    const compact = raw.toLowerCase().replace(/\s+/g, " ");
+    const noSpace = compact.replace(/\s+/g, "");
+    if (
+      compact === "foods & drinks" ||
+      compact === "foods and drinks" ||
+      compact === "makanan & minuman" ||
+      compact === "makanan dan minuman" ||
+      noSpace === "foods&drinks" ||
+      noSpace === "makanan&minuman" ||
+      (compact.includes("makan") && compact.includes("minum")) ||
+      (compact.includes("food") && compact.includes("drink"))
+    ) {
+      return "Foods & Drinks";
+    }
+    if (compact === "dessert" || compact.includes("dessert")) {
+      return "Dessert";
+    }
+    if (compact === "snack" || compact.includes("snack") || compact.includes("camil") || compact.includes("jajan")) {
+      return "Snack";
+    }
+    if (compact === "drinks" || compact === "drink" || compact === "minuman" || compact.includes("minum") || compact.includes("drink") || compact.includes("beverage")) {
+      return "Drinks";
+    }
+    if (compact === "foods" || compact === "food" || compact === "makanan" || compact.includes("makan") || compact.includes("food")) {
+      return "Foods";
+    }
+    return STAND_SHOP_TYPES.includes(raw) ? raw : fallback;
+  }
+
+  function normalizeMenuCategory(rawValue, fallback = "Foods") {
+    const raw = String(rawValue || "").trim();
+    if (!raw) return fallback;
+    const compact = raw.toLowerCase().replace(/\s+/g, " ");
+    if (compact === "dessert" || compact.includes("dessert")) {
+      return "Dessert";
+    }
+    if (compact === "snack" || compact.includes("snack") || compact.includes("camil") || compact.includes("jajan")) {
+      return "Snack";
+    }
+    if (compact === "drinks" || compact === "drink" || compact === "minuman" || compact.includes("minum") || compact.includes("drink") || compact.includes("beverage")) {
+      return "Drinks";
+    }
+    if (compact === "foods" || compact === "food" || compact === "makanan" || compact.includes("makan") || compact.includes("food")) {
+      return "Foods";
+    }
+    return MENU_CATEGORIES.includes(raw) ? raw : fallback;
+  }
+
+  function formatStandDescWithNormalizedType(desc, shopType) {
+    const rawDesc = String(desc || "").trim();
+    const normType = normalizeStandShopType(shopType);
+    if (!rawDesc) {
+      return `Stand ${normType} untuk warga kampus UPN "Veteran" Jawa Timur.`;
+    }
+    return rawDesc
+      .replace(/^Stand\s+makanan\s*&\s*minuman(\s+di\b)/i, `Stand ${normType}$1`)
+      .replace(/^Stand\s+makanan(\s+di\b)/i, `Stand ${normType}$1`)
+      .replace(/^Stand\s+minuman(\s+di\b)/i, `Stand ${normType}$1`);
+  }
+
   function mapMerchantFromDb(row) {
+    const normShopType = normalizeStandShopType(row.shop_type);
     return {
       id: row.id,
       email: row.email,
       password: row.password,
       ownerName: row.owner_name,
       shopName: row.shop_name,
-      shopType: row.shop_type,
+      shopType: normShopType,
       area: row.area,
       lapak: row.lapak,
       phone: row.phone,
@@ -466,12 +545,20 @@
   }
 
   function mapProductFromDb(row) {
-    const emoji = row.category === "Minuman" ? "🥤" : row.category === "Camilan" ? "🍟" : "🍽️";
+    const normCat = normalizeMenuCategory(row.category);
+    const emoji =
+      normCat === "Drinks"
+        ? "🥤"
+        : normCat === "Dessert"
+          ? "🍨"
+          : normCat === "Snack"
+            ? "🍟"
+            : "🍽️";
     return {
       id: row.id,
       merchantId: row.merchant_id,
       name: row.name,
-      category: row.category,
+      category: normCat,
       price: Number(row.price),
       stock: Number(row.stock),
       maxOrder: Number(row.max_order),
@@ -3259,8 +3346,9 @@
     }
 
     const filtered = appState.merchants.filter((m) => {
+      const normType = normalizeStandShopType(m.shopType);
       const matchArea = isMatchingCampusArea(m.area, selectedAreaFilter);
-      const matchType = typeFilter === "ALL" || m.shopType === typeFilter;
+      const matchType = typeFilter === "ALL" || normType === normalizeStandShopType(typeFilter, typeFilter);
       const standMenus = appState.products.filter((p) => p.merchantId === m.id);
       const matchCentralAlias =
         isCentralCanteenArea(m.area) &&
@@ -3269,6 +3357,7 @@
         !search ||
         m.shopName.toLowerCase().includes(search) ||
         m.area.toLowerCase().includes(search) ||
+        normType.toLowerCase().includes(search) ||
         matchCentralAlias ||
         standMenus.some((p) => p.name.toLowerCase().includes(search));
       return matchArea && matchType && matchSearch;
@@ -3288,6 +3377,8 @@
     grid.innerHTML = filtered
       .map((m, idx) => {
         const menuCount = appState.products.filter((p) => p.merchantId === m.id).length;
+        const displayType = normalizeStandShopType(m.shopType);
+        const displayDesc = formatStandDescWithNormalizedType(m.desc, displayType);
         return `
           <article class="stand-card" style="--card-idx: ${Math.min(idx, 8)};">
             <img src="${m.shopPhoto}" alt="${escapeHtml(m.shopName)}" class="stand-card-cover img-smooth-load" loading="lazy" decoding="async" />
@@ -3299,9 +3390,9 @@
                 </span>
               </div>
               <div class="stand-meta-line">
-                ${escapeHtml(formatCampusAreaLabel(m.area))} &bull; ${escapeHtml(m.lapak)} &bull; ${escapeHtml(m.shopType)}
+                ${escapeHtml(formatCampusAreaLabel(m.area))} &bull; ${escapeHtml(m.lapak)} &bull; ${escapeHtml(displayType)}
               </div>
-              <p class="stand-desc-line">${escapeHtml(m.desc || "Menyediakan menu segar untuk mahasiswa UPN.")}</p>
+              <p class="stand-desc-line">${escapeHtml(displayDesc)}</p>
               <button
                 type="button"
                 class="btn-primary btn-block btn-open-stand"
@@ -3392,16 +3483,19 @@
       grid.innerHTML = `
         <div class="white-panel-card">
           <p class="empty-muted">
-            ${query ? "Tidak ada menu yang cocok dengan kata pencarian Anda." : "Pedagang stand ini belum menambahkan menu makanan atau minuman."}
+            ${query ? "Tidak ada menu yang cocok dengan kata pencarian Anda." : "Pedagang stand ini belum menambahkan menu pada katalog."}
           </p>
         </div>
       `;
       return;
     }
 
-    const isDrinkCategory = (cat) => /minum|drink|beverage/i.test(String(cat || "").trim());
-    const foodMenus = menus.filter((p) => !isDrinkCategory(p.category));
-    const drinkMenus = menus.filter((p) => isDrinkCategory(p.category));
+    const groupedMenus = new Map(MENU_CATEGORIES.map((cat) => [cat, []]));
+    menus.forEach((p) => {
+      const normCat = normalizeMenuCategory(p.category);
+      if (!groupedMenus.has(normCat)) groupedMenus.set(normCat, []);
+      groupedMenus.get(normCat).push(p);
+    });
 
     const renderMenuCard = (p) => {
       const outOfStock = p.stock <= 0 || !merchant?.isOpen;
@@ -3432,32 +3526,22 @@
     };
 
     const sections = [];
-    if (foodMenus.length > 0) {
-      sections.push(`
-        <section class="menu-category-section">
-          <div class="menu-category-head">
-            <span class="menu-category-title"><span aria-hidden="true">&#127869;&#65039;</span> Makanan</span>
-            <span class="menu-category-count">${foodMenus.length} menu</span>
-          </div>
-          <div class="menu-cards-grid">
-            ${foodMenus.map(renderMenuCard).join("")}
-          </div>
-        </section>
-      `);
-    }
-    if (drinkMenus.length > 0) {
-      sections.push(`
-        <section class="menu-category-section">
-          <div class="menu-category-head">
-            <span class="menu-category-title"><span aria-hidden="true">&#129380;</span> Minuman</span>
-            <span class="menu-category-count">${drinkMenus.length} menu</span>
-          </div>
-          <div class="menu-cards-grid">
-            ${drinkMenus.map(renderMenuCard).join("")}
-          </div>
-        </section>
-      `);
-    }
+    MENU_CATEGORIES.forEach((catLabel) => {
+      const catItems = groupedMenus.get(catLabel) || [];
+      if (catItems.length > 0) {
+        sections.push(`
+          <section class="menu-category-section">
+            <div class="menu-category-head">
+              <span class="menu-category-title">${escapeHtml(catLabel)}</span>
+              <span class="menu-category-count">${catItems.length} menu</span>
+            </div>
+            <div class="menu-cards-grid">
+              ${catItems.map(renderMenuCard).join("")}
+            </div>
+          </section>
+        `);
+      }
+    });
 
     grid.innerHTML = sections.join("");
 
@@ -5186,7 +5270,7 @@
 
     const ownerName = document.getElementById("reg-owner").value.trim();
     const shopName = document.getElementById("reg-shop").value.trim();
-    const shopType = document.getElementById("reg-type").value;
+    const shopType = normalizeStandShopType(document.getElementById("reg-type").value, "");
     const area = document.getElementById("reg-area").value;
     const lapak = document.getElementById("reg-lapak").value.trim();
     const phone = document.getElementById("reg-phone").value.trim();
@@ -5281,7 +5365,7 @@
         phone,
         coord: "-7.3337, 112.7883",
         sosmed: "",
-        description: `Stand ${shopType.toLowerCase()} di ${area} (${lapak}).`,
+        description: `Stand ${shopType} di ${area} (${lapak}).`,
         is_open: true,
         owner_photo: createIllustrationSvg("#DDF0C2", "#133C29", "🧑‍🍳", ownerName),
         shop_photo: createIllustrationSvg("#F3EFE2", "#C85224", "🏪", shopName),
@@ -5667,7 +5751,7 @@
         password: "",
         ownerName: appState.cachedMerchant.ownerName || "Tenant",
         shopName: appState.cachedMerchant.shopName || "Stand Anda",
-        shopType: appState.cachedMerchant.shopType || "Makanan",
+        shopType: normalizeStandShopType(appState.cachedMerchant.shopType),
         area: appState.cachedMerchant.area || "Kantin UPN",
         lapak: appState.cachedMerchant.lapak || "-",
         phone: appState.cachedMerchant.phone || "-",
@@ -5691,7 +5775,7 @@
       password: "",
       ownerName: "Tenant",
       shopName: "Stand Anda",
-      shopType: "Makanan",
+      shopType: "Foods",
       area: "Kantin UPN",
       lapak: "-",
       phone: "-",
@@ -6357,10 +6441,10 @@
       filterBar.hidden = merchantProducts.length === 0;
     }
 
-    const catOrder = ["Makanan", "Minuman", "Snack", "Paket / Lainnya"];
+    const catOrder = MENU_CATEGORIES;
     const catSet = new Set();
     merchantProducts.forEach((p) => {
-      const cat = String(p.category || "").trim();
+      const cat = normalizeMenuCategory(p.category);
       if (cat) catSet.add(cat);
     });
     const categories = Array.from(catSet).sort((a, b) => {
@@ -6387,7 +6471,7 @@
     }
 
     const filteredProducts = merchantProducts
-      .filter((p) => merchantOrderCategoryFilter === "ALL" || String(p.category || "").trim() === merchantOrderCategoryFilter)
+      .filter((p) => merchantOrderCategoryFilter === "ALL" || normalizeMenuCategory(p.category) === merchantOrderCategoryFilter)
       .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "id"));
 
     if (
@@ -6839,7 +6923,7 @@
 
     const editId = document.getElementById("edit-menu-id").value;
     const name = document.getElementById("menu-name").value.trim();
-    const category = document.getElementById("menu-category").value;
+    const category = normalizeMenuCategory(document.getElementById("menu-category").value, "");
     const priceRaw = document.getElementById("menu-price").value.trim();
     const stockRaw = document.getElementById("menu-stock").value.trim();
     const maxOrderRaw = document.getElementById("menu-max-order").value.trim();
@@ -6865,7 +6949,7 @@
     }
 
     if (!category) {
-      setFieldError("menu-category", "err-menu-category", "Pilih kategori makanan/minuman terlebih dahulu.");
+      setFieldError("menu-category", "err-menu-category", "Pilih kategori menu terlebih dahulu.");
       valid = false;
     }
 
@@ -6967,16 +7051,7 @@
   }
 
   function setMenuCategoryPill(categoryValue) {
-    const raw = String(categoryValue || "").trim();
-    const lower = raw.toLowerCase();
-    let clean = "Makanan";
-    if (lower.includes("minum")) {
-      clean = "Minuman";
-    } else if (lower.includes("snack") || lower.includes("camil") || lower.includes("jajan")) {
-      clean = "Snack";
-    } else if (lower.includes("paket") || lower.includes("lain")) {
-      clean = "Paket / Lainnya";
-    }
+    const clean = normalizeMenuCategory(categoryValue, "Foods");
     const hiddenEl = document.getElementById("menu-category");
     if (hiddenEl) hiddenEl.value = clean;
     document.querySelectorAll(".menu-cat-pill").forEach((btn) => {
@@ -7040,7 +7115,7 @@
     document.getElementById("form-merchant-menu")?.reset();
     const editIdEl = document.getElementById("edit-menu-id");
     if (editIdEl) editIdEl.value = "";
-    setMenuCategoryPill("Makanan");
+    setMenuCategoryPill("Foods");
     const stockEl = document.getElementById("menu-stock");
     const maxEl = document.getElementById("menu-max-order");
     if (stockEl) stockEl.value = "20";
@@ -8105,6 +8180,70 @@
     return { safeShopName: safeShopName || "Stand", printedAt };
   }
 
+  function buildMerchantCategoryExportContext(merchant, allOrders) {
+    const merchantShopType = normalizeStandShopType(merchant?.shopType);
+    const merchantProducts = appState.products.filter((p) => String(p.merchantId) === String(merchant?.id));
+    const byId = new Map();
+    const byName = new Map();
+    merchantProducts.forEach((p) => {
+      byId.set(String(p.id), normalizeMenuCategory(p.category));
+      const key = String(p.name || "").trim().toLowerCase();
+      if (key && !byName.has(key)) byName.set(key, normalizeMenuCategory(p.category));
+    });
+
+    const resolveCategoryForItem = (it) => {
+      const rawId = it?.productId ?? it?.product_id ?? it?.id;
+      if (rawId !== undefined && rawId !== null && byId.has(String(rawId))) {
+        return byId.get(String(rawId));
+      }
+      const key = String(it?.name || "").trim().toLowerCase();
+      if (key && byName.has(key)) return byName.get(key);
+      if (it?.category) return normalizeMenuCategory(it.category);
+      if (/(dessert|puding|pudding|es krim|ice cream|cake|brownies)/i.test(key)) return "Dessert";
+      if (/(es |teh|kopi|jus|aqua|minum|susu|jeruk|mineral|drink)/i.test(key)) return "Drinks";
+      if (/(snack|cireng|tahu|tempe|kentang|risol|gorengan|kerupuk|camil|jajan)/i.test(key)) return "Snack";
+      return "Foods";
+    };
+
+    const catSummaryMap = new Map(
+      MENU_CATEGORIES.map((cat) => [cat, { category: cat, qty: 0, revenue: 0 }])
+    );
+
+    (allOrders || []).forEach((o) => {
+      if (String(o?.status || "").trim().toLowerCase() === "ditolak") return;
+      (o.items || []).forEach((it) => {
+        const cat = resolveCategoryForItem(it);
+        const qty = Math.max(0, Number(it.qty) || 0);
+        const price = Math.max(0, Number(it.price) || 0);
+        const entry = catSummaryMap.get(cat) || catSummaryMap.get("Foods");
+        entry.qty += qty;
+        entry.revenue += qty * price;
+      });
+    });
+
+    const categorySummaryRows = MENU_CATEGORIES.map((cat) => {
+      const entry = catSummaryMap.get(cat);
+      return {
+        category: cat,
+        qty: Number.isFinite(entry?.qty) ? entry.qty : 0,
+        revenue: Number.isFinite(entry?.revenue) ? entry.revenue : 0
+      };
+    });
+
+    const resolveMenuNameCategory = (menuName) => {
+      const key = String(menuName || "").trim().toLowerCase();
+      if (key && byName.has(key)) return byName.get(key);
+      return resolveCategoryForItem({ name: menuName });
+    };
+
+    return {
+      merchantShopType,
+      resolveCategoryForItem,
+      resolveMenuNameCategory,
+      categorySummaryRows
+    };
+  }
+
   function exportMerchantReportPdf() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
@@ -8124,35 +8263,41 @@
     }
 
     const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
+    const {
+      merchantShopType,
+      resolveCategoryForItem,
+      resolveMenuNameCategory,
+      categorySummaryRows
+    } = buildMerchantCategoryExportContext(merchant, allOrders);
     const doc = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
 
     // Header Laporan PDF
     doc.setFillColor(22, 63, 43);
-    doc.rect(0, 0, 210, 32, "F");
+    doc.rect(0, 0, 210, 34, "F");
     doc.setFillColor(212, 160, 55);
-    doc.rect(0, 32, 210, 1.5, "F");
+    doc.rect(0, 34, 210, 1.5, "F");
 
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14.5);
-    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 12);
+    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 11.5);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.2);
+    doc.setFontSize(9.0);
     doc.text(
-      `Pemilik: ${merchant.ownerName || "-"}  |  Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`,
+      `Pemilik: ${merchant.ownerName || "-"}  |  Jenis Stand: ${merchantShopType}  |  Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`,
       14,
       18
     );
-    doc.text(`Periode: ${periodSpec.fullLabel}`, 14, 23.2);
-    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 28.4);
+    doc.text(`Periode: ${periodSpec.fullLabel}`, 14, 23.5);
+    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 29.0);
 
     if (typeof doc.autoTable !== "function") {
       showToast("Plugin jsPDF-AutoTable belum termuat. Periksa koneksi internet Anda.", "error");
       return;
     }
 
-    let cursorY = 41;
+    let cursorY = 42;
 
     // 1. Tabel Rekap Omzet (ROLLUP)
     doc.setTextColor(22, 63, 43);
@@ -8191,56 +8336,102 @@
 
     const rankBodyRows =
       rankedMenus.length > 0
-        ? rankedMenus.map(([name, qty], idx) => [`#${idx + 1}`, name, `${qty} porsi terjual`])
-        : [["-", "Belum ada penjualan menu valid", "0 porsi"]];
+        ? rankedMenus.map(([name, qty], idx) => [
+            `${idx + 1}`,
+            name,
+            resolveMenuNameCategory(name),
+            `${qty} porsi terjual`
+          ])
+        : [["-", "Belum ada penjualan menu valid", "-", "0 porsi"]];
 
     doc.autoTable({
       startY: cursorY + 3,
-      head: [["Peringkat", "Nama Menu", "Total Terjual"]],
+      head: [["Peringkat", "Nama Menu", "Kategori Menu", "Total Terjual"]],
       body: rankBodyRows,
       theme: "grid",
       styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
       headStyles: { fillColor: [200, 82, 36], textColor: [255, 255, 255], fontStyle: "bold" },
-      columnStyles: { 0: { cellWidth: 24 }, 2: { cellWidth: 42 } },
+      columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 30 }, 3: { cellWidth: 38 } },
       margin: { left: 14, right: 14 }
     });
 
     cursorY = doc.lastAutoTable.finalY + 9;
-    if (cursorY > 250) {
+    if (cursorY > 240) {
       doc.addPage();
       cursorY = 18;
     }
 
-    // 3. Tabel Riwayat Transaksi Stand
+    // 3. Ringkasan Penjualan per Kategori (Foods, Drinks, Dessert, Snack)
     doc.setTextColor(22, 63, 43);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11);
-    doc.text(`3. Riwayat Transaksi Stand (${periodSpec.periodTitle})`, 14, cursorY);
+    doc.text("3. Ringkasan Penjualan per Kategori", 14, cursorY);
 
-    const txBodyRows = allOrders.map((o) => [
-      `#${o.id}`,
-      o.createdAt || "-",
-      `${o.buyerName || "-"}\n(${o.npm || "-"})`,
-      o.pickupTime || "-",
-      (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
-      formatRupiah(o.total),
-      o.status || "-"
+    const catTotalQty = categorySummaryRows.reduce((acc, r) => acc + r.qty, 0);
+    const catTotalRev = categorySummaryRows.reduce((acc, r) => acc + r.revenue, 0);
+    const catBodyRows = categorySummaryRows.map((row) => [
+      row.category,
+      `${row.qty} pcs`,
+      formatRupiah(row.revenue)
+    ]);
+    catBodyRows.push([
+      { content: "Total Keseluruhan", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: `${catTotalQty} pcs`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
+      { content: formatRupiah(catTotalRev), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
     ]);
 
     doc.autoTable({
       startY: cursorY + 3,
-      head: [["ID", "Waktu", "Mahasiswa", "Ambil", "Item Pesanan", "Total", "Status"]],
+      head: [["Kategori Menu", "Total Qty Terjual", "Total Omzet"]],
+      body: catBodyRows,
+      theme: "grid",
+      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
+      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      margin: { left: 14, right: 14 }
+    });
+
+    cursorY = doc.lastAutoTable.finalY + 9;
+    if (cursorY > 245) {
+      doc.addPage();
+      cursorY = 18;
+    }
+
+    // 4. Tabel Riwayat Transaksi Stand
+    doc.setTextColor(22, 63, 43);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text(`4. Riwayat Transaksi Stand (${periodSpec.periodTitle})`, 14, cursorY);
+
+    const txBodyRows = allOrders.map((o) => {
+      const cleanId = String(o.id || "-").replace(/^#+/, "");
+      const cats = Array.from(new Set((o.items || []).map((it) => resolveCategoryForItem(it))));
+      return [
+        cleanId,
+        o.createdAt || "-",
+        `${o.buyerName || "-"}\n(${o.npm || "-"})`,
+        o.pickupTime || "-",
+        (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
+        cats.join(", ") || "Foods",
+        formatRupiah(o.total),
+        o.status || "-"
+      ];
+    });
+
+    doc.autoTable({
+      startY: cursorY + 3,
+      head: [["Kode", "Waktu", "Pembeli", "Ambil", "Item Pesanan", "Kategori Menu", "Total", "Status"]],
       body: txBodyRows,
       theme: "grid",
-      styles: { fontSize: 8.2, cellPadding: 2.6, textColor: [24, 38, 30], valign: "top" },
+      styles: { fontSize: 7.8, cellPadding: 2.3, textColor: [24, 38, 30], valign: "top" },
       headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
       columnStyles: {
-        0: { cellWidth: 22 },
-        1: { cellWidth: 26 },
-        2: { cellWidth: 32 },
-        3: { cellWidth: 16 },
-        5: { cellWidth: 24 },
-        6: { cellWidth: 22 }
+        0: { cellWidth: 20 },
+        1: { cellWidth: 22 },
+        2: { cellWidth: 28 },
+        3: { cellWidth: 14 },
+        5: { cellWidth: 22 },
+        6: { cellWidth: 22 },
+        7: { cellWidth: 20 }
       },
       margin: { left: 14, right: 14 }
     });
@@ -8268,61 +8459,123 @@
     }
 
     const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
+    const {
+      merchantShopType,
+      resolveCategoryForItem,
+      resolveMenuNameCategory,
+      categorySummaryRows
+    } = buildMerchantCategoryExportContext(merchant, allOrders);
     const XLSX = window.XLSX;
     const wb = XLSX.utils.book_new();
 
-    // Sheet 1: Riwayat Transaksi
+    // Sheet 1: Riwayat Transaksi (per item agar Jenis Stand & Kategori Menu presisi)
+    const txDetailRows = [];
+    allOrders.forEach((o) => {
+      const cleanId = String(o.id || "-").replace(/^#+/, "");
+      const items = Array.isArray(o.items) && o.items.length > 0
+        ? o.items
+        : [{ name: "Pesanan Kantin", qty: 1, price: Number(o.total) || 0 }];
+      items.forEach((it) => {
+        const qty = Math.max(0, Number(it.qty) || 0);
+        const unitPrice = Math.max(0, Number(it.price) || 0);
+        const subtotal = qty * unitPrice || (Number(o.total) || 0);
+        txDetailRows.push([
+          cleanId,
+          o.createdAt || "-",
+          o.buyerName || "-",
+          o.npm || "-",
+          o.pickupTime || "-",
+          merchantShopType,
+          it.name || "-",
+          resolveCategoryForItem(it),
+          qty,
+          unitPrice,
+          subtotal,
+          o.status || "-"
+        ]);
+      });
+    });
+
     const txAoa = [
       [`LAPORAN RIWAYAT TRANSAKSI — ${merchant.shopName}`],
-      [`Pemilik: ${merchant.ownerName || "-"} | Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`],
+      [`Pemilik: ${merchant.ownerName || "-"} | Jenis Stand: ${merchantShopType} | Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`],
       [`Periode: ${periodSpec.fullLabel}`],
       [`Tanggal Cetak: ${printedAt}`],
       [],
-      ["No. Transaksi", "Waktu Pesan", "Nama Mahasiswa", "NPM", "Jam Ambil", "Item Pesanan", "Total (Rp)", "Status"],
-      ...allOrders.map((o) => [
-        `#${o.id}`,
-        o.createdAt || "-",
-        o.buyerName || "-",
-        o.npm || "-",
-        o.pickupTime || "-",
-        (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
-        Number(o.total) || 0,
-        o.status || "-"
-      ])
+      [
+        "Kode Transaksi",
+        "Waktu Pesan",
+        "Nama Pembeli",
+        "NPM",
+        "Jam Ambil",
+        "Jenis Stand",
+        "Nama Menu",
+        "Kategori Menu",
+        "Qty",
+        "Harga Satuan (Rp)",
+        "Subtotal (Rp)",
+        "Status"
+      ],
+      ...txDetailRows
     ];
     const wsTx = XLSX.utils.aoa_to_sheet(txAoa);
     wsTx["!cols"] = [
       { wch: 18 },
       { wch: 22 },
-      { wch: 24 },
+      { wch: 22 },
       { wch: 15 },
       { wch: 12 },
-      { wch: 42 },
       { wch: 16 },
-      { wch: 18 }
+      { wch: 30 },
+      { wch: 15 },
+      { wch: 8 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 20 }
     ];
     XLSX.utils.book_append_sheet(wb, wsTx, "Riwayat Transaksi");
 
     // Sheet 2: Rekap Omzet (ROLLUP & Peringkat Menu)
     const rekapAoa = [
-      [`REKAP OMZET & MENU TERLARIS — ${merchant.shopName}`],
+      [`REKAP OMZET & MENU TERLARIS — ${merchant.shopName} (${merchantShopType})`],
       [`Periode: ${periodSpec.fullLabel}`],
       [`Tanggal Cetak: ${printedAt}`],
       [],
       [`REKAP OMZET ${periodSpec.periodTitle.toUpperCase()} (ROLLUP)`],
       ["Tanggal", "Jumlah Pesanan", "Subtotal Omzet (Rp)"],
-      ...rollupEntries.map(([tgl, info]) => [tgl, info.count, info.sum]),
-      [`Total ${periodSpec.periodTitle} (ROLLUP)`, grandCount, grandTotal],
+      ...rollupEntries.map(([tgl, info]) => [tgl, Number(info.count) || 0, Number(info.sum) || 0]),
+      [`Total ${periodSpec.periodTitle} (ROLLUP)`, Number(grandCount) || 0, Number(grandTotal) || 0],
       [],
       ["PERINGKAT MENU TERLARIS (RANK)"],
-      ["Peringkat", "Nama Menu", "Jumlah Terjual (Porsi)"],
+      ["Peringkat", "Nama Menu", "Kategori Menu", "Jumlah Terjual (Porsi)"],
       ...(rankedMenus.length > 0
-        ? rankedMenus.map(([name, qty], idx) => [`#${idx + 1}`, name, qty])
-        : [["-", "Belum ada data penjualan menu", 0]])
+        ? rankedMenus.map(([name, qty], idx) => [
+            idx + 1,
+            name,
+            resolveMenuNameCategory(name),
+            Number(qty) || 0
+          ])
+        : [["-", "Belum ada data penjualan menu", "-", 0]])
     ];
     const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
-    wsRekap["!cols"] = [{ wch: 28 }, { wch: 28 }, { wch: 24 }];
+    wsRekap["!cols"] = [{ wch: 28 }, { wch: 28 }, { wch: 18 }, { wch: 24 }];
     XLSX.utils.book_append_sheet(wb, wsRekap, "Rekap Omzet");
+
+    // Sheet 3: Ringkasan Penjualan per Kategori (Foods, Drinks, Dessert, Snack — Anti-NaN)
+    const catTotalQty = categorySummaryRows.reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
+    const catTotalRev = categorySummaryRows.reduce((acc, r) => acc + (Number(r.revenue) || 0), 0);
+    const catAoa = [
+      [`RINGKASAN PENJUALAN PER KATEGORI — ${merchant.shopName}`],
+      [`Jenis Stand: ${merchantShopType} | Periode: ${periodSpec.fullLabel}`],
+      [`Tanggal Cetak: ${printedAt}`],
+      [],
+      ["Kategori Menu", "Total Qty Terjual (Pcs)", "Total Omzet (Rp)"],
+      ...categorySummaryRows.map((row) => [row.category, Number(row.qty) || 0, Number(row.revenue) || 0]),
+      ["TOTAL KESELURUHAN", catTotalQty, catTotalRev]
+    ];
+    const wsCat = XLSX.utils.aoa_to_sheet(catAoa);
+    wsCat["!cols"] = [{ wch: 22 }, { wch: 24 }, { wch: 22 }];
+    XLSX.utils.book_append_sheet(wb, wsCat, "Ringkasan per Kategori");
 
     const filename = `Laporan_${safeShopName}_${periodSpec.fileTag}.xlsx`;
     XLSX.writeFile(wb, filename);
@@ -8335,7 +8588,7 @@
 
     document.getElementById("prof-shop-name").value = merchant.shopName;
     document.getElementById("prof-owner-name").value = merchant.ownerName;
-    document.getElementById("prof-shop-type").value = merchant.shopType;
+    document.getElementById("prof-shop-type").value = normalizeStandShopType(merchant.shopType);
     document.getElementById("prof-area").value = merchant.area;
     document.getElementById("prof-lapak").value = merchant.lapak;
     document.getElementById("prof-phone").value = merchant.phone;
@@ -8362,7 +8615,7 @@
 
     const shopName = document.getElementById("prof-shop-name").value.trim();
     const ownerName = document.getElementById("prof-owner-name").value.trim();
-    const shopType = document.getElementById("prof-shop-type").value;
+    const shopType = normalizeStandShopType(document.getElementById("prof-shop-type").value);
     const area = document.getElementById("prof-area").value;
     const lapak = document.getElementById("prof-lapak").value.trim();
     const phone = document.getElementById("prof-phone").value.trim();
@@ -10448,6 +10701,31 @@
       const standAggMap = new Map();
       const topMenuMap = new Map();
       const peakHourMap = new Map();
+      const pdfProdById = new Map();
+      const pdfProdByName = new Map();
+      productsRaw.forEach((p) => {
+        if (!p) return;
+        const normCat = normalizeMenuCategory(p.category);
+        pdfProdById.set(String(p.id), normCat);
+        const key = `${p.merchant_id}::${String(p.name || "").trim().toLowerCase()}`;
+        if (!pdfProdByName.has(key)) pdfProdByName.set(key, normCat);
+      });
+      const resolvePdfItemCategory = (merchantId, item) => {
+        if (item.productId && pdfProdById.has(String(item.productId))) {
+          return pdfProdById.get(String(item.productId));
+        }
+        const byName = pdfProdByName.get(`${merchantId}::${String(item.name || "").trim().toLowerCase()}`);
+        if (byName) return byName;
+        if (item.category) return normalizeMenuCategory(item.category);
+        const lower = String(item.name || "").toLowerCase();
+        if (/(dessert|puding|pudding|es krim|ice cream|cake|brownies)/.test(lower)) return "Dessert";
+        if (/(es |teh|kopi|jus|aqua|minum|susu|jeruk|mineral|drink)/.test(lower)) return "Drinks";
+        if (/(snack|cireng|tahu|tempe|kentang|risol|gorengan|kerupuk|camil|jajan)/.test(lower)) return "Snack";
+        return "Foods";
+      };
+      const pdfCategoryMap = new Map(
+        MENU_CATEGORIES.map((cat) => [cat, { category: cat, qty: 0, revenue: 0 }])
+      );
       const segmentMap = new Map([
         ["Mahasiswa UPN", { label: "Mahasiswa UPN", txCount: 0, qty: 0, revenue: 0 }],
         ["Dosen / Tendik", { label: "Dosen / Tendik", txCount: 0, qty: 0, revenue: 0 }],
@@ -10511,6 +10789,10 @@
           const itemName = cleanPdfText(it.name || "Menu");
           const qty = Number(it.qty) || 1;
           const sub = qty * (Number(it.price) || 0);
+          const itemCat = resolvePdfItemCategory(ord.merchant_id, it);
+          const catEntry = pdfCategoryMap.get(itemCat) || pdfCategoryMap.get("Foods");
+          catEntry.qty += qty;
+          catEntry.revenue += sub;
           const mKey = `${standId}::${itemName.toLowerCase()}`;
           if (!topMenuMap.has(mKey)) {
             topMenuMap.set(mKey, {
@@ -10616,7 +10898,7 @@
           alertMenus.push({
             stand: cleanPdfText(m?.shop_name || "Stand Kantin"),
             name: cleanPdfText(p.name || "Menu"),
-            category: cleanPdfText(p.category || "Makanan"),
+            category: cleanPdfText(normalizeMenuCategory(p.category)),
             stock: st,
             status: st === 0 ? "HABIS" : "MENIPIS"
           });
@@ -11114,6 +11396,47 @@
           2: { cellWidth: 26, halign: "right" },
           3: { cellWidth: 36, halign: "right" },
           4: { cellWidth: 26, halign: "right" }
+        },
+        margin: { top: 18, bottom: 20, left: MARGIN_X, right: MARGIN_X }
+      });
+
+      cursorY = doc.lastAutoTable.finalY + 6.5;
+
+      drawSubHeading("4. Ringkasan Penjualan per Kategori Menu (Foods, Drinks, Dessert, Snack)");
+      const pdfCatRows = MENU_CATEGORIES.map((cat) => {
+        const entry = pdfCategoryMap.get(cat) || { category: cat, qty: 0, revenue: 0 };
+        return {
+          category: cat,
+          qty: Number.isFinite(entry.qty) ? entry.qty : 0,
+          revenue: Number.isFinite(entry.revenue) ? entry.revenue : 0
+        };
+      });
+      const pdfCatTotalQty = pdfCatRows.reduce((acc, c) => acc + c.qty, 0);
+      const pdfCatTotalRev = pdfCatRows.reduce((acc, c) => acc + c.revenue, 0);
+      const pdfCatBody = pdfCatRows.map((c) => {
+        const pct = pdfCatTotalRev > 0 ? ((c.revenue / pdfCatTotalRev) * 100).toFixed(1) + "%" : "0.0%";
+        return [c.category, `${c.qty}`, formatRupiah(c.revenue), pct];
+      });
+      pdfCatBody.push([
+        { content: "Total Keseluruhan Kategori", styles: { fontStyle: "bold", fillColor: C_SAGE } },
+        { content: `${pdfCatTotalQty}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+        { content: formatRupiah(pdfCatTotalRev), styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+        { content: pdfCatTotalRev > 0 ? "100.0%" : "0.0%", styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } }
+      ]);
+
+      doc.autoTable({
+        startY: cursorY,
+        head: [["Kategori Menu", "Total Qty Terjual", "Total Omzet (Rp)", "% Kontribusi"]],
+        body: pdfCatBody,
+        theme: "grid",
+        rowPageBreak: "avoid",
+        styles: { font: PDF_FONT, fontSize: 8.5, cellPadding: PDF_CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, overflow: "linebreak", valign: "middle" },
+        headStyles: { font: PDF_FONT, fillColor: C_FOREST, textColor: [255, 255, 255], fontStyle: "bold" },
+        alternateRowStyles: { fillColor: C_CREAM },
+        columnStyles: {
+          1: { cellWidth: 32, halign: "right" },
+          2: { cellWidth: 40, halign: "right" },
+          3: { cellWidth: 28, halign: "right" }
         },
         margin: { top: 18, bottom: 20, left: MARGIN_X, right: MARGIN_X }
       });
@@ -12084,16 +12407,18 @@
 
       const resolveItemCategory = (merchantId, item) => {
         if (item.productId && productByIdMap.has(String(item.productId))) {
-          return productByIdMap.get(String(item.productId)).category || "Makanan";
+          return normalizeMenuCategory(productByIdMap.get(String(item.productId)).category);
         }
         const byName = productByNameKeyMap.get(
           `${merchantId}::${String(item.name || "").trim().toLowerCase()}`
         );
-        if (byName && byName.category) return byName.category;
+        if (byName && byName.category) return normalizeMenuCategory(byName.category);
+        if (item.category) return normalizeMenuCategory(item.category);
         const lower = String(item.name || "").toLowerCase();
-        if (/(es |teh|kopi|jus|aqua|minum|susu|jeruk|mineral)/.test(lower)) return "Minuman";
-        if (/(snack|cireng|tahu|tempe|kentang|risol|gorengan|kerupuk)/.test(lower)) return "Snack";
-        return "Makanan";
+        if (/(dessert|puding|pudding|es krim|ice cream|cake|brownies)/.test(lower)) return "Dessert";
+        if (/(es |teh|kopi|jus|aqua|minum|susu|jeruk|mineral|drink)/.test(lower)) return "Drinks";
+        if (/(snack|cireng|tahu|tempe|kentang|risol|gorengan|kerupuk|camil|jajan)/.test(lower)) return "Snack";
+        return "Foods";
       };
 
       // 4. Olah metrik transaksi valid (Selesai + Sedang Disiapkan, sinkron dengan Panel Admin Web, + rekap seluruh status)
@@ -12122,7 +12447,9 @@
         ["Ditolak", { status: "Ditolak", txCount: 0, qty: 0, amount: 0 }]
       ]);
       const peakHourMap = new Map();
-      const categoryAggMap = new Map();
+      const categoryAggMap = new Map(
+        MENU_CATEGORIES.map((cat) => [cat, { category: cat, menuCount: 0, qtyDone: 0, revDone: 0 }])
+      );
       const partitionAreaAggMap = new Map([
         ["Kantin Pusat", { areaDisplay: "Kantin Pusat", partitionTable: "transaksi_kantin_pusat", partitionKey: "Pusat", stands: 0, txDone: 0, qtyDone: 0, revDone: 0 }],
         ["Kantin FP / Fasilkom", { areaDisplay: "Kantin FP / Fasilkom", partitionTable: "transaksi_kantin_fasilkom", partitionKey: "Fasilkom", stands: 0, txDone: 0, qtyDone: 0, revDone: 0 }],
@@ -12136,7 +12463,7 @@
       });
 
       productsRaw.forEach((p) => {
-        const cat = String(p.category || "Makanan").trim() || "Makanan";
+        const cat = normalizeMenuCategory(p.category);
         if (!categoryAggMap.has(cat)) {
           categoryAggMap.set(cat, { category: cat, menuCount: 0, qtyDone: 0, revDone: 0 });
         }
@@ -12151,6 +12478,7 @@
       filteredOrders.forEach((ord) => {
         const m = merchantMap.get(String(ord.merchant_id));
         const standName = m?.shop_name || ord.merchant_id || "Stand Kantin";
+        const standShopType = normalizeStandShopType(m?.shop_type);
         const standArea = m?.area ? formatCampusAreaLabel(m.area) : "Kantin Pusat";
         const cleanCode = String(ord.id || "-").trim().replace(/^#+/, "");
         const tsLabel = formatAdminOrderTimestamp(ord);
@@ -12230,6 +12558,7 @@
             timeLabel: tsLabel,
             pickup: pickupSlot !== "-" ? `${pickupSlot.replace(/\s*WIB$/i, "")} WIB` : "-",
             standName,
+            shopType: standShopType,
             area: standArea,
             buyerName,
             segment: segLabel,
@@ -12511,7 +12840,7 @@
         ws2,
         "DETAIL TRANSAKSI OPERASIONAL KANTIN — YUPIENCLICK",
         subtitleCommon,
-        17
+        18
       );
 
       const s2Headers = [
@@ -12519,13 +12848,14 @@
         "Waktu Transaksi",
         "Jam Ambil",
         "Stand / Merchant",
+        "Jenis Stand",
         "Area Kantin",
         "Pembeli",
         "Segmen Pembeli",
         "NPM",
         "No. WA",
         "Menu",
-        "Kategori",
+        "Kategori Menu",
         "Qty",
         "Harga Satuan",
         "Subtotal",
@@ -12537,7 +12867,7 @@
       s2Headers.forEach((h, i) => {
         ws2.getCell(s2HeadRow, i + 1).value = h;
       });
-      styleHeaderRow(ws2, s2HeadRow, 1, 17);
+      styleHeaderRow(ws2, s2HeadRow, 1, 18);
 
       let s2RowPtr = s2HeadRow + 1;
       const s2HasData = detailItemRows.length > 0;
@@ -12546,7 +12876,7 @@
           ws2,
           s2RowPtr,
           1,
-          17,
+          18,
           `Tidak ada transaksi pada periode ${periodSpec.fullLabel}`
         );
         s2RowPtr += 1;
@@ -12558,31 +12888,32 @@
           ws2.getCell(r, 2).value = item.timeLabel;
           ws2.getCell(r, 3).value = item.pickup;
           ws2.getCell(r, 4).value = item.standName;
-          ws2.getCell(r, 5).value = item.area;
-          ws2.getCell(r, 6).value = item.buyerName;
-          ws2.getCell(r, 7).value = item.segment;
-          ws2.getCell(r, 8).value = item.npm;
-          ws2.getCell(r, 9).value = item.wa;
-          ws2.getCell(r, 10).value = item.menuName;
-          ws2.getCell(r, 11).value = item.category;
-          ws2.getCell(r, 12).value = item.qty;
-          ws2.getCell(r, 13).value = item.unitPrice;
-          ws2.getCell(r, 14).value = { formula: `IFERROR(L${r}*M${r},0)`, result: subRes };
-          ws2.getCell(r, 15).value = item.paymentMethod;
-          ws2.getCell(r, 16).value = item.status;
-          ws2.getCell(r, 17).value = item.note;
+          ws2.getCell(r, 5).value = item.shopType;
+          ws2.getCell(r, 6).value = item.area;
+          ws2.getCell(r, 7).value = item.buyerName;
+          ws2.getCell(r, 8).value = item.segment;
+          ws2.getCell(r, 9).value = item.npm;
+          ws2.getCell(r, 10).value = item.wa;
+          ws2.getCell(r, 11).value = item.menuName;
+          ws2.getCell(r, 12).value = item.category;
+          ws2.getCell(r, 13).value = item.qty;
+          ws2.getCell(r, 14).value = item.unitPrice;
+          ws2.getCell(r, 15).value = { formula: `IFERROR(M${r}*N${r},0)`, result: subRes };
+          ws2.getCell(r, 16).value = item.paymentMethod;
+          ws2.getCell(r, 17).value = item.status;
+          ws2.getCell(r, 18).value = item.note;
 
-          styleDataRow(ws2, r, 1, 17, idx % 2 === 1);
+          styleDataRow(ws2, r, 1, 18, idx % 2 === 1);
           ws2.getCell(r, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: PALETTE.textMain } };
           ws2.getCell(r, 3).alignment = { vertical: "middle", horizontal: "center" };
-          ws2.getCell(r, 12).alignment = { vertical: "middle", horizontal: "right" };
-          ws2.getCell(r, 12).numFmt = FMT_INT;
           ws2.getCell(r, 13).alignment = { vertical: "middle", horizontal: "right" };
-          ws2.getCell(r, 13).numFmt = FMT_CURRENCY;
+          ws2.getCell(r, 13).numFmt = FMT_INT;
           ws2.getCell(r, 14).alignment = { vertical: "middle", horizontal: "right" };
           ws2.getCell(r, 14).numFmt = FMT_CURRENCY;
-          ws2.getCell(r, 15).alignment = { vertical: "middle", horizontal: "center" };
-          applyStatusBadgeStyle(ws2.getCell(r, 16), item.status);
+          ws2.getCell(r, 15).alignment = { vertical: "middle", horizontal: "right" };
+          ws2.getCell(r, 15).numFmt = FMT_CURRENCY;
+          ws2.getCell(r, 16).alignment = { vertical: "middle", horizontal: "center" };
+          applyStatusBadgeStyle(ws2.getCell(r, 17), item.status);
           s2RowPtr += 1;
         });
       }
@@ -12591,27 +12922,27 @@
       const s2DataEnd = s2RowPtr - 1;
       const s2TotalRow = s2RowPtr;
       ws2.getCell(s2TotalRow, 1).value = "TOTAL PERIODE (TRANSAKSI VALID)";
-      ws2.mergeCells(s2TotalRow, 1, s2TotalRow, 11);
-      ws2.getCell(s2TotalRow, 12).value = {
-        formula: `IFERROR(SUMIFS(L${s2DataStart}:L${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai")+SUMIFS(L${s2DataStart}:L${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Sedang Disiapkan"),0)`,
+      ws2.mergeCells(s2TotalRow, 1, s2TotalRow, 12);
+      ws2.getCell(s2TotalRow, 13).value = {
+        formula: `IFERROR(SUMIFS(M${s2DataStart}:M${s2DataEnd},Q${s2DataStart}:Q${s2DataEnd},"Selesai")+SUMIFS(M${s2DataStart}:M${s2DataEnd},Q${s2DataStart}:Q${s2DataEnd},"Sedang Disiapkan"),0)`,
         result: totalValidQty
       };
-      ws2.getCell(s2TotalRow, 14).value = {
-        formula: `IFERROR(SUMIFS(N${s2DataStart}:N${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Selesai")+SUMIFS(N${s2DataStart}:N${s2DataEnd},P${s2DataStart}:P${s2DataEnd},"Sedang Disiapkan"),0)`,
+      ws2.getCell(s2TotalRow, 15).value = {
+        formula: `IFERROR(SUMIFS(O${s2DataStart}:O${s2DataEnd},Q${s2DataStart}:Q${s2DataEnd},"Selesai")+SUMIFS(O${s2DataStart}:O${s2DataEnd},Q${s2DataStart}:Q${s2DataEnd},"Sedang Disiapkan"),0)`,
         result: totalValidRevenue
       };
-      ws2.getCell(s2TotalRow, 16).value = `${validOrders.length} Nota Valid`;
-      styleTotalRow(ws2, s2TotalRow, 1, 17);
-      ws2.getCell(s2TotalRow, 12).alignment = { vertical: "middle", horizontal: "right" };
-      ws2.getCell(s2TotalRow, 12).numFmt = FMT_INT;
-      ws2.getCell(s2TotalRow, 14).alignment = { vertical: "middle", horizontal: "right" };
-      ws2.getCell(s2TotalRow, 14).numFmt = FMT_CURRENCY;
-      ws2.getCell(s2TotalRow, 16).alignment = { vertical: "middle", horizontal: "center" };
+      ws2.getCell(s2TotalRow, 17).value = `${validOrders.length} Nota Valid`;
+      styleTotalRow(ws2, s2TotalRow, 1, 18);
+      ws2.getCell(s2TotalRow, 13).alignment = { vertical: "middle", horizontal: "right" };
+      ws2.getCell(s2TotalRow, 13).numFmt = FMT_INT;
+      ws2.getCell(s2TotalRow, 15).alignment = { vertical: "middle", horizontal: "right" };
+      ws2.getCell(s2TotalRow, 15).numFmt = FMT_CURRENCY;
+      ws2.getCell(s2TotalRow, 17).alignment = { vertical: "middle", horizontal: "center" };
 
       ws2.views = [{ state: "frozen", ySplit: s2HeadRow }];
       ws2.autoFilter = {
         from: { row: s2HeadRow, column: 1 },
-        to: { row: s2DataEnd, column: 17 }
+        to: { row: s2DataEnd, column: 18 }
       };
       autoFitWorksheetColumns(ws2, 11, 36);
 
@@ -12781,7 +13112,7 @@
           ws4.getCell(r, 1).value = standName;
           ws4.getCell(r, 2).value = areaLbl;
           ws4.getCell(r, 3).value = String(p.name || "Menu");
-          ws4.getCell(r, 4).value = String(p.category || "Makanan");
+          ws4.getCell(r, 4).value = normalizeMenuCategory(p.category);
           ws4.getCell(r, 5).value = priceNum;
           ws4.getCell(r, 6).value = stockNum;
           ws4.getCell(r, 7).value = maxNum;
@@ -13076,9 +13407,9 @@
       ws6.getCell(s6Row, 6).alignment = { vertical: "middle", horizontal: "right" };
       ws6.getCell(s6Row, 6).numFmt = FMT_PCT;
 
-      // Blok 3: Rekap per Kategori Menu
+      // Blok 3: Ringkasan Penjualan per Kategori Menu (Foods, Drinks, Dessert, Snack — Anti-NaN)
       s6Row += 3;
-      ws6.getCell(s6Row, 1).value = "3. REKAP PENJUALAN PER KATEGORI MENU (OLAP CUBE / SLICE)";
+      ws6.getCell(s6Row, 1).value = "3. RINGKASAN PENJUALAN PER KATEGORI MENU (OLAP CUBE / SLICE)";
       ws6.getCell(s6Row, 1).font = { name: "Calibri", size: 11.5, bold: true, color: { argb: PALETTE.textMain } };
       s6Row += 1;
 
@@ -13091,46 +13422,43 @@
       styleHeaderRow(ws6, b3HeadRow, 1, 5);
       s6Row += 1;
 
-      const catList = Array.from(categoryAggMap.values()).sort(
-        (a, b) => b.revDone - a.revDone || b.menuCount - a.menuCount
-      );
+      const catList = MENU_CATEGORIES.map((cat) => {
+        const entry = categoryAggMap.get(cat) || { category: cat, menuCount: 0, qtyDone: 0, revDone: 0 };
+        return {
+          category: cat,
+          menuCount: Number.isFinite(entry.menuCount) ? entry.menuCount : 0,
+          qtyDone: Number.isFinite(entry.qtyDone) ? entry.qtyDone : 0,
+          revDone: Number.isFinite(entry.revDone) ? entry.revDone : 0
+        };
+      });
       const b3Start = s6Row;
-      let catMenuSum = 0;
-      let catQtySum = 0;
-      let catRevSum = 0;
+      const catMenuSum = catList.reduce((acc, c) => acc + c.menuCount, 0);
+      const catQtySum = catList.reduce((acc, c) => acc + c.qtyDone, 0);
+      const catRevSum = catList.reduce((acc, c) => acc + c.revDone, 0);
+      const b3TotalRowIdx = b3Start + catList.length;
 
-      if (validOrders.length === 0) {
-        styleEmptyMergedRow(ws6, s6Row, 1, 5, "Belum ada data penjualan pada periode ini");
-        s6Row += 1;
-      } else {
-        catMenuSum = catList.reduce((acc, c) => acc + c.menuCount, 0);
-        catQtySum = catList.reduce((acc, c) => acc + c.qtyDone, 0);
-        catRevSum = catList.reduce((acc, c) => acc + c.revDone, 0);
-        const b3TotalRowIdx = b3Start + catList.length;
-
-        catList.forEach((cat, idx) => {
-          const pctRes = catRevSum > 0 ? cat.revDone / catRevSum : 0;
-          ws6.getCell(s6Row, 1).value = cat.category;
-          ws6.getCell(s6Row, 2).value = cat.menuCount;
-          ws6.getCell(s6Row, 3).value = cat.qtyDone;
-          ws6.getCell(s6Row, 4).value = cat.revDone;
-          ws6.getCell(s6Row, 5).value = {
-            formula: `IFERROR(D${s6Row}/$D$${b3TotalRowIdx},0)`,
-            result: pctRes
-          };
-          styleDataRow(ws6, s6Row, 1, 5, idx % 2 === 1);
-          ws6.getCell(s6Row, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: PALETTE.textMain } };
-          [2, 3].forEach((c) => {
-            ws6.getCell(s6Row, c).alignment = { vertical: "middle", horizontal: "right" };
-            ws6.getCell(s6Row, c).numFmt = FMT_INT;
-          });
-          ws6.getCell(s6Row, 4).alignment = { vertical: "middle", horizontal: "right" };
-          ws6.getCell(s6Row, 4).numFmt = FMT_CURRENCY;
-          ws6.getCell(s6Row, 5).alignment = { vertical: "middle", horizontal: "right" };
-          ws6.getCell(s6Row, 5).numFmt = FMT_PCT;
-          s6Row += 1;
+      catList.forEach((cat, idx) => {
+        const pctRes = catRevSum > 0 ? cat.revDone / catRevSum : 0;
+        ws6.getCell(s6Row, 1).value = cat.category;
+        ws6.getCell(s6Row, 2).value = cat.menuCount;
+        ws6.getCell(s6Row, 3).value = cat.qtyDone;
+        ws6.getCell(s6Row, 4).value = cat.revDone;
+        ws6.getCell(s6Row, 5).value = {
+          formula: `IFERROR(D${s6Row}/$D$${b3TotalRowIdx},0)`,
+          result: pctRes
+        };
+        styleDataRow(ws6, s6Row, 1, 5, idx % 2 === 1);
+        ws6.getCell(s6Row, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: PALETTE.textMain } };
+        [2, 3].forEach((c) => {
+          ws6.getCell(s6Row, c).alignment = { vertical: "middle", horizontal: "right" };
+          ws6.getCell(s6Row, c).numFmt = FMT_INT;
         });
-      }
+        ws6.getCell(s6Row, 4).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(s6Row, 4).numFmt = FMT_CURRENCY;
+        ws6.getCell(s6Row, 5).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(s6Row, 5).numFmt = FMT_PCT;
+        s6Row += 1;
+      });
       const b3End = s6Row - 1;
       ws6.getCell(s6Row, 1).value = "TOTAL SELURUH KATEGORI";
       ws6.getCell(s6Row, 2).value = { formula: `IFERROR(SUM(B${b3Start}:B${b3End}),0)`, result: catMenuSum };
@@ -13157,7 +13485,7 @@
         ws7,
         "REKAP PERFORMA STAND PEDAGANG & AUDIT KEPATUHAN SISTEM FASE 4 — YUPIENCLICK",
         subtitleStandAudit,
-        8
+        9
       );
 
       let s7Row = 4;
@@ -13166,12 +13494,12 @@
       s7Row += 1;
 
       const s7Head1 = s7Row;
-      ["Nama Stand", "Pemilik", "Area & Lapak", "Status Toko", "Total Menu", "Nota Valid", "Pesanan Ditolak", "Total Omzet (Rp)"].forEach(
+      ["Nama Stand", "Jenis Stand", "Pemilik", "Area & Lapak", "Status Toko", "Total Menu", "Nota Valid", "Pesanan Ditolak", "Total Omzet (Rp)"].forEach(
         (h, i) => {
           ws7.getCell(s7Head1, i + 1).value = h;
         }
       );
-      styleHeaderRow(ws7, s7Head1, 1, 8);
+      styleHeaderRow(ws7, s7Head1, 1, 9);
       s7Row += 1;
 
       const standPerfRows = merchantsRaw
@@ -13189,6 +13517,7 @@
           const areaLapak = `${m.area ? formatCampusAreaLabel(m.area) : "Kantin Pusat"} • ${m.lapak || "-"}`;
           return {
             shopName: m.shop_name || "Stand Kantin",
+            shopType: normalizeStandShopType(m.shop_type),
             ownerName: m.owner_name || "-",
             areaLapak,
             statusToko: m.is_open ? "Buka" : "Tutup",
@@ -13208,11 +13537,12 @@
 
       if (standPerfRows.length === 0) {
         ws7.getCell(s7Row, 1).value = "Belum ada stand terdaftar";
-        ws7.getCell(s7Row, 4).value = "Tutup";
-        [5, 6, 7, 8].forEach((c) => {
+        ws7.getCell(s7Row, 2).value = "-";
+        ws7.getCell(s7Row, 5).value = "Tutup";
+        [6, 7, 8, 9].forEach((c) => {
           ws7.getCell(s7Row, c).value = 0;
         });
-        styleDataRow(ws7, s7Row, 1, 8, false);
+        styleDataRow(ws7, s7Row, 1, 9, false);
         s7Row += 1;
       } else {
         standPerfRows.forEach((sp, idx) => {
@@ -13222,41 +13552,42 @@
           stRevSum += sp.revenue;
 
           ws7.getCell(s7Row, 1).value = sp.shopName;
-          ws7.getCell(s7Row, 2).value = sp.ownerName;
-          ws7.getCell(s7Row, 3).value = sp.areaLapak;
-          ws7.getCell(s7Row, 4).value = sp.statusToko;
-          ws7.getCell(s7Row, 5).value = sp.menuCount;
-          ws7.getCell(s7Row, 6).value = sp.doneCount;
-          ws7.getCell(s7Row, 7).value = sp.rejCount;
-          ws7.getCell(s7Row, 8).value = sp.revenue;
+          ws7.getCell(s7Row, 2).value = sp.shopType;
+          ws7.getCell(s7Row, 3).value = sp.ownerName;
+          ws7.getCell(s7Row, 4).value = sp.areaLapak;
+          ws7.getCell(s7Row, 5).value = sp.statusToko;
+          ws7.getCell(s7Row, 6).value = sp.menuCount;
+          ws7.getCell(s7Row, 7).value = sp.doneCount;
+          ws7.getCell(s7Row, 8).value = sp.rejCount;
+          ws7.getCell(s7Row, 9).value = sp.revenue;
 
-          styleDataRow(ws7, s7Row, 1, 8, idx % 2 === 1);
+          styleDataRow(ws7, s7Row, 1, 9, idx % 2 === 1);
           ws7.getCell(s7Row, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: PALETTE.textMain } };
-          applyStatusBadgeStyle(ws7.getCell(s7Row, 4), sp.statusToko);
-          [5, 6, 7].forEach((c) => {
+          applyStatusBadgeStyle(ws7.getCell(s7Row, 5), sp.statusToko);
+          [6, 7, 8].forEach((c) => {
             ws7.getCell(s7Row, c).alignment = { vertical: "middle", horizontal: "right" };
             ws7.getCell(s7Row, c).numFmt = FMT_INT;
           });
-          ws7.getCell(s7Row, 8).alignment = { vertical: "middle", horizontal: "right" };
-          ws7.getCell(s7Row, 8).numFmt = FMT_CURRENCY;
+          ws7.getCell(s7Row, 9).alignment = { vertical: "middle", horizontal: "right" };
+          ws7.getCell(s7Row, 9).numFmt = FMT_CURRENCY;
           s7Row += 1;
         });
       }
 
       const s7End1 = s7Row - 1;
       ws7.getCell(s7Row, 1).value = `TOTAL SELURUH STAND (${standPerfRows.length} STAND)`;
-      ws7.mergeCells(s7Row, 1, s7Row, 4);
-      ws7.getCell(s7Row, 5).value = { formula: `SUM(E${s7Start1}:E${s7End1})`, result: stMenuSum };
-      ws7.getCell(s7Row, 6).value = { formula: `SUM(F${s7Start1}:F${s7End1})`, result: stDoneSum };
-      ws7.getCell(s7Row, 7).value = { formula: `SUM(G${s7Start1}:G${s7End1})`, result: stRejSum };
-      ws7.getCell(s7Row, 8).value = { formula: `SUM(H${s7Start1}:H${s7End1})`, result: stRevSum };
-      styleTotalRow(ws7, s7Row, 1, 8);
-      [5, 6, 7].forEach((c) => {
+      ws7.mergeCells(s7Row, 1, s7Row, 5);
+      ws7.getCell(s7Row, 6).value = { formula: `SUM(F${s7Start1}:F${s7End1})`, result: stMenuSum };
+      ws7.getCell(s7Row, 7).value = { formula: `SUM(G${s7Start1}:G${s7End1})`, result: stDoneSum };
+      ws7.getCell(s7Row, 8).value = { formula: `SUM(H${s7Start1}:H${s7End1})`, result: stRejSum };
+      ws7.getCell(s7Row, 9).value = { formula: `SUM(I${s7Start1}:I${s7End1})`, result: stRevSum };
+      styleTotalRow(ws7, s7Row, 1, 9);
+      [6, 7, 8].forEach((c) => {
         ws7.getCell(s7Row, c).alignment = { vertical: "middle", horizontal: "right" };
         ws7.getCell(s7Row, c).numFmt = FMT_INT;
       });
-      ws7.getCell(s7Row, 8).alignment = { vertical: "middle", horizontal: "right" };
-      ws7.getCell(s7Row, 8).numFmt = FMT_CURRENCY;
+      ws7.getCell(s7Row, 9).alignment = { vertical: "middle", horizontal: "right" };
+      ws7.getCell(s7Row, 9).numFmt = FMT_CURRENCY;
 
       // Blok 2: Ringkasan Kepatuhan & Audit Sistem Fase 4
       s7Row += 3;
@@ -13271,8 +13602,8 @@
           ws7.getCell(s7Head2, targetCol).value = h;
         }
       );
-      ws7.mergeCells(s7Head2, 4, s7Head2, 8);
-      styleHeaderRow(ws7, s7Head2, 1, 8);
+      ws7.mergeCells(s7Head2, 4, s7Head2, 9);
+      styleHeaderRow(ws7, s7Head2, 1, 9);
       s7Row += 1;
 
       const rlsTotalCount = Number(rlsAudit?.total_public_tables) || 16;
@@ -13333,8 +13664,8 @@
         ws7.getCell(s7Row, 2).value = rowArr[1];
         ws7.getCell(s7Row, 3).value = rowArr[2];
         ws7.getCell(s7Row, 4).value = rowArr[3];
-        ws7.mergeCells(s7Row, 4, s7Row, 8);
-        styleDataRow(ws7, s7Row, 1, 8, idx % 2 === 1);
+        ws7.mergeCells(s7Row, 4, s7Row, 9);
+        styleDataRow(ws7, s7Row, 1, 9, idx % 2 === 1);
         ws7.getRow(s7Row).height = 26;
         ws7.getCell(s7Row, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: PALETTE.textMain } };
         applyStatusBadgeStyle(ws7.getCell(s7Row, 3), rowArr[2]);
@@ -13627,7 +13958,7 @@
         {
           cols: [1, 2],
           label: "TOTAL PENDAPATAN (VALID)",
-          value: { formula: `IFERROR('Detail Transaksi'!N${s2TotalRow},0)`, result: totalValidRevenue },
+          value: { formula: `IFERROR('Detail Transaksi'!O${s2TotalRow},0)`, result: totalValidRevenue },
           numFmt: FMT_CURRENCY,
           sub: "Transaksi Diproses & Selesai",
           isAccent: true
@@ -13643,7 +13974,7 @@
         {
           cols: [5, 6],
           label: "TOTAL ITEM TERJUAL (PCS)",
-          value: { formula: `IFERROR('Detail Transaksi'!L${s2TotalRow},0)`, result: totalValidQty },
+          value: { formula: `IFERROR('Detail Transaksi'!M${s2TotalRow},0)`, result: totalValidQty },
           numFmt: FMT_INT,
           sub: "Porsi terjual (Valid)",
           isAccent: false
@@ -14032,7 +14363,7 @@
                   <div class="admin-merchant-submeta">
                     <span class="admin-submeta-seg">${escapeHtml(m.area || "-")}</span>
                     <span aria-hidden="true">&bull;</span>
-                    <span class="admin-submeta-seg">${escapeHtml(m.shop_type || "-")}</span>
+                    <span class="admin-submeta-seg">${escapeHtml(normalizeStandShopType(m.shop_type || "-"))}</span>
                   </div>
                 </div>
               </div>
@@ -14564,6 +14895,37 @@
       el.addEventListener("click", () => {
         setBuyerAreaFilter(el.dataset.area);
       });
+    });
+
+    // Helper navigasi ringan untuk Footer 4 Kolom (event delegation tunggal)
+    document.getElementById("buyer-footer")?.addEventListener("click", (evt) => {
+      const navBtn = evt.target?.closest?.("[data-footer-nav]");
+      if (navBtn) {
+        const dest = navBtn.dataset.footerNav;
+        if (dest === "home" || dest === "stands" || dest === "orders") {
+          switchBuyerSubtab(dest);
+        } else if (dest === "faq") {
+          document.getElementById("btn-nav-faq")?.click();
+        } else if (dest === "terms") {
+          document.getElementById("btn-open-terms-modal")?.click();
+        }
+        return;
+      }
+
+      const areaBtn = evt.target?.closest?.("[data-footer-area]");
+      if (areaBtn) {
+        const area = areaBtn.dataset.footerArea;
+        if (area) {
+          switchBuyerSubtab("stands");
+          setBuyerAreaFilter(area);
+        }
+        return;
+      }
+
+      const actionBtn = evt.target?.closest?.("[data-footer-action]");
+      if (actionBtn && actionBtn.dataset.footerAction === "merchant") {
+        openMerchantAuthView("gateway");
+      }
     });
 
     document.getElementById("buyer-search-input")?.addEventListener("input", renderBuyerStands);

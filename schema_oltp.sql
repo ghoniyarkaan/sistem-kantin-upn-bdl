@@ -63,7 +63,7 @@ CREATE TABLE stand (
     latitude    NUMERIC(9, 6),
     longitude   NUMERIC(9, 6),
     status_buka BOOLEAN           NOT NULL DEFAULT TRUE,
-    CONSTRAINT chk_stand_jenis_toko CHECK (jenis_toko IN ('Makanan', 'Minuman', 'Makanan & minuman')),
+    CONSTRAINT chk_stand_jenis_toko CHECK (jenis_toko IN ('Foods', 'Drinks', 'Foods & Drinks', 'Dessert', 'Snack')),
     CONSTRAINT chk_stand_area_kantin CHECK (
         (kontak).area_kantin IN ('Kantin Fasilkom', 'Kantin FEB', 'Kantin Pusat')
     ),
