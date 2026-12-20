@@ -6691,10 +6691,23 @@
     }
   }
 
+  function isRejectedOrderStatus(status) {
+    const norm = String(status || "").trim().toLowerCase();
+    return (
+      norm === "ditolak" ||
+      norm === "rejected" ||
+      norm === "cancelled" ||
+      norm === "canceled" ||
+      norm === "batal" ||
+      norm === "dibatalkan" ||
+      /ditolak|reject|cancel|batal/i.test(norm)
+    );
+  }
+
   function getStatusBadgeClass(status) {
     if (status === "Sedang Disiapkan") return "st-prep";
     if (status === "Selesai") return "st-done";
-    if (status === "Ditolak") return "st-reject";
+    if (isRejectedOrderStatus(status)) return "st-reject";
     return "st-wait";
   }
 
@@ -6728,23 +6741,10 @@
     });
 
     if (filterBar) {
-      filterBar.hidden = merchantProducts.length === 0;
+      filterBar.hidden = false;
     }
 
-    const catOrder = MENU_CATEGORIES;
-    const catSet = new Set();
-    merchantProducts.forEach((p) => {
-      const cat = normalizeMenuCategory(p.category);
-      if (cat) catSet.add(cat);
-    });
-    const categories = Array.from(catSet).sort((a, b) => {
-      const ia = catOrder.indexOf(a);
-      const ib = catOrder.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b, "id");
-    });
+    const categories = [...MENU_CATEGORIES];
 
     if (merchantOrderCategoryFilter !== "ALL" && !categories.includes(merchantOrderCategoryFilter)) {
       merchantOrderCategoryFilter = "ALL";
@@ -6814,14 +6814,21 @@
 
     const orders = appState.merchantOrders.filter((o) => {
       if (o.merchantId !== merchant.id) return false;
-      if (merchantOrderFilter !== "ALL" && o.status !== merchantOrderFilter) return false;
+      if (merchantOrderFilter !== "ALL") {
+        if (merchantOrderFilter === "Ditolak") {
+          if (!isRejectedOrderStatus(o.status)) return false;
+        } else if (o.status !== merchantOrderFilter) {
+          return false;
+        }
+      }
 
       if (merchantOrderCategoryFilter !== "ALL" || merchantOrderMenuFilter !== "ALL") {
         const items = Array.isArray(o.items) ? o.items : [];
         const hasMatch = items.some((item) => {
           const matchedProd = resolveOrderItemProduct(item, byIdMap, byNameMap);
           if (merchantOrderCategoryFilter !== "ALL") {
-            const itemCat = matchedProd ? String(matchedProd.category || "").trim() : "";
+            const rawCat = matchedProd ? matchedProd.category : item?.category;
+            const itemCat = rawCat ? normalizeMenuCategory(rawCat, "") : "";
             if (itemCat !== merchantOrderCategoryFilter) return false;
           }
           if (merchantOrderMenuFilter !== "ALL") {
@@ -6842,12 +6849,15 @@
     });
 
     if (orders.length === 0) {
-      const hasCatalogFilter = merchantOrderCategoryFilter !== "ALL" || merchantOrderMenuFilter !== "ALL";
-      container.innerHTML = `<div class="white-panel-card"><p class="empty-muted">${
-        hasCatalogFilter
-          ? "Belum ada pesanan yang cocok dengan kombinasi filter status, kategori, dan menu ini."
-          : "Belum ada pesanan masuk pada filter status ini."
-      }</p></div>`;
+      const hasMenuFilter = merchantOrderMenuFilter !== "ALL";
+      const hasCatFilter = merchantOrderCategoryFilter !== "ALL";
+      let emptyMsg = "Belum ada pesanan masuk pada filter status ini.";
+      if (hasCatFilter && !hasMenuFilter) {
+        emptyMsg = `Belum ada pesanan berkategori ${escapeHtml(merchantOrderCategoryFilter)} pada filter status ini.`;
+      } else if (hasCatFilter || hasMenuFilter) {
+        emptyMsg = "Belum ada pesanan yang cocok dengan kombinasi filter status, kategori, dan menu ini.";
+      }
+      container.innerHTML = `<div class="white-panel-card"><p class="empty-muted">${emptyMsg}</p></div>`;
       return;
     }
 
@@ -7911,8 +7921,8 @@
       return Number.isNaN(t) || t >= cutoff;
     });
 
-    const validOrders = myOrders.filter((o) => o.status !== "Ditolak");
-    const rejectedOrders = myOrders.filter((o) => o.status === "Ditolak");
+    const validOrders = myOrders.filter((o) => !isRejectedOrderStatus(o.status));
+    const rejectedOrders = myOrders.filter((o) => isRejectedOrderStatus(o.status));
     const totalRevenue = validOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
     const avgTx = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
 
@@ -8037,7 +8047,25 @@
       kpi.avg_order_value ?? kpi.avg_transaction ?? kpi.rata_rata_transaksi ?? kpi.rata_rata ?? 0
     ) || 0;
     const avgVal = kpiAvg > 0 ? kpiAvg : (completedCount > 0 ? Math.round(totalRev / completedCount) : 0);
-    const rejectedCount = Number(kpi.rejected_orders ?? kpi.pesanan_ditolak ?? 0) || 0;
+
+    // Hitung pesanan ditolak langsung dari daftar pesanan stand dalam rentang hari terpilih (case-insensitive)
+    // agar selalu sinkron dengan selisih total transaksi vs transaksi valid
+    const activeMerchant = getActiveMerchant();
+    const cutoffMs = Date.now() - (Number(days) || 30) * 24 * 60 * 60 * 1000;
+    const localRejectedInRange = activeMerchant
+      ? appState.merchantOrders.filter((o) => {
+          if (o.merchantId !== activeMerchant.id) return false;
+          if (!isRejectedOrderStatus(o.status)) return false;
+          const rawTs = o.createdAtIso || o.created_at;
+          if (!rawTs) return true;
+          const t = new Date(rawTs).getTime();
+          return Number.isNaN(t) || t >= cutoffMs;
+        }).length
+      : 0;
+    const rpcRejected = Number(
+      kpi.rejected_orders ?? kpi.pesanan_ditolak ?? kpi.cancelled_orders ?? kpi.ditolak ?? 0
+    ) || 0;
+    const rejectedCount = Math.max(rpcRejected, localRejectedInRange);
 
     const setTxt = (id, val) => {
       const el = document.getElementById(id);
@@ -8534,17 +8562,329 @@
     };
   }
 
+  function classifyMerchantStockActivity(reason, delta) {
+    const raw = String(reason || "").trim().toLowerCase();
+    const d = Number(delta) || 0;
+    if (d > 0 && /tolak|reject|rollback|batal|cancel/.test(raw)) {
+      return "Pengembalian Pesanan Ditolak";
+    }
+    if (d < 0 && (/checkout|order|pesan|jual|beli/.test(raw) || !raw || raw === "-")) {
+      return "Penjualan";
+    }
+    if (d > 0 && (/tambah|restock|masuk|isi|quick|stok/.test(raw) || !raw || raw === "-")) {
+      return "Tambah Stok";
+    }
+    return "Penyesuaian Stok";
+  }
+
+  function mapMerchantBuyerSegmentLabel(order) {
+    const rawCat = String(order?.kategoriPembeli || order?.kategori_pembeli || "").trim().toLowerCase();
+    const npmVal = getOrderNpmValue(order);
+    if (rawCat === "mahasiswa_upn" || rawCat === "mahasiswa" || npmVal) {
+      return "Mahasiswa UPN";
+    }
+    if (rawCat === "dosen" || rawCat === "tendik" || rawCat === "staff" || rawCat === "dosen/tendik") {
+      return "Dosen / Tendik";
+    }
+    return "Umum / Tamu";
+  }
+
+  function buildMerchantBusinessReportDataset(merchant) {
+    const { allOrders, periodSpec } = computeMerchantAnalytics(merchant);
+    const merchantShopType = normalizeStandShopType(merchant?.shopType);
+    const merchantProducts = appState.products.filter((p) => String(p.merchantId) === String(merchant?.id));
+    const { resolveCategoryForItem } = buildMerchantCategoryExportContext(merchant, allOrders);
+
+    const validOrders = allOrders.filter((o) => !isRejectedOrderStatus(o.status));
+    const rejectedOrders = allOrders.filter((o) => isRejectedOrderStatus(o.status));
+
+    // Urutkan transaksi kronologis (lama -> baru) untuk tabel rincian yang rapi
+    const getOrderTimeMs = (o) => {
+      const ts = o?.createdAtIso || o?.created_at;
+      if (ts) {
+        const ms = new Date(ts).getTime();
+        if (!Number.isNaN(ms)) return ms;
+      }
+      return 0;
+    };
+    const sortedAllOrders = [...allOrders].sort((a, b) => getOrderTimeMs(a) - getOrderTimeMs(b));
+    const sortedRejectedOrders = [...rejectedOrders].sort((a, b) => getOrderTimeMs(a) - getOrderTimeMs(b));
+
+    let totalRevenue = 0;
+    let totalPortions = 0;
+
+    // 1. Rekap Harian (kronologis)
+    const dailyMap = new Map();
+    const ensureDailyBucket = (o) => {
+      const isoKey =
+        getLocalDateKeyISO(o?.createdAtIso || o?.created_at) ||
+        parseIndonesianDateKeyToISO(o?.dateKey || o?.date_key) ||
+        "9999-99-99";
+      const displayLabel = o?.dateKey || (isoKey !== "9999-99-99" ? isoKey : "Hari Ini");
+      if (!dailyMap.has(isoKey)) {
+        dailyMap.set(isoKey, {
+          isoKey,
+          dateLabel: displayLabel,
+          validCount: 0,
+          rejectedCount: 0,
+          portions: 0,
+          revenue: 0
+        });
+      }
+      return dailyMap.get(isoKey);
+    };
+
+    // 2. Performa Menu (semua menu stand terdaftar termasuk terjual 0)
+    const menuPerfMap = new Map();
+    merchantProducts.forEach((p) => {
+      const key = String(p.name || "").trim().toLowerCase();
+      if (!key) return;
+      const stockNum = Math.max(0, Number(p.stock) || 0);
+      menuPerfMap.set(key, {
+        name: String(p.name || "Menu"),
+        category: normalizeMenuCategory(p.category),
+        price: Math.max(0, Number(p.price) || 0),
+        soldQty: 0,
+        revenue: 0,
+        stock: stockNum,
+        stockStatus: stockNum === 0 ? "Habis" : stockNum <= 10 ? "Menipis" : "Aman"
+      });
+    });
+
+    // 3. Ringkasan per Kategori (selalu 4 kategori: Foods, Drinks, Dessert, Snack)
+    const catMap = new Map(
+      MENU_CATEGORIES.map((cat) => [cat, { category: cat, menuCount: 0, soldQty: 0, revenue: 0 }])
+    );
+    merchantProducts.forEach((p) => {
+      const cat = normalizeMenuCategory(p.category);
+      const entry = catMap.get(cat);
+      if (entry) entry.menuCount += 1;
+    });
+
+    // 4. Jam Sibuk (Slot Jam Ambil WIB)
+    const peakMap = new Map();
+
+    // 5. Profil Pembeli (Mahasiswa UPN, Dosen / Tendik, Umum / Tamu)
+    const segMap = new Map([
+      ["Mahasiswa UPN", { label: "Mahasiswa UPN", orderCount: 0, revenue: 0 }],
+      ["Dosen / Tendik", { label: "Dosen / Tendik", orderCount: 0, revenue: 0 }],
+      ["Umum / Tamu", { label: "Umum / Tamu", orderCount: 0, revenue: 0 }]
+    ]);
+
+    // 6. Pelanggan Teraktif (Repeat Order)
+    const customerMap = new Map();
+
+    // 7. Baris item transaksi untuk Excel Detail Transaksi
+    const detailItemRows = [];
+
+    sortedAllOrders.forEach((o) => {
+      const isRej = isRejectedOrderStatus(o.status);
+      const cleanId = String(o.id || "-").trim().replace(/^#+/, "");
+      const buyerName = String(o.buyerName || "Pembeli").trim();
+      const segLabel = mapMerchantBuyerSegmentLabel(o);
+      const npmVal = getOrderNpmValue(o) || "-";
+      const waVal = String(o.wa || "-").trim();
+      const pickupRaw = String(o.pickupTime || "-").trim();
+      const pickupDisplay = pickupRaw && pickupRaw !== "-" ? `${pickupRaw.replace(/\s*WIB$/i, "")} WIB` : "-";
+      const orderNote = String(o.note || "").trim();
+      const rejReason = isRej ? String(o.rejectionReason || "Ditolak oleh pedagang").trim() : "-";
+      const items =
+        Array.isArray(o.items) && o.items.length > 0
+          ? o.items
+          : [{ name: "Pesanan Stand", qty: 1, price: Number(o.total) || 0 }];
+      const orderQtySum = items.reduce((s, it) => s + Math.max(0, Number(it.qty) || 0), 0);
+      const orderTotal = Math.max(0, Number(o.total) || 0);
+
+      const dBucket = ensureDailyBucket(o);
+      if (isRej) {
+        dBucket.rejectedCount += 1;
+      } else {
+        dBucket.validCount += 1;
+        dBucket.portions += orderQtySum;
+        dBucket.revenue += orderTotal;
+        totalRevenue += orderTotal;
+        totalPortions += orderQtySum;
+
+        // Jam sibuk
+        const slotKey = pickupRaw && pickupRaw !== "-" ? pickupRaw.slice(0, 5) : "Lainnya";
+        const slotLabel = slotKey !== "Lainnya" ? `${slotKey} WIB` : "Lainnya";
+        if (!peakMap.has(slotKey)) {
+          peakMap.set(slotKey, { slotKey, slotLabel, orderCount: 0, portions: 0 });
+        }
+        const pk = peakMap.get(slotKey);
+        pk.orderCount += 1;
+        pk.portions += orderQtySum;
+
+        // Segmen pembeli
+        const segEntry = segMap.get(segLabel) || segMap.get("Umum / Tamu");
+        segEntry.orderCount += 1;
+        segEntry.revenue += orderTotal;
+
+        // Pelanggan teraktif
+        const custKey = `${buyerName.toLowerCase()}::${waVal !== "-" ? waVal : npmVal}`;
+        if (!customerMap.has(custKey)) {
+          customerMap.set(custKey, {
+            buyerName,
+            segment: segLabel,
+            orderCount: 0,
+            totalPortions: 0,
+            totalSpend: 0
+          });
+        }
+        const cust = customerMap.get(custKey);
+        cust.orderCount += 1;
+        cust.totalPortions += orderQtySum;
+        cust.totalSpend += orderTotal;
+      }
+
+      items.forEach((it) => {
+        const qty = Math.max(0, Number(it.qty) || 1);
+        const unitPrice = Math.max(0, Number(it.price) || 0);
+        const subtotal = qty * unitPrice;
+        const itemCat = resolveCategoryForItem(it);
+        const itemName = String(it.name || "Menu");
+        const varNote = getOrderItemVarianNote(it);
+        const combinedNote = [varNote, orderNote].filter(Boolean).join(" | ") || "-";
+
+        detailItemRows.push({
+          code: cleanId,
+          createdAt: String(o.createdAt || "-"),
+          pickupTime: pickupDisplay,
+          buyerName,
+          segment: segLabel,
+          npm: npmVal,
+          wa: waVal,
+          menuName: itemName,
+          category: itemCat,
+          qty,
+          unitPrice,
+          subtotal,
+          orderTotal,
+          status: String(o.status || "-"),
+          buyerNote: combinedNote,
+          rejectionReason: rejReason
+        });
+
+        if (!isRej) {
+          const mKey = itemName.trim().toLowerCase();
+          if (!menuPerfMap.has(mKey)) {
+            menuPerfMap.set(mKey, {
+              name: itemName,
+              category: itemCat,
+              price: unitPrice,
+              soldQty: 0,
+              revenue: 0,
+              stock: 0,
+              stockStatus: "Habis"
+            });
+          }
+          const mp = menuPerfMap.get(mKey);
+          mp.soldQty += qty;
+          mp.revenue += subtotal;
+
+          const cEntry = catMap.get(itemCat) || catMap.get("Foods");
+          cEntry.soldQty += qty;
+          cEntry.revenue += subtotal;
+        }
+      });
+    });
+
+    const dailyRows = Array.from(dailyMap.values())
+      .sort((a, b) => a.isoKey.localeCompare(b.isoKey))
+      .map((r) => ({
+        ...r,
+        avgPerOrder: r.validCount > 0 ? Math.round(r.revenue / r.validCount) : 0,
+        pctShare: totalRevenue > 0 ? r.revenue / totalRevenue : 0
+      }));
+
+    const menuPerfRows = Array.from(menuPerfMap.values())
+      .sort((a, b) => b.soldQty - a.soldQty || b.revenue - a.revenue || a.name.localeCompare(b.name, "id"))
+      .map((m, idx) => ({
+        rank: idx + 1,
+        ...m,
+        pctShare: totalRevenue > 0 ? m.revenue / totalRevenue : 0
+      }));
+
+    const categoryRows = MENU_CATEGORIES.map((cat) => {
+      const entry = catMap.get(cat) || { category: cat, menuCount: 0, soldQty: 0, revenue: 0 };
+      return {
+        category: cat,
+        menuCount: Number(entry.menuCount) || 0,
+        soldQty: Number(entry.soldQty) || 0,
+        revenue: Number(entry.revenue) || 0,
+        pctShare: totalRevenue > 0 ? (Number(entry.revenue) || 0) / totalRevenue : 0
+      };
+    });
+
+    const peakHourRows = Array.from(peakMap.values())
+      .sort((a, b) => b.orderCount - a.orderCount || b.portions - a.portions || a.slotKey.localeCompare(b.slotKey))
+      .map((pk) => ({
+        ...pk,
+        densityLabel: pk.orderCount >= 5 ? "Sangat Padat" : pk.orderCount >= 2 ? "Sedang" : "Longgar"
+      }));
+
+    const segmentRows = Array.from(segMap.values()).map((sg) => ({
+      ...sg,
+      pctShare: totalRevenue > 0 ? sg.revenue / totalRevenue : 0
+    }));
+
+    const repeatCustomerRows = Array.from(customerMap.values()).sort(
+      (a, b) => b.orderCount - a.orderCount || b.totalSpend - a.totalSpend || a.buyerName.localeCompare(b.buyerName, "id")
+    );
+
+    const stockList = merchantProducts
+      .map((p) => {
+        const stockNum = Math.max(0, Number(p.stock) || 0);
+        return {
+          name: String(p.name || "Menu"),
+          category: normalizeMenuCategory(p.category),
+          price: Math.max(0, Number(p.price) || 0),
+          stock: stockNum,
+          stockStatus: stockNum === 0 ? "Habis" : stockNum <= 10 ? "Menipis" : "Aman"
+        };
+      })
+      .sort((a, b) => a.stock - b.stock || a.name.localeCompare(b.name, "id"));
+
+    const stockSummary = {
+      totalMenus: stockList.length,
+      amanCount: stockList.filter((s) => s.stock > 10).length,
+      menipisCount: stockList.filter((s) => s.stock >= 1 && s.stock <= 10).length,
+      habisCount: stockList.filter((s) => s.stock === 0).length
+    };
+
+    const topSellingMenu = menuPerfRows.find((m) => m.soldQty > 0) || null;
+    const avgOrderValue = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
+
+    return {
+      merchantShopType,
+      periodSpec,
+      allOrders: sortedAllOrders,
+      validOrders,
+      rejectedOrders: sortedRejectedOrders,
+      kpi: {
+        totalRevenue,
+        validCount: validOrders.length,
+        rejectedCount: rejectedOrders.length,
+        totalPortions,
+        avgOrderValue,
+        bestMenuName: topSellingMenu ? topSellingMenu.name : "Belum ada penjualan",
+        bestMenuQty: topSellingMenu ? topSellingMenu.soldQty : 0
+      },
+      dailyRows,
+      menuPerfRows,
+      categoryRows,
+      peakHourRows,
+      segmentRows,
+      repeatCustomerRows,
+      stockList,
+      stockSummary,
+      detailItemRows
+    };
+  }
+
   function exportMerchantReportPdf() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
-
-    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
-      computeMerchantAnalytics(merchant);
-
-    if (allOrders.length === 0) {
-      showToast(`Belum ada data transaksi pada periode ${periodSpec.rangeLabel} untuk diekspor ke PDF.`, "warning");
-      return;
-    }
 
     const JsPdfCtor = window.jspdf && window.jspdf.jsPDF;
     if (!JsPdfCtor) {
@@ -8552,324 +8892,1162 @@
       return;
     }
 
+    const ds = buildMerchantBusinessReportDataset(merchant);
     const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
-    const {
-      merchantShopType,
-      resolveCategoryForItem,
-      resolveMenuNameCategory,
-      categorySummaryRows
-    } = buildMerchantCategoryExportContext(merchant, allOrders);
     const doc = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
-
-    // Header Laporan PDF
-    doc.setFillColor(22, 63, 43);
-    doc.rect(0, 0, 210, 34, "F");
-    doc.setFillColor(212, 160, 55);
-    doc.rect(0, 34, 210, 1.5, "F");
-
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14.5);
-    doc.text(`LAPORAN PENJUALAN — ${merchant.shopName}`, 14, 11.5);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9.0);
-    doc.text(
-      `Pemilik: ${merchant.ownerName || "-"}  |  Jenis Stand: ${merchantShopType}  |  Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`,
-      14,
-      18
-    );
-    doc.text(`Periode: ${periodSpec.fullLabel}`, 14, 23.5);
-    doc.text(`Tanggal Cetak: ${printedAt}`, 14, 29.0);
 
     if (typeof doc.autoTable !== "function") {
       showToast("Plugin jsPDF-AutoTable belum termuat. Periksa koneksi internet Anda.", "error");
       return;
     }
 
-    let cursorY = 42;
+    const C_EMERALD = [20, 83, 56];     // #145338 Deep Forest Emerald
+    const C_TERRA = [217, 83, 30];      // #D9531E Terracotta
+    const C_GOLD = [217, 138, 22];      // #D98A16 Warm Gold
+    const C_CREAM = [247, 249, 247];    // Soft neutral tint
+    const C_SAGE = [226, 241, 233];     // Emerald highlight tint
+    const C_TEXT = [24, 38, 30];
+    const C_MUTED = [92, 107, 98];
+    const C_BORDER = [212, 224, 217];
+    const PAGE_W = 210;
+    const MARGIN_X = 14;
+    const CONTENT_W = PAGE_W - MARGIN_X * 2;
+    const PDF_FONT = "helvetica";
+    const CELL_PAD = { top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 };
 
-    // 1. Tabel Rekap Omzet (ROLLUP)
-    doc.setTextColor(22, 63, 43);
-    doc.setFont("helvetica", "bold");
+    const cleanTxt = (v) => String(v ?? "-").replace(/#/g, "").trim() || "-";
+    const fmtPct = (v) => `${((Number(v) || 0) * 100).toFixed(1)}%`;
+
+    // Header Eksekutif Stand
+    doc.setFillColor(...C_EMERALD);
+    doc.rect(0, 0, PAGE_W, 38, "F");
+    doc.setFillColor(...C_GOLD);
+    doc.rect(0, 38, PAGE_W, 1.8, "F");
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont(PDF_FONT, "bold");
+    doc.setFontSize(13.5);
+    doc.text("LAPORAN PENJUALAN & OPERASIONAL STAND", MARGIN_X, 11.5);
+
     doc.setFontSize(11);
-    doc.text(`1. Rekap Omzet ${periodSpec.periodTitle} (ROLLUP)`, 14, cursorY);
+    doc.text(cleanTxt(merchant.shopName || "Stand Kantin"), MARGIN_X, 18);
 
-    const rollupBodyRows = rollupEntries.map(([tgl, info]) => [
-      tgl,
-      `${info.count} pesanan`,
-      formatRupiah(info.sum)
-    ]);
-    rollupBodyRows.push([
-      { content: `Total ${periodSpec.periodTitle} (ROLLUP)`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
-      { content: `${grandCount} pesanan`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
-      { content: formatRupiah(grandTotal), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
-    ]);
+    doc.setFont(PDF_FONT, "normal");
+    doc.setFontSize(8.5);
+    doc.text(
+      `Pemilik: ${cleanTxt(merchant.ownerName)}  |  Jenis Stand: ${ds.merchantShopType}  |  Area: ${cleanTxt(formatCampusAreaLabel(merchant.area))} (${cleanTxt(merchant.lapak)})`,
+      MARGIN_X,
+      24.2
+    );
+    doc.text(`Periode Aktif: ${cleanTxt(ds.periodSpec.fullLabel)}`, MARGIN_X, 29.4);
+    doc.text(`Waktu Cetak: ${cleanTxt(printedAt)}`, MARGIN_X, 34.4);
 
-    doc.autoTable({
-      startY: cursorY + 3,
-      head: [["Tanggal", "Jumlah Pesanan", "Subtotal Omzet"]],
-      body: rollupBodyRows,
-      theme: "grid",
-      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
-      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
-      margin: { left: 14, right: 14 }
+    let cursorY = 46;
+
+    const ensureSpace = (neededMm) => {
+      if (cursorY + neededMm > 274) {
+        doc.addPage();
+        cursorY = 18;
+      }
+    };
+
+    const drawSectionHead = (letter, title) => {
+      ensureSpace(24);
+      doc.setFillColor(...C_EMERALD);
+      doc.roundedRect(MARGIN_X, cursorY - 4.2, 6.2, 6.2, 1.4, 1.4, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(8.8);
+      doc.text(letter, MARGIN_X + 3.1, cursorY + 0.2, { align: "center" });
+
+      doc.setTextColor(...C_EMERALD);
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(11);
+      doc.text(title, MARGIN_X + 8.6, cursorY + 0.2);
+
+      cursorY += 3.6;
+      doc.setDrawColor(...C_BORDER);
+      doc.setLineWidth(0.35);
+      doc.line(MARGIN_X, cursorY, PAGE_W - MARGIN_X, cursorY);
+      cursorY += 4.2;
+    };
+
+    // =========================================================================
+    // BAGIAN A — RINGKASAN KINERJA PENJUALAN (6 KARTU KPI + RINGKASAN BISNIS)
+    // =========================================================================
+    drawSectionHead("A", "Ringkasan Kinerja Penjualan");
+
+    const kpiCards = [
+      { label: "Total Omzet Valid", val: formatRupiah(ds.kpi.totalRevenue), accent: true },
+      { label: "Pesanan Valid", val: `${ds.kpi.validCount} Pesanan`, accent: false },
+      { label: "Pesanan Ditolak", val: `${ds.kpi.rejectedCount} Pesanan`, accent: false },
+      { label: "Total Porsi Terjual", val: `${ds.kpi.totalPortions} Porsi`, accent: false },
+      { label: "Rata-rata / Pesanan", val: formatRupiah(ds.kpi.avgOrderValue), accent: false },
+      {
+        label: "Menu Terlaris",
+        val: ds.kpi.bestMenuQty > 0 ? `${ds.kpi.bestMenuName} (${ds.kpi.bestMenuQty})` : "Belum ada",
+        accent: false
+      }
+    ];
+
+    const cardGap = 4;
+    const cardW = (CONTENT_W - cardGap * 2) / 3;
+    const baseCardH = 16.5;
+
+    const preparedKpi = kpiCards.map((c) => {
+      const isBestMenu = c.label === "Menu Terlaris";
+      const valFontSize = isBestMenu ? 8.2 : 10.2;
+      const lineH = isBestMenu ? 3.5 : 4.2;
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(valFontSize);
+      const valLines = doc.splitTextToSize(cleanTxt(c.val), cardW - 6.4);
+      const neededH = Math.max(baseCardH, 8.8 + valLines.length * lineH + 2.8);
+      return { ...c, valFontSize, lineH, valLines, neededH };
     });
 
-    cursorY = doc.lastAutoTable.finalY + 9;
+    const rowHeights = [0, 1].map((r) => {
+      const slice = preparedKpi.slice(r * 3, r * 3 + 3);
+      return Math.max(baseCardH, ...slice.map((c) => c.neededH));
+    });
+    const totalKpiBlockH = rowHeights[0] + 3.5 + rowHeights[1];
+    ensureSpace(totalKpiBlockH + 4);
 
-    // 2. Tabel Peringkat Menu Terlaris
-    doc.setTextColor(22, 63, 43);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(`2. Peringkat Menu Terlaris — ${periodSpec.periodTitle} (RANK)`, 14, cursorY);
+    preparedKpi.forEach((c, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const cardH = rowHeights[row];
+      const x = MARGIN_X + col * (cardW + cardGap);
+      const y = cursorY + (row === 0 ? 0 : rowHeights[0] + 3.5);
 
-    const rankBodyRows =
-      rankedMenus.length > 0
-        ? rankedMenus.map(([name, qty], idx) => [
-            `${idx + 1}`,
-            name,
-            resolveMenuNameCategory(name),
-            `${qty} porsi terjual`
+      doc.setFillColor(...(c.accent ? C_EMERALD : C_CREAM));
+      doc.setDrawColor(...(c.accent ? C_EMERALD : C_BORDER));
+      doc.setLineWidth(0.3);
+      doc.roundedRect(x, y, cardW, cardH, 2.2, 2.2, "FD");
+
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(7.6);
+      doc.setTextColor(...(c.accent ? [216, 240, 227] : C_MUTED));
+      doc.text(c.label, x + 3.2, y + 5.4);
+
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(c.valFontSize);
+      doc.setTextColor(...(c.accent ? [255, 255, 255] : C_EMERALD));
+      const valStartY = c.valLines.length > 1 ? y + 9.8 : y + 12.0;
+      c.valLines.forEach((line, lineIdx) => {
+        doc.text(line, x + 3.2, valStartY + lineIdx * c.lineH);
+      });
+    });
+
+    cursorY += totalKpiBlockH + 5;
+
+    // Paragraf Ringkasan Bisnis Otomatis
+    const busiestSlot = ds.peakHourRows[0];
+    const topCategory = [...ds.categoryRows].sort((a, b) => b.revenue - a.revenue)[0];
+    const summaryParagraph =
+      ds.kpi.validCount > 0
+        ? `Pada periode ${ds.periodSpec.fullLabel}, ${merchant.shopName} mencatat total omzet bersih sebesar ${formatRupiah(ds.kpi.totalRevenue)} dari ${ds.kpi.validCount} pesanan valid (${ds.kpi.totalPortions} porsi terjual) dengan nilai belanja rata-rata ${formatRupiah(ds.kpi.avgOrderValue)} per pesanan${ds.kpi.rejectedCount > 0 ? `, serta ${ds.kpi.rejectedCount} pesanan ditolak` : ""}. Menu dengan kontribusi penjualan tertinggi adalah ${ds.kpi.bestMenuName} (${ds.kpi.bestMenuQty} porsi), dengan kategori penyumbang omzet terbesar ${topCategory ? topCategory.category : "Foods"}${busiestSlot ? ` dan jam pengambilan tersibuk pada pukul ${busiestSlot.slotLabel}` : ""}.`
+        : `Pada periode ${ds.periodSpec.fullLabel}, belum terdapat transaksi penjualan valid untuk ${merchant.shopName}. Ringkasan katalog menu dan kondisi stok terkini tetap disajikan di bawah ini sebagai bahan pemantauan operasional stand.`;
+
+    doc.setFont(PDF_FONT, "normal");
+    doc.setFontSize(8.4);
+    const sumLines = doc.splitTextToSize(cleanTxt(summaryParagraph), CONTENT_W - 10);
+    const sumBoxH = Math.max(14, sumLines.length * 4.0 + 6.5);
+    ensureSpace(sumBoxH + 4);
+    doc.setFillColor(...C_CREAM);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(MARGIN_X, cursorY, CONTENT_W, sumBoxH, 2, 2, "FD");
+    doc.setFillColor(...C_EMERALD);
+    doc.rect(MARGIN_X, cursorY, 2.2, sumBoxH, "F");
+    doc.setTextColor(...C_TEXT);
+    doc.text(sumLines, MARGIN_X + 5.2, cursorY + 5.2);
+    cursorY += sumBoxH + 8;
+
+    // =========================================================================
+    // BAGIAN B — REKAP PENJUALAN HARIAN (KRONOLOGIS)
+    // =========================================================================
+    drawSectionHead("B", "Rekap Penjualan Harian");
+
+    const dailyBody =
+      ds.dailyRows.length > 0
+        ? ds.dailyRows.map((d) => [
+            cleanTxt(d.dateLabel),
+            `${d.validCount}`,
+            `${d.rejectedCount}`,
+            `${d.portions}`,
+            formatRupiah(d.revenue),
+            formatRupiah(d.avgPerOrder),
+            fmtPct(d.pctShare)
           ])
-        : [["-", "Belum ada penjualan menu valid", "-", "0 porsi"]];
+        : [[{ content: "Belum ada transaksi penjualan pada periode ini.", colSpan: 7, styles: { halign: "center", fontStyle: "italic", textColor: C_MUTED } }]];
 
-    doc.autoTable({
-      startY: cursorY + 3,
-      head: [["Peringkat", "Nama Menu", "Kategori Menu", "Total Terjual"]],
-      body: rankBodyRows,
-      theme: "grid",
-      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
-      headStyles: { fillColor: [200, 82, 36], textColor: [255, 255, 255], fontStyle: "bold" },
-      columnStyles: { 0: { cellWidth: 20 }, 2: { cellWidth: 30 }, 3: { cellWidth: 38 } },
-      margin: { left: 14, right: 14 }
-    });
-
-    cursorY = doc.lastAutoTable.finalY + 9;
-    if (cursorY > 240) {
-      doc.addPage();
-      cursorY = 18;
-    }
-
-    // 3. Ringkasan Penjualan per Kategori (Foods, Drinks, Dessert, Snack)
-    doc.setTextColor(22, 63, 43);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text("3. Ringkasan Penjualan per Kategori", 14, cursorY);
-
-    const catTotalQty = categorySummaryRows.reduce((acc, r) => acc + r.qty, 0);
-    const catTotalRev = categorySummaryRows.reduce((acc, r) => acc + r.revenue, 0);
-    const catBodyRows = categorySummaryRows.map((row) => [
-      row.category,
-      `${row.qty} pcs`,
-      formatRupiah(row.revenue)
-    ]);
-    catBodyRows.push([
-      { content: "Total Keseluruhan", styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
-      { content: `${catTotalQty} pcs`, styles: { fontStyle: "bold", fillColor: [221, 240, 194] } },
-      { content: formatRupiah(catTotalRev), styles: { fontStyle: "bold", fillColor: [221, 240, 194] } }
+    dailyBody.push([
+      { content: "Total Keseluruhan", styles: { fontStyle: "bold", fillColor: C_SAGE } },
+      { content: `${ds.kpi.validCount}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: `${ds.kpi.rejectedCount}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: `${ds.kpi.totalPortions}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: formatRupiah(ds.kpi.totalRevenue), styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: formatRupiah(ds.kpi.avgOrderValue), styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: ds.kpi.totalRevenue > 0 ? "100.0%" : "0.0%", styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } }
     ]);
 
     doc.autoTable({
-      startY: cursorY + 3,
-      head: [["Kategori Menu", "Total Qty Terjual", "Total Omzet"]],
-      body: catBodyRows,
+      startY: cursorY,
+      head: [["Tanggal", "Pesanan Valid", "Pesanan Ditolak", "Porsi Terjual", "Omzet Harian", "Rata-rata / Pesanan", "% Kontribusi"]],
+      body: dailyBody,
       theme: "grid",
-      styles: { fontSize: 9, cellPadding: 3, textColor: [24, 38, 30] },
-      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
-      margin: { left: 14, right: 14 }
-    });
-
-    cursorY = doc.lastAutoTable.finalY + 9;
-    if (cursorY > 245) {
-      doc.addPage();
-      cursorY = 18;
-    }
-
-    // 4. Tabel Riwayat Transaksi Stand
-    doc.setTextColor(22, 63, 43);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(`4. Riwayat Transaksi Stand (${periodSpec.periodTitle})`, 14, cursorY);
-
-    const txBodyRows = allOrders.map((o) => {
-      const cleanId = String(o.id || "-").replace(/^#+/, "");
-      const cats = Array.from(new Set((o.items || []).map((it) => resolveCategoryForItem(it))));
-      return [
-        cleanId,
-        o.createdAt || "-",
-        `${o.buyerName || "-"}\n(${o.npm || "-"})`,
-        o.pickupTime || "-",
-        (o.items || []).map((it) => `${it.qty}x ${it.name}`).join(", "),
-        cats.join(", ") || "Foods",
-        formatRupiah(o.total),
-        o.status || "-"
-      ];
-    });
-
-    doc.autoTable({
-      startY: cursorY + 3,
-      head: [["Kode", "Waktu", "Pembeli", "Ambil", "Item Pesanan", "Kategori Menu", "Total", "Status"]],
-      body: txBodyRows,
-      theme: "grid",
-      styles: { fontSize: 7.8, cellPadding: 2.3, textColor: [24, 38, 30], valign: "top" },
-      headStyles: { fillColor: [22, 63, 43], textColor: [255, 255, 255], fontStyle: "bold" },
+      styles: { font: PDF_FONT, fontSize: 8.2, cellPadding: CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
+      headStyles: { fillColor: C_EMERALD, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
       columnStyles: {
-        0: { cellWidth: 20 },
-        1: { cellWidth: 22 },
-        2: { cellWidth: 28 },
-        3: { cellWidth: 14 },
-        5: { cellWidth: 22 },
-        6: { cellWidth: 22 },
-        7: { cellWidth: 20 }
+        1: { halign: "right", cellWidth: 21 },
+        2: { halign: "right", cellWidth: 22 },
+        3: { halign: "right", cellWidth: 20 },
+        4: { halign: "right", cellWidth: 29 },
+        5: { halign: "right", cellWidth: 29 },
+        6: { halign: "right", cellWidth: 21 }
       },
-      margin: { left: 14, right: 14 }
+      margin: { left: MARGIN_X, right: MARGIN_X }
+    });
+    cursorY = doc.lastAutoTable.finalY + 8;
+
+    // =========================================================================
+    // BAGIAN C — PERINGKAT & PERFORMA MENU STAND (SEMUA MENU TERMASUK TERJUAL 0)
+    // =========================================================================
+    drawSectionHead("C", "Peringkat & Performa Menu Stand");
+
+    const menuBody =
+      ds.menuPerfRows.length > 0
+        ? ds.menuPerfRows.map((m) => [
+            `${m.rank}`,
+            cleanTxt(m.name),
+            m.category,
+            formatRupiah(m.price),
+            `${m.soldQty}`,
+            formatRupiah(m.revenue),
+            fmtPct(m.pctShare),
+            `${m.stock}`
+          ])
+        : [[{ content: "Belum ada menu terdaftar di stand ini.", colSpan: 8, styles: { halign: "center", fontStyle: "italic", textColor: C_MUTED } }]];
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [["No.", "Nama Menu", "Kategori", "Harga Satuan", "Porsi Terjual", "Total Omzet", "% Kontribusi", "Sisa Stok"]],
+      body: menuBody,
+      theme: "grid",
+      styles: { font: PDF_FONT, fontSize: 8.1, cellPadding: CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
+      headStyles: { fillColor: C_TERRA, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
+      columnStyles: {
+        0: { halign: "center", cellWidth: 11, fontStyle: "bold" },
+        2: { cellWidth: 20 },
+        3: { halign: "right", cellWidth: 24 },
+        4: { halign: "right", cellWidth: 18 },
+        5: { halign: "right", cellWidth: 27 },
+        6: { halign: "right", cellWidth: 20 },
+        7: { halign: "right", cellWidth: 16 }
+      },
+      margin: { left: MARGIN_X, right: MARGIN_X }
+    });
+    cursorY = doc.lastAutoTable.finalY + 8;
+
+    // =========================================================================
+    // BAGIAN D — RINGKASAN PENJUALAN PER KATEGORI (Foods, Drinks, Dessert, Snack)
+    // =========================================================================
+    drawSectionHead("D", "Ringkasan Penjualan per Kategori");
+
+    const catTotalMenus = ds.categoryRows.reduce((s, c) => s + c.menuCount, 0);
+    const catTotalQty = ds.categoryRows.reduce((s, c) => s + c.soldQty, 0);
+    const catTotalRev = ds.categoryRows.reduce((s, c) => s + c.revenue, 0);
+    const catBody = ds.categoryRows.map((c) => [
+      c.category,
+      `${c.menuCount} menu`,
+      `${c.soldQty}`,
+      formatRupiah(c.revenue),
+      fmtPct(c.pctShare)
+    ]);
+    catBody.push([
+      { content: "Total Keseluruhan", styles: { fontStyle: "bold", fillColor: C_SAGE } },
+      { content: `${catTotalMenus} menu`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: `${catTotalQty}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: formatRupiah(catTotalRev), styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: catTotalRev > 0 ? "100.0%" : "0.0%", styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } }
+    ]);
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [["Kategori Menu", "Jumlah Varian Menu", "Total Porsi Terjual", "Total Omzet", "% Kontribusi"]],
+      body: catBody,
+      theme: "grid",
+      styles: { font: PDF_FONT, fontSize: 8.4, cellPadding: CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
+      headStyles: { fillColor: C_EMERALD, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
+      columnStyles: {
+        1: { halign: "right", cellWidth: 34 },
+        2: { halign: "right", cellWidth: 32 },
+        3: { halign: "right", cellWidth: 36 },
+        4: { halign: "right", cellWidth: 26 }
+      },
+      margin: { left: MARGIN_X, right: MARGIN_X }
+    });
+    cursorY = doc.lastAutoTable.finalY + 8;
+
+    // =========================================================================
+    // BAGIAN E — ANALISIS JAM SIBUK & PROFIL PEMBELI
+    // =========================================================================
+    drawSectionHead("E", "Analisis Jam Sibuk & Profil Pembeli");
+
+    const peakBody =
+      ds.peakHourRows.length > 0
+        ? ds.peakHourRows.map((pk) => [pk.slotLabel, `${pk.orderCount}`, `${pk.portions}`, pk.densityLabel])
+        : [[{ content: "Belum ada jadwal pengambilan pada periode ini.", colSpan: 4, styles: { halign: "center", fontStyle: "italic", textColor: C_MUTED } }]];
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [["Slot Jam Ambil (WIB)", "Jumlah Pesanan", "Total Porsi", "Tingkat Kepadatan"]],
+      body: peakBody,
+      theme: "grid",
+      styles: { font: PDF_FONT, fontSize: 8.3, cellPadding: CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
+      headStyles: { fillColor: C_EMERALD, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
+      columnStyles: {
+        1: { halign: "right", cellWidth: 36 },
+        2: { halign: "right", cellWidth: 32 },
+        3: { halign: "center", cellWidth: 38 }
+      },
+      margin: { left: MARGIN_X, right: MARGIN_X }
+    });
+    cursorY = doc.lastAutoTable.finalY + 6;
+
+    const segTotalOrders = ds.segmentRows.reduce((s, x) => s + x.orderCount, 0);
+    const segTotalRev = ds.segmentRows.reduce((s, x) => s + x.revenue, 0);
+    const segBody = ds.segmentRows.map((sg) => [
+      sg.label,
+      `${sg.orderCount}`,
+      formatRupiah(sg.revenue),
+      fmtPct(sg.pctShare)
+    ]);
+    segBody.push([
+      { content: "Total Profil Pembeli", styles: { fontStyle: "bold", fillColor: C_SAGE } },
+      { content: `${segTotalOrders}`, styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: formatRupiah(segTotalRev), styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } },
+      { content: segTotalRev > 0 ? "100.0%" : "0.0%", styles: { fontStyle: "bold", halign: "right", fillColor: C_SAGE } }
+    ]);
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [["Kategori Pembeli", "Jumlah Pesanan", "Total Omzet", "% Kontribusi"]],
+      body: segBody,
+      theme: "grid",
+      styles: { font: PDF_FONT, fontSize: 8.3, cellPadding: CELL_PAD, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2 },
+      headStyles: { fillColor: C_EMERALD, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
+      columnStyles: {
+        1: { halign: "right", cellWidth: 36 },
+        2: { halign: "right", cellWidth: 42 },
+        3: { halign: "right", cellWidth: 28 }
+      },
+      margin: { left: MARGIN_X, right: MARGIN_X }
+    });
+    cursorY = doc.lastAutoTable.finalY + 8;
+
+    // =========================================================================
+    // BAGIAN F — KONDISI STOK TERKINI & RINCIAN TRANSAKSI STAND
+    // =========================================================================
+    drawSectionHead("F", "Kondisi Stok Terkini & Rincian Transaksi Stand");
+
+    // Strip ringkasan status stok menu
+    ensureSpace(16);
+    const stBoxW = (CONTENT_W - 8) / 3;
+    const stockStats = [
+      { lbl: "Stok Aman (>10)", val: `${ds.stockSummary.amanCount} Menu`, bg: [232, 245, 236], fg: C_EMERALD },
+      { lbl: "Stok Menipis (1–10)", val: `${ds.stockSummary.menipisCount} Menu`, bg: [255, 247, 237], fg: [180, 83, 9] },
+      { lbl: "Stok Habis (0)", val: `${ds.stockSummary.habisCount} Menu`, bg: [254, 242, 242], fg: [185, 28, 28] }
+    ];
+    stockStats.forEach((st, idx) => {
+      const sx = MARGIN_X + idx * (stBoxW + 4);
+      doc.setFillColor(...st.bg);
+      doc.setDrawColor(...C_BORDER);
+      doc.roundedRect(sx, cursorY, stBoxW, 13, 2, 2, "FD");
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(7.4);
+      doc.setTextColor(...C_MUTED);
+      doc.text(st.lbl, sx + 3, cursorY + 4.8);
+      doc.setFont(PDF_FONT, "bold");
+      doc.setFontSize(9.5);
+      doc.setTextColor(...st.fg);
+      doc.text(st.val, sx + 3, cursorY + 10.2);
+    });
+    cursorY += 17;
+
+    const txBody =
+      ds.allOrders.length > 0
+        ? ds.allOrders.map((o) => {
+            const cleanId = cleanTxt(o.id);
+            const segLabel = mapMerchantBuyerSegmentLabel(o);
+            const npmStr = getOrderNpmValue(o);
+            const buyerCell = `${cleanTxt(o.buyerName)}\n${segLabel}${npmStr ? ` (${npmStr})` : ""}`;
+            const timeCell = `${cleanTxt(o.createdAt)}\nAmbil: ${cleanTxt(o.pickupTime)} WIB`;
+            const itemsCell = (o.items || []).map((it) => `${it.qty}x ${cleanTxt(it.name)}`).join("\n") || "-";
+            const noteCell = cleanTxt(o.note || "-");
+            const statusCell = isRejectedOrderStatus(o.status)
+              ? `${cleanTxt(o.status)}${o.rejectionReason ? `\nAlasan: ${cleanTxt(o.rejectionReason)}` : ""}`
+              : cleanTxt(o.status);
+            return [cleanId, timeCell, buyerCell, itemsCell, noteCell, formatRupiah(o.total), statusCell];
+          })
+        : [[{ content: "Belum ada transaksi tercatat pada periode ini.", colSpan: 7, styles: { halign: "center", fontStyle: "italic", textColor: C_MUTED } }]];
+
+    doc.autoTable({
+      startY: cursorY,
+      head: [["Kode Pesanan", "Waktu & Jam Ambil", "Pembeli & Kategori", "Daftar Item Pesanan", "Catatan", "Total Bayar", "Status"]],
+      body: txBody,
+      theme: "grid",
+      styles: { font: PDF_FONT, fontSize: 7.5, cellPadding: 2.2, textColor: C_TEXT, lineColor: C_BORDER, lineWidth: 0.2, valign: "top" },
+      headStyles: { fillColor: C_EMERALD, textColor: [255, 255, 255], fontStyle: "bold" },
+      alternateRowStyles: { fillColor: C_CREAM },
+      columnStyles: {
+        0: { cellWidth: 22, fontStyle: "bold" },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 29 },
+        3: { cellWidth: 38 },
+        4: { cellWidth: 22 },
+        5: { halign: "right", cellWidth: 22 },
+        6: { cellWidth: 24 }
+      },
+      margin: { left: MARGIN_X, right: MARGIN_X, bottom: 18 }
     });
 
-    const filename = `Laporan_${safeShopName}_${periodSpec.fileTag}.pdf`;
+    // Footer nomor halaman di seluruh halaman
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(...C_BORDER);
+      doc.setLineWidth(0.25);
+      doc.line(MARGIN_X, 286, PAGE_W - MARGIN_X, 286);
+      doc.setFont(PDF_FONT, "normal");
+      doc.setFontSize(7.6);
+      doc.setTextColor(...C_MUTED);
+      doc.text(`${cleanTxt(merchant.shopName)} • Laporan Penjualan & Operasional Stand`, MARGIN_X, 290.5);
+      doc.text(`Halaman ${i} dari ${pageCount}`, PAGE_W - MARGIN_X, 290.5, { align: "right" });
+    }
+
+    const filename = `Laporan_Stand_${safeShopName}_${ds.periodSpec.fileTag}.pdf`;
     doc.save(filename);
     showToast(`Laporan PDF "${filename}" berhasil diunduh.`);
   }
 
-  function exportMerchantReportExcel() {
+  async function exportMerchantReportExcel() {
     const merchant = getActiveMerchant();
     if (!merchant) return;
 
-    const { allOrders, rollupEntries, grandCount, grandTotal, rankedMenus, periodSpec } =
-      computeMerchantAnalytics(merchant);
-
-    if (allOrders.length === 0) {
-      showToast(`Belum ada data transaksi pada periode ${periodSpec.rangeLabel} untuk diekspor ke Excel (.xlsx).`, "warning");
-      return;
+    const btnEl = document.getElementById("btn-export-xlsx");
+    const origBtnTxt = btnEl ? btnEl.textContent : "";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Menyiapkan Excel...";
     }
 
-    if (!window.XLSX || !window.XLSX.utils) {
-      showToast("Library SheetJS (XLSX) belum termuat. Periksa koneksi internet Anda lalu muat ulang.", "error");
-      return;
-    }
+    try {
+      const ExcelJS = await ensureExcelJsLoaded();
 
-    const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
-    const {
-      merchantShopType,
-      resolveCategoryForItem,
-      resolveMenuNameCategory,
-      categorySummaryRows
-    } = buildMerchantCategoryExportContext(merchant, allOrders);
-    const XLSX = window.XLSX;
-    const wb = XLSX.utils.book_new();
+      // Pastikan data pergerakan stok stand sudah ditarik dari mekanisme tenant yang ada
+      const expectedKey = `${merchant.id}:${merchantOlapDays}`;
+      if (!merchantOlapState || lastMerchantOlapKey !== expectedKey) {
+        await loadMerchantOlapAnalytics(merchantOlapDays, { silent: true });
+      }
 
-    // Sheet 1: Riwayat Transaksi (per item agar Jenis Stand & Kategori Menu presisi)
-    const txDetailRows = [];
-    allOrders.forEach((o) => {
-      const cleanId = String(o.id || "-").replace(/^#+/, "");
-      const items = Array.isArray(o.items) && o.items.length > 0
-        ? o.items
-        : [{ name: "Pesanan Kantin", qty: 1, price: Number(o.total) || 0 }];
-      items.forEach((it) => {
-        const qty = Math.max(0, Number(it.qty) || 0);
-        const unitPrice = Math.max(0, Number(it.price) || 0);
-        const subtotal = qty * unitPrice || (Number(o.total) || 0);
-        txDetailRows.push([
-          cleanId,
-          o.createdAt || "-",
-          o.buyerName || "-",
-          o.npm || "-",
-          o.pickupTime || "-",
-          merchantShopType,
-          it.name || "-",
-          resolveCategoryForItem(it),
-          qty,
-          unitPrice,
-          subtotal,
-          o.status || "-"
-        ]);
+      const ds = buildMerchantBusinessReportDataset(merchant);
+      const { safeShopName, printedAt } = getExportTimestampInfo(merchant);
+
+      // Ambil pergerakan stok milik stand aktif pada periode terpilih
+      const rawState = Array.isArray(merchantOlapState) ? merchantOlapState[0] || {} : merchantOlapState || {};
+      const rawStockLogs = Array.isArray(rawState.stock_logs)
+        ? rawState.stock_logs
+        : Array.isArray(rawState.mutasi_stok)
+          ? rawState.mutasi_stok
+          : [];
+      const merchantStockMoves = rawStockLogs
+        .filter((row) => {
+          const ts = row.created_at || row.logged_at || row.waktu;
+          if (!ts) return true;
+          return ds.periodSpec.matches({ createdAtIso: ts, dateKey: "" });
+        })
+        .map((row) => {
+          const delta = Number(row.delta ?? row.change_qty ?? row.qty_change ?? 0) || 0;
+          return {
+            waktu: formatAuditDateTime(row.created_at || row.logged_at || row.waktu),
+            menuName: String(row.product_name || row.menu_name || row.nama_produk || "Menu Stand"),
+            aktivitas: classifyMerchantStockActivity(row.reason || row.change_type || row.keterangan, delta),
+            delta
+          };
+        });
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = `${merchant.shopName} — YupienClick`;
+      wb.created = new Date();
+
+      const CLR = {
+        emerald: "FF145338",
+        emeraldDark: "FF0E3D29",
+        emeraldSoft: "FFEAF3EE",
+        zebra: "FFF8FAF8",
+        goldSoft: "FFFFF7E6",
+        redSoft: "FFFEF2F2",
+        border: "FFD5E0D9",
+        textMain: "FF18261E",
+        textMuted: "FF5C6B62",
+        white: "FFFFFFFF"
+      };
+      const FMT_RP = '"Rp"#,##0;-"Rp"#,##0;"Rp"0';
+      const FMT_INT = "#,##0";
+      const FMT_PCT = "0.0%";
+      const thinBorder = {
+        top: { style: "thin", color: { argb: CLR.border } },
+        left: { style: "thin", color: { argb: CLR.border } },
+        bottom: { style: "thin", color: { argb: CLR.border } },
+        right: { style: "thin", color: { argb: CLR.border } }
+      };
+
+      const applyBanner = (ws, title, subtitle, colCount) => {
+        ws.mergeCells(1, 1, 1, colCount);
+        const c1 = ws.getCell(1, 1);
+        c1.value = title;
+        c1.font = { name: "Calibri", size: 13.5, bold: true, color: { argb: CLR.white } };
+        c1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emerald } };
+        c1.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+        ws.getRow(1).height = 28;
+
+        ws.mergeCells(2, 1, 2, colCount);
+        const c2 = ws.getCell(2, 1);
+        c2.value = subtitle;
+        c2.font = { name: "Calibri", size: 9.5, italic: true, color: { argb: CLR.textMuted } };
+        c2.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emeraldSoft } };
+        c2.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+        ws.getRow(2).height = 20;
+      };
+
+      const styleHeader = (ws, rowIdx, colCount) => {
+        ws.getRow(rowIdx).height = 24;
+        for (let c = 1; c <= colCount; c++) {
+          const cell = ws.getCell(rowIdx, c);
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.white } };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emerald } };
+          cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+          cell.border = thinBorder;
+        }
+      };
+
+      const styleRow = (ws, rowIdx, colCount, isZebra = false) => {
+        ws.getRow(rowIdx).height = 21;
+        for (let c = 1; c <= colCount; c++) {
+          const cell = ws.getCell(rowIdx, c);
+          cell.font = { name: "Calibri", size: 10, color: { argb: CLR.textMain } };
+          if (isZebra) {
+            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.zebra } };
+          }
+          cell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+          cell.border = thinBorder;
+        }
+      };
+
+      const styleTotal = (ws, rowIdx, colCount) => {
+        ws.getRow(rowIdx).height = 23;
+        for (let c = 1; c <= colCount; c++) {
+          const cell = ws.getCell(rowIdx, c);
+          cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.emeraldDark } };
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emeraldSoft } };
+          cell.alignment = { vertical: "middle", horizontal: "left" };
+          cell.border = thinBorder;
+        }
+      };
+
+      const autoFitCols = (ws, minW = 12, maxW = 42) => {
+        ws.columns.forEach((col) => {
+          let maxLen = minW;
+          col.eachCell({ includeEmpty: false }, (cell, rowNum) => {
+            if (rowNum <= 2) return;
+            const val = cell.value && typeof cell.value === "object" && "result" in cell.value
+              ? String(cell.value.result ?? "")
+              : String(cell.value ?? "");
+            const firstLine = val.split("\n")[0] || "";
+            maxLen = Math.max(maxLen, Math.min(maxW, firstLine.length + 4));
+          });
+          col.width = Math.max(minW, Math.min(maxW, maxLen));
+        });
+      };
+
+      const subInfo = `Stand: ${merchant.shopName} (${ds.merchantShopType}) • Pemilik: ${merchant.ownerName || "-"} • Area: ${formatCampusAreaLabel(merchant.area)} (${merchant.lapak || "-"}) • Periode: ${ds.periodSpec.fullLabel} • Dicetak: ${printedAt}`;
+
+      // =========================================================================
+      // SHEET 1: Ringkasan Penjualan
+      // =========================================================================
+      const ws1 = wb.addWorksheet("Ringkasan Penjualan");
+      applyBanner(ws1, `RINGKASAN PENJUALAN & KINERJA STAND — ${merchant.shopName.toUpperCase()}`, subInfo, 7);
+
+      // 6 Kartu KPI (Baris 4-5)
+      const kpiItems = [
+        { label: "Total Omzet Valid", val: ds.kpi.totalRevenue, fmt: FMT_RP },
+        { label: "Pesanan Valid", val: ds.kpi.validCount, fmt: FMT_INT },
+        { label: "Pesanan Ditolak", val: ds.kpi.rejectedCount, fmt: FMT_INT },
+        { label: "Total Porsi Terjual", val: ds.kpi.totalPortions, fmt: FMT_INT },
+        { label: "Rata-rata / Pesanan", val: ds.kpi.avgOrderValue, fmt: FMT_RP },
+        { label: "Menu Terlaris", val: ds.kpi.bestMenuQty > 0 ? `${ds.kpi.bestMenuName} (${ds.kpi.bestMenuQty} porsi)` : "Belum ada", fmt: null }
+      ];
+      ws1.getRow(4).height = 20;
+      ws1.getRow(5).height = 24;
+      kpiItems.forEach((k, idx) => {
+        const c = idx + 1;
+        const lblCell = ws1.getCell(4, c);
+        lblCell.value = k.label;
+        lblCell.font = { name: "Calibri", size: 9, bold: true, color: { argb: CLR.white } };
+        lblCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emerald } };
+        lblCell.alignment = { vertical: "middle", horizontal: "center" };
+        lblCell.border = thinBorder;
+
+        const valCell = ws1.getCell(5, c);
+        valCell.value = k.val;
+        valCell.font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+        valCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: CLR.emeraldSoft } };
+        valCell.alignment = { vertical: "middle", horizontal: k.fmt ? "right" : "center", wrapText: true };
+        if (k.fmt) valCell.numFmt = k.fmt;
+        valCell.border = thinBorder;
       });
-    });
 
-    const txAoa = [
-      [`LAPORAN RIWAYAT TRANSAKSI — ${merchant.shopName}`],
-      [`Pemilik: ${merchant.ownerName || "-"} | Jenis Stand: ${merchantShopType} | Area: ${merchant.area || "-"} (${merchant.lapak || "-"})`],
-      [`Periode: ${periodSpec.fullLabel}`],
-      [`Tanggal Cetak: ${printedAt}`],
-      [],
-      [
-        "Kode Transaksi",
-        "Waktu Pesan",
-        "Nama Pembeli",
-        "NPM",
+      // Rekap Penjualan Harian
+      let r1 = 7;
+      ws1.getCell(r1, 1).value = "1. REKAP PENJUALAN HARIAN";
+      ws1.getCell(r1, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r1 += 1;
+      const s1DailyHead = r1;
+      ["Tanggal", "Pesanan Valid", "Pesanan Ditolak", "Porsi Terjual", "Omzet Harian", "Rata-rata / Pesanan", "% Kontribusi"].forEach((h, i) => {
+        ws1.getCell(s1DailyHead, i + 1).value = h;
+      });
+      styleHeader(ws1, s1DailyHead, 7);
+      r1 += 1;
+
+      if (ds.dailyRows.length === 0) {
+        ws1.mergeCells(r1, 1, r1, 7);
+        ws1.getCell(r1, 1).value = "Belum ada transaksi penjualan pada periode ini.";
+        styleRow(ws1, r1, 7, false);
+        ws1.getCell(r1, 1).alignment = { vertical: "middle", horizontal: "center" };
+        r1 += 1;
+      } else {
+        ds.dailyRows.forEach((d, idx) => {
+          ws1.getCell(r1, 1).value = d.dateLabel;
+          ws1.getCell(r1, 2).value = d.validCount;
+          ws1.getCell(r1, 3).value = d.rejectedCount;
+          ws1.getCell(r1, 4).value = d.portions;
+          ws1.getCell(r1, 5).value = d.revenue;
+          ws1.getCell(r1, 6).value = d.avgPerOrder;
+          ws1.getCell(r1, 7).value = d.pctShare;
+          styleRow(ws1, r1, 7, idx % 2 === 1);
+          [2, 3, 4].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_INT; });
+          [5, 6].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_RP; });
+          ws1.getCell(r1, 7).alignment = { vertical: "middle", horizontal: "right" };
+          ws1.getCell(r1, 7).numFmt = FMT_PCT;
+          r1 += 1;
+        });
+      }
+      ws1.getCell(r1, 1).value = "TOTAL KESELURUHAN";
+      ws1.getCell(r1, 2).value = ds.kpi.validCount;
+      ws1.getCell(r1, 3).value = ds.kpi.rejectedCount;
+      ws1.getCell(r1, 4).value = ds.kpi.totalPortions;
+      ws1.getCell(r1, 5).value = ds.kpi.totalRevenue;
+      ws1.getCell(r1, 6).value = ds.kpi.avgOrderValue;
+      ws1.getCell(r1, 7).value = ds.kpi.totalRevenue > 0 ? 1 : 0;
+      styleTotal(ws1, r1, 7);
+      [2, 3, 4].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_INT; });
+      [5, 6].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_RP; });
+      ws1.getCell(r1, 7).alignment = { vertical: "middle", horizontal: "right" };
+      ws1.getCell(r1, 7).numFmt = FMT_PCT;
+
+      // Ringkasan per Kategori
+      r1 += 3;
+      ws1.getCell(r1, 1).value = "2. RINGKASAN PENJUALAN PER KATEGORI";
+      ws1.getCell(r1, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r1 += 1;
+      ["Kategori Menu", "Jumlah Varian Menu", "Total Porsi Terjual", "Total Omzet", "% Kontribusi"].forEach((h, i) => {
+        ws1.getCell(r1, i + 1).value = h;
+      });
+      styleHeader(ws1, r1, 5);
+      r1 += 1;
+      ds.categoryRows.forEach((cat, idx) => {
+        ws1.getCell(r1, 1).value = cat.category;
+        ws1.getCell(r1, 2).value = cat.menuCount;
+        ws1.getCell(r1, 3).value = cat.soldQty;
+        ws1.getCell(r1, 4).value = cat.revenue;
+        ws1.getCell(r1, 5).value = cat.pctShare;
+        styleRow(ws1, r1, 5, idx % 2 === 1);
+        ws1.getCell(r1, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.textMain } };
+        [2, 3].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_INT; });
+        ws1.getCell(r1, 4).alignment = { vertical: "middle", horizontal: "right" };
+        ws1.getCell(r1, 4).numFmt = FMT_RP;
+        ws1.getCell(r1, 5).alignment = { vertical: "middle", horizontal: "right" };
+        ws1.getCell(r1, 5).numFmt = FMT_PCT;
+        r1 += 1;
+      });
+      ws1.getCell(r1, 1).value = "TOTAL SEMUA KATEGORI";
+      ws1.getCell(r1, 2).value = ds.categoryRows.reduce((s, c) => s + c.menuCount, 0);
+      ws1.getCell(r1, 3).value = ds.categoryRows.reduce((s, c) => s + c.soldQty, 0);
+      ws1.getCell(r1, 4).value = ds.categoryRows.reduce((s, c) => s + c.revenue, 0);
+      ws1.getCell(r1, 5).value = ds.kpi.totalRevenue > 0 ? 1 : 0;
+      styleTotal(ws1, r1, 5);
+      [2, 3].forEach((c) => { ws1.getCell(r1, c).alignment = { vertical: "middle", horizontal: "right" }; ws1.getCell(r1, c).numFmt = FMT_INT; });
+      ws1.getCell(r1, 4).alignment = { vertical: "middle", horizontal: "right" };
+      ws1.getCell(r1, 4).numFmt = FMT_RP;
+      ws1.getCell(r1, 5).alignment = { vertical: "middle", horizontal: "right" };
+      ws1.getCell(r1, 5).numFmt = FMT_PCT;
+      ws1.views = [{ state: "frozen", ySplit: 2 }];
+      autoFitCols(ws1, 14, 34);
+
+      // =========================================================================
+      // SHEET 2: Detail Transaksi
+      // =========================================================================
+      const ws2 = wb.addWorksheet("Detail Transaksi");
+      const s2Headers = [
+        "Kode Pesanan",
+        "Tanggal & Jam Pesan",
         "Jam Ambil",
-        "Jenis Stand",
+        "Nama Pembeli",
+        "Kategori Pembeli",
+        "NPM",
+        "No. WA",
         "Nama Menu",
         "Kategori Menu",
         "Qty",
+        "Harga Satuan",
+        "Subtotal Item",
+        "Total Nota",
+        "Status",
+        "Catatan Pembeli",
+        "Alasan Penolakan"
+      ];
+      applyBanner(ws2, `DETAIL TRANSAKSI PENJUALAN — ${merchant.shopName.toUpperCase()}`, subInfo, s2Headers.length);
+      const s2HeadRow = 4;
+      s2Headers.forEach((h, i) => { ws2.getCell(s2HeadRow, i + 1).value = h; });
+      styleHeader(ws2, s2HeadRow, s2Headers.length);
+
+      let r2 = s2HeadRow + 1;
+      if (ds.detailItemRows.length === 0) {
+        ws2.mergeCells(r2, 1, r2, s2Headers.length);
+        ws2.getCell(r2, 1).value = "Belum ada transaksi pada periode ini.";
+        styleRow(ws2, r2, s2Headers.length, false);
+        ws2.getCell(r2, 1).alignment = { vertical: "middle", horizontal: "center" };
+      } else {
+        ds.detailItemRows.forEach((it, idx) => {
+          ws2.getCell(r2, 1).value = it.code;
+          ws2.getCell(r2, 2).value = it.createdAt;
+          ws2.getCell(r2, 3).value = it.pickupTime;
+          ws2.getCell(r2, 4).value = it.buyerName;
+          ws2.getCell(r2, 5).value = it.segment;
+          ws2.getCell(r2, 6).value = it.npm;
+          ws2.getCell(r2, 7).value = it.wa;
+          ws2.getCell(r2, 8).value = it.menuName;
+          ws2.getCell(r2, 9).value = it.category;
+          ws2.getCell(r2, 10).value = it.qty;
+          ws2.getCell(r2, 11).value = it.unitPrice;
+          ws2.getCell(r2, 12).value = it.subtotal;
+          ws2.getCell(r2, 13).value = it.orderTotal;
+          ws2.getCell(r2, 14).value = it.status;
+          ws2.getCell(r2, 15).value = it.buyerNote;
+          ws2.getCell(r2, 16).value = it.rejectionReason;
+          styleRow(ws2, r2, s2Headers.length, idx % 2 === 1);
+          ws2.getCell(r2, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.emeraldDark } };
+          ws2.getCell(r2, 3).alignment = { vertical: "middle", horizontal: "center" };
+          ws2.getCell(r2, 10).alignment = { vertical: "middle", horizontal: "right" };
+          ws2.getCell(r2, 10).numFmt = FMT_INT;
+          [11, 12, 13].forEach((c) => { ws2.getCell(r2, c).alignment = { vertical: "middle", horizontal: "right" }; ws2.getCell(r2, c).numFmt = FMT_RP; });
+          r2 += 1;
+        });
+      }
+      ws2.views = [{ state: "frozen", ySplit: s2HeadRow }];
+      autoFitCols(ws2, 12, 34);
+
+      // =========================================================================
+      // SHEET 3: Performa Menu
+      // =========================================================================
+      const ws3 = wb.addWorksheet("Performa Menu");
+      const s3Headers = ["Peringkat", "Nama Menu", "Kategori", "Harga Jual", "Porsi Terjual", "Total Omzet", "% Kontribusi", "Sisa Stok", "Status Stok"];
+      applyBanner(ws3, `PERFORMA & PERINGKAT MENU — ${merchant.shopName.toUpperCase()}`, subInfo, s3Headers.length);
+      const s3HeadRow = 4;
+      s3Headers.forEach((h, i) => { ws3.getCell(s3HeadRow, i + 1).value = h; });
+      styleHeader(ws3, s3HeadRow, s3Headers.length);
+
+      let r3 = s3HeadRow + 1;
+      if (ds.menuPerfRows.length === 0) {
+        ws3.mergeCells(r3, 1, r3, s3Headers.length);
+        ws3.getCell(r3, 1).value = "Belum ada menu terdaftar di stand ini.";
+        styleRow(ws3, r3, s3Headers.length, false);
+        ws3.getCell(r3, 1).alignment = { vertical: "middle", horizontal: "center" };
+      } else {
+        ds.menuPerfRows.forEach((m, idx) => {
+          ws3.getCell(r3, 1).value = m.rank;
+          ws3.getCell(r3, 2).value = m.name;
+          ws3.getCell(r3, 3).value = m.category;
+          ws3.getCell(r3, 4).value = m.price;
+          ws3.getCell(r3, 5).value = m.soldQty;
+          ws3.getCell(r3, 6).value = m.revenue;
+          ws3.getCell(r3, 7).value = m.pctShare;
+          ws3.getCell(r3, 8).value = m.stock;
+          ws3.getCell(r3, 9).value = m.stockStatus;
+          styleRow(ws3, r3, s3Headers.length, idx % 2 === 1);
+          ws3.getCell(r3, 1).alignment = { vertical: "middle", horizontal: "center" };
+          ws3.getCell(r3, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.emeraldDark } };
+          ws3.getCell(r3, 4).alignment = { vertical: "middle", horizontal: "right" };
+          ws3.getCell(r3, 4).numFmt = FMT_RP;
+          ws3.getCell(r3, 5).alignment = { vertical: "middle", horizontal: "right" };
+          ws3.getCell(r3, 5).numFmt = FMT_INT;
+          ws3.getCell(r3, 6).alignment = { vertical: "middle", horizontal: "right" };
+          ws3.getCell(r3, 6).numFmt = FMT_RP;
+          ws3.getCell(r3, 7).alignment = { vertical: "middle", horizontal: "right" };
+          ws3.getCell(r3, 7).numFmt = FMT_PCT;
+          ws3.getCell(r3, 8).alignment = { vertical: "middle", horizontal: "right" };
+          ws3.getCell(r3, 8).numFmt = FMT_INT;
+          ws3.getCell(r3, 9).alignment = { vertical: "middle", horizontal: "center" };
+          r3 += 1;
+        });
+      }
+      ws3.views = [{ state: "frozen", ySplit: s3HeadRow }];
+      autoFitCols(ws3, 12, 34);
+
+      // =========================================================================
+      // SHEET 4: Jam Sibuk & Pelanggan
+      // =========================================================================
+      const ws4 = wb.addWorksheet("Jam Sibuk & Pelanggan");
+      applyBanner(ws4, `ANALISIS JAM SIBUK & PROFIL PELANGGAN — ${merchant.shopName.toUpperCase()}`, subInfo, 5);
+
+      let r4 = 4;
+      ws4.getCell(r4, 1).value = "1. JAM AMBIL TERSIBUK (WIB)";
+      ws4.getCell(r4, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r4 += 1;
+      ["Slot Jam Ambil (WIB)", "Jumlah Pesanan", "Total Porsi", "Tingkat Kepadatan"].forEach((h, i) => {
+        ws4.getCell(r4, i + 1).value = h;
+      });
+      styleHeader(ws4, r4, 4);
+      r4 += 1;
+      if (ds.peakHourRows.length === 0) {
+        ws4.mergeCells(r4, 1, r4, 4);
+        ws4.getCell(r4, 1).value = "Belum ada data jam pengambilan pada periode ini.";
+        styleRow(ws4, r4, 4, false);
+        ws4.getCell(r4, 1).alignment = { vertical: "middle", horizontal: "center" };
+        r4 += 1;
+      } else {
+        ds.peakHourRows.forEach((pk, idx) => {
+          ws4.getCell(r4, 1).value = pk.slotLabel;
+          ws4.getCell(r4, 2).value = pk.orderCount;
+          ws4.getCell(r4, 3).value = pk.portions;
+          ws4.getCell(r4, 4).value = pk.densityLabel;
+          styleRow(ws4, r4, 4, idx % 2 === 1);
+          [2, 3].forEach((c) => { ws4.getCell(r4, c).alignment = { vertical: "middle", horizontal: "right" }; ws4.getCell(r4, c).numFmt = FMT_INT; });
+          ws4.getCell(r4, 4).alignment = { vertical: "middle", horizontal: "center" };
+          r4 += 1;
+        });
+      }
+
+      r4 += 2;
+      ws4.getCell(r4, 1).value = "2. RINGKASAN KATEGORI PEMBELI";
+      ws4.getCell(r4, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r4 += 1;
+      ["Kategori Pembeli", "Jumlah Pesanan", "Total Omzet", "% Kontribusi"].forEach((h, i) => {
+        ws4.getCell(r4, i + 1).value = h;
+      });
+      styleHeader(ws4, r4, 4);
+      r4 += 1;
+      ds.segmentRows.forEach((sg, idx) => {
+        ws4.getCell(r4, 1).value = sg.label;
+        ws4.getCell(r4, 2).value = sg.orderCount;
+        ws4.getCell(r4, 3).value = sg.revenue;
+        ws4.getCell(r4, 4).value = sg.pctShare;
+        styleRow(ws4, r4, 4, idx % 2 === 1);
+        ws4.getCell(r4, 2).alignment = { vertical: "middle", horizontal: "right" };
+        ws4.getCell(r4, 2).numFmt = FMT_INT;
+        ws4.getCell(r4, 3).alignment = { vertical: "middle", horizontal: "right" };
+        ws4.getCell(r4, 3).numFmt = FMT_RP;
+        ws4.getCell(r4, 4).alignment = { vertical: "middle", horizontal: "right" };
+        ws4.getCell(r4, 4).numFmt = FMT_PCT;
+        r4 += 1;
+      });
+
+      r4 += 2;
+      ws4.getCell(r4, 1).value = "3. PELANGGAN TERAKTIF / REPEAT ORDER";
+      ws4.getCell(r4, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r4 += 1;
+      ["Nama Pembeli", "Kategori", "Jumlah Pesanan Valid", "Total Porsi", "Total Belanja"].forEach((h, i) => {
+        ws4.getCell(r4, i + 1).value = h;
+      });
+      styleHeader(ws4, r4, 5);
+      r4 += 1;
+      if (ds.repeatCustomerRows.length === 0) {
+        ws4.mergeCells(r4, 1, r4, 5);
+        ws4.getCell(r4, 1).value = "Belum ada data pelanggan pada periode ini.";
+        styleRow(ws4, r4, 5, false);
+        ws4.getCell(r4, 1).alignment = { vertical: "middle", horizontal: "center" };
+      } else {
+        ds.repeatCustomerRows.forEach((c, idx) => {
+          ws4.getCell(r4, 1).value = c.buyerName;
+          ws4.getCell(r4, 2).value = c.segment;
+          ws4.getCell(r4, 3).value = c.orderCount;
+          ws4.getCell(r4, 4).value = c.totalPortions;
+          ws4.getCell(r4, 5).value = c.totalSpend;
+          styleRow(ws4, r4, 5, idx % 2 === 1);
+          [3, 4].forEach((col) => { ws4.getCell(r4, col).alignment = { vertical: "middle", horizontal: "right" }; ws4.getCell(r4, col).numFmt = FMT_INT; });
+          ws4.getCell(r4, 5).alignment = { vertical: "middle", horizontal: "right" };
+          ws4.getCell(r4, 5).numFmt = FMT_RP;
+          r4 += 1;
+        });
+      }
+      ws4.views = [{ state: "frozen", ySplit: 2 }];
+      autoFitCols(ws4, 15, 34);
+
+      // =========================================================================
+      // SHEET 5: Stok & Mutasi Barang
+      // =========================================================================
+      const ws5 = wb.addWorksheet("Stok & Mutasi Barang");
+      applyBanner(ws5, `KONDISI STOK & PERGERAKAN BARANG — ${merchant.shopName.toUpperCase()}`, subInfo, 5);
+
+      let r5 = 4;
+      ws5.getCell(r5, 1).value = "1. KONDISI STOK MENU SAAT INI";
+      ws5.getCell(r5, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r5 += 1;
+      ["Nama Menu", "Kategori", "Harga", "Sisa Stok", "Status Stok"].forEach((h, i) => {
+        ws5.getCell(r5, i + 1).value = h;
+      });
+      styleHeader(ws5, r5, 5);
+      r5 += 1;
+      if (ds.stockList.length === 0) {
+        ws5.mergeCells(r5, 1, r5, 5);
+        ws5.getCell(r5, 1).value = "Belum ada menu terdaftar di stand ini.";
+        styleRow(ws5, r5, 5, false);
+        ws5.getCell(r5, 1).alignment = { vertical: "middle", horizontal: "center" };
+        r5 += 1;
+      } else {
+        ds.stockList.forEach((s, idx) => {
+          ws5.getCell(r5, 1).value = s.name;
+          ws5.getCell(r5, 2).value = s.category;
+          ws5.getCell(r5, 3).value = s.price;
+          ws5.getCell(r5, 4).value = s.stock;
+          ws5.getCell(r5, 5).value = s.stockStatus;
+          styleRow(ws5, r5, 5, idx % 2 === 1);
+          ws5.getCell(r5, 3).alignment = { vertical: "middle", horizontal: "right" };
+          ws5.getCell(r5, 3).numFmt = FMT_RP;
+          ws5.getCell(r5, 4).alignment = { vertical: "middle", horizontal: "right" };
+          ws5.getCell(r5, 4).numFmt = FMT_INT;
+          ws5.getCell(r5, 5).alignment = { vertical: "middle", horizontal: "center" };
+          r5 += 1;
+        });
+      }
+
+      r5 += 2;
+      ws5.getCell(r5, 1).value = "2. CATATAN PERGERAKAN STOK STAND (PERIODE TERPILIH)";
+      ws5.getCell(r5, 1).font = { name: "Calibri", size: 11, bold: true, color: { argb: CLR.emeraldDark } };
+      r5 += 1;
+      ["Waktu", "Nama Menu", "Jenis Aktivitas", "Jumlah Perubahan"].forEach((h, i) => {
+        ws5.getCell(r5, i + 1).value = h;
+      });
+      styleHeader(ws5, r5, 4);
+      r5 += 1;
+      if (merchantStockMoves.length === 0) {
+        ws5.mergeCells(r5, 1, r5, 4);
+        ws5.getCell(r5, 1).value = "Belum ada catatan pergerakan stok pada periode ini.";
+        styleRow(ws5, r5, 4, false);
+        ws5.getCell(r5, 1).alignment = { vertical: "middle", horizontal: "center" };
+      } else {
+        merchantStockMoves.forEach((mv, idx) => {
+          ws5.getCell(r5, 1).value = mv.waktu;
+          ws5.getCell(r5, 2).value = mv.menuName;
+          ws5.getCell(r5, 3).value = mv.aktivitas;
+          ws5.getCell(r5, 4).value = mv.delta;
+          styleRow(ws5, r5, 4, idx % 2 === 1);
+          ws5.getCell(r5, 4).alignment = { vertical: "middle", horizontal: "right" };
+          ws5.getCell(r5, 4).numFmt = "+#,##0;-#,##0;0";
+          r5 += 1;
+        });
+      }
+      ws5.views = [{ state: "frozen", ySplit: 2 }];
+      autoFitCols(ws5, 14, 36);
+
+      // =========================================================================
+      // SHEET 6: Pesanan Ditolak (Rinci per Produk + NPM + Merge per Transaksi)
+      // =========================================================================
+      const ws6 = wb.addWorksheet("Pesanan Ditolak");
+      const s6Headers = [
+        "Kode Pesanan",
+        "Waktu Pesan",
+        "Jam Ambil",
+        "Nama Pembeli",
+        "Kategori Pembeli",
+        "NPM",
+        "Nama Produk Ditolak",
+        "Qty",
         "Harga Satuan (Rp)",
-        "Subtotal (Rp)",
-        "Status"
-      ],
-      ...txDetailRows
-    ];
-    const wsTx = XLSX.utils.aoa_to_sheet(txAoa);
-    wsTx["!cols"] = [
-      { wch: 18 },
-      { wch: 22 },
-      { wch: 22 },
-      { wch: 15 },
-      { wch: 12 },
-      { wch: 16 },
-      { wch: 30 },
-      { wch: 15 },
-      { wch: 8 },
-      { wch: 18 },
-      { wch: 18 },
-      { wch: 20 }
-    ];
-    XLSX.utils.book_append_sheet(wb, wsTx, "Riwayat Transaksi");
+        "Subtotal Item (Rp)",
+        "Total Pengembalian Transaksi (Rp)",
+        "Alasan Penolakan"
+      ];
+      applyBanner(ws6, `REKAP PESANAN DITOLAK — ${merchant.shopName.toUpperCase()}`, subInfo, s6Headers.length);
+      const s6HeadRow = 4;
+      s6Headers.forEach((h, i) => { ws6.getCell(s6HeadRow, i + 1).value = h; });
+      styleHeader(ws6, s6HeadRow, s6Headers.length);
 
-    // Sheet 2: Rekap Omzet (ROLLUP & Peringkat Menu)
-    const rekapAoa = [
-      [`REKAP OMZET & MENU TERLARIS — ${merchant.shopName} (${merchantShopType})`],
-      [`Periode: ${periodSpec.fullLabel}`],
-      [`Tanggal Cetak: ${printedAt}`],
-      [],
-      [`REKAP OMZET ${periodSpec.periodTitle.toUpperCase()} (ROLLUP)`],
-      ["Tanggal", "Jumlah Pesanan", "Subtotal Omzet (Rp)"],
-      ...rollupEntries.map(([tgl, info]) => [tgl, Number(info.count) || 0, Number(info.sum) || 0]),
-      [`Total ${periodSpec.periodTitle} (ROLLUP)`, Number(grandCount) || 0, Number(grandTotal) || 0],
-      [],
-      ["PERINGKAT MENU TERLARIS (RANK)"],
-      ["Peringkat", "Nama Menu", "Kategori Menu", "Jumlah Terjual (Porsi)"],
-      ...(rankedMenus.length > 0
-        ? rankedMenus.map(([name, qty], idx) => [
-            idx + 1,
-            name,
-            resolveMenuNameCategory(name),
-            Number(qty) || 0
-          ])
-        : [["-", "Belum ada data penjualan menu", "-", 0]])
-    ];
-    const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
-    wsRekap["!cols"] = [{ wch: 28 }, { wch: 28 }, { wch: 18 }, { wch: 24 }];
-    XLSX.utils.book_append_sheet(wb, wsRekap, "Rekap Omzet");
+      let r6 = s6HeadRow + 1;
+      if (ds.rejectedOrders.length === 0) {
+        ws6.mergeCells(r6, 1, r6, s6Headers.length);
+        ws6.getCell(r6, 1).value = "Tidak ada pesanan ditolak pada periode ini.";
+        styleRow(ws6, r6, s6Headers.length, false);
+        ws6.getCell(r6, 1).alignment = { vertical: "middle", horizontal: "center" };
+      } else {
+        let totalRejectedQty = 0;
+        let totalRejectedSubtotal = 0;
+        let totalRejectedRefund = 0;
+        const mergeCols = [1, 2, 3, 4, 5, 6, 11, 12];
 
-    // Sheet 3: Ringkasan Penjualan per Kategori (Foods, Drinks, Dessert, Snack — Anti-NaN)
-    const catTotalQty = categorySummaryRows.reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
-    const catTotalRev = categorySummaryRows.reduce((acc, r) => acc + (Number(r.revenue) || 0), 0);
-    const catAoa = [
-      [`RINGKASAN PENJUALAN PER KATEGORI — ${merchant.shopName}`],
-      [`Jenis Stand: ${merchantShopType} | Periode: ${periodSpec.fullLabel}`],
-      [`Tanggal Cetak: ${printedAt}`],
-      [],
-      ["Kategori Menu", "Total Qty Terjual (Pcs)", "Total Omzet (Rp)"],
-      ...categorySummaryRows.map((row) => [row.category, Number(row.qty) || 0, Number(row.revenue) || 0]),
-      ["TOTAL KESELURUHAN", catTotalQty, catTotalRev]
-    ];
-    const wsCat = XLSX.utils.aoa_to_sheet(catAoa);
-    wsCat["!cols"] = [{ wch: 22 }, { wch: 24 }, { wch: 22 }];
-    XLSX.utils.book_append_sheet(wb, wsCat, "Ringkasan per Kategori");
+        ds.rejectedOrders.forEach((o, groupIdx) => {
+          const cleanId = String(o.id || "-").trim().replace(/^#+/, "");
+          const createdAtStr = String(o.createdAt || "-").trim();
+          const pickupRaw = String(o.pickupTime || "-").trim();
+          const pickupDisplay = pickupRaw && pickupRaw !== "-" ? `${pickupRaw.replace(/\s*WIB$/i, "")} WIB` : "-";
+          const buyerName = String(o.buyerName || "Pembeli").trim();
+          const segLabel = mapMerchantBuyerSegmentLabel(o);
+          const npmVal = getOrderNpmValue(o) || "-";
+          const rejReason = String(o.rejectionReason || "Ditolak oleh pedagang").trim();
 
-    const filename = `Laporan_${safeShopName}_${periodSpec.fileTag}.xlsx`;
-    XLSX.writeFile(wb, filename);
-    showToast(`File Excel "${filename}" berhasil diunduh.`);
+          const rawItems =
+            Array.isArray(o.items) && o.items.length > 0
+              ? o.items
+              : [{ name: "Pesanan Stand", qty: 1, price: Math.max(0, Number(o.total) || 0) }];
+
+          const computedItemsSubtotal = rawItems.reduce(
+            (sum, it) => sum + Math.max(0, Number(it.qty) || 1) * Math.max(0, Number(it.price) || 0),
+            0
+          );
+          const orderRefundTotal = Math.max(0, Number(o.total) || computedItemsSubtotal);
+          totalRejectedRefund += orderRefundTotal;
+
+          const groupStartRow = r6;
+          const groupEndRow = r6 + rawItems.length - 1;
+          const isGroupZebra = groupIdx % 2 === 1;
+
+          rawItems.forEach((it, itemIdx) => {
+            const qty = Math.max(0, Number(it.qty) || 1);
+            const unitPrice = Math.max(0, Number(it.price) || 0);
+            const itemSubtotal = qty * unitPrice;
+            const prodName = String(it.name || "Menu");
+
+            totalRejectedQty += qty;
+            totalRejectedSubtotal += itemSubtotal;
+
+            if (itemIdx === 0) {
+              ws6.getCell(r6, 1).value = cleanId;
+              ws6.getCell(r6, 2).value = createdAtStr;
+              ws6.getCell(r6, 3).value = pickupDisplay;
+              ws6.getCell(r6, 4).value = buyerName;
+              ws6.getCell(r6, 5).value = segLabel;
+              ws6.getCell(r6, 6).value = npmVal;
+              ws6.getCell(r6, 11).value = orderRefundTotal;
+              ws6.getCell(r6, 12).value = rejReason;
+            }
+            ws6.getCell(r6, 7).value = prodName;
+            ws6.getCell(r6, 8).value = qty;
+            ws6.getCell(r6, 9).value = unitPrice;
+            ws6.getCell(r6, 10).value = itemSubtotal;
+
+            styleRow(ws6, r6, s6Headers.length, isGroupZebra);
+            ws6.getCell(r6, 1).font = { name: "Calibri", size: 10, bold: true, color: { argb: CLR.emeraldDark } };
+            ws6.getCell(r6, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+            ws6.getCell(r6, 2).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+            ws6.getCell(r6, 3).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            ws6.getCell(r6, 4).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+            ws6.getCell(r6, 5).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            ws6.getCell(r6, 6).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            ws6.getCell(r6, 7).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+            ws6.getCell(r6, 8).alignment = { vertical: "middle", horizontal: "right" };
+            ws6.getCell(r6, 8).numFmt = FMT_INT;
+            ws6.getCell(r6, 9).alignment = { vertical: "middle", horizontal: "right" };
+            ws6.getCell(r6, 9).numFmt = FMT_RP;
+            ws6.getCell(r6, 10).alignment = { vertical: "middle", horizontal: "right" };
+            ws6.getCell(r6, 10).numFmt = FMT_RP;
+            ws6.getCell(r6, 11).font = { name: "Calibri", size: 10, bold: true, color: { argb: "FF991B1B" } };
+            ws6.getCell(r6, 11).alignment = { vertical: "middle", horizontal: "right" };
+            ws6.getCell(r6, 11).numFmt = FMT_RP;
+            ws6.getCell(r6, 12).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+            r6 += 1;
+          });
+
+          if (rawItems.length > 1) {
+            mergeCols.forEach((colIdx) => {
+              ws6.mergeCells(groupStartRow, colIdx, groupEndRow, colIdx);
+              const topCell = ws6.getCell(groupStartRow, colIdx);
+              topCell.alignment = {
+                ...(topCell.alignment || {}),
+                vertical: "middle"
+              };
+            });
+          }
+
+          // Border bawah tegas pemisah antar grup transaksi
+          for (let c = 1; c <= s6Headers.length; c++) {
+            const bCell = ws6.getCell(groupEndRow, c);
+            bCell.border = {
+              ...(bCell.border || thinBorder),
+              bottom: { style: "medium", color: { argb: CLR.emerald } }
+            };
+          }
+        });
+
+        // Baris TOTAL KESELURUHAN PENGEMBALIAN
+        ws6.mergeCells(r6, 1, r6, 7);
+        ws6.getCell(r6, 1).value = "TOTAL KESELURUHAN PENGEMBALIAN";
+        ws6.getCell(r6, 8).value = totalRejectedQty;
+        ws6.getCell(r6, 9).value = "";
+        ws6.getCell(r6, 10).value = totalRejectedSubtotal;
+        ws6.getCell(r6, 11).value = totalRejectedRefund;
+        ws6.getCell(r6, 12).value = "";
+        styleTotal(ws6, r6, s6Headers.length);
+        ws6.getCell(r6, 1).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(r6, 8).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(r6, 8).numFmt = FMT_INT;
+        ws6.getCell(r6, 10).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(r6, 10).numFmt = FMT_RP;
+        ws6.getCell(r6, 11).font = { name: "Calibri", size: 10.5, bold: true, color: { argb: "FF991B1B" } };
+        ws6.getCell(r6, 11).alignment = { vertical: "middle", horizontal: "right" };
+        ws6.getCell(r6, 11).numFmt = FMT_RP;
+        for (let c = 1; c <= s6Headers.length; c++) {
+          ws6.getCell(r6, c).border = {
+            top: { style: "medium", color: { argb: CLR.emerald } },
+            left: { style: "thin", color: { argb: CLR.border } },
+            bottom: { style: "double", color: { argb: CLR.emerald } },
+            right: { style: "thin", color: { argb: CLR.border } }
+          };
+        }
+      }
+      ws6.views = [{ state: "frozen", ySplit: s6HeadRow }];
+      autoFitCols(ws6, 13, 38);
+
+      // Unduh file .xlsx via Blob
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      });
+      const filename = `Laporan_Stand_${safeShopName}_${ds.periodSpec.fileTag}.xlsx`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1000);
+      showToast(`File Excel "${filename}" (6 Sheet) berhasil diunduh.`);
+    } catch (err) {
+      showToast("Gagal mengekspor laporan Excel: " + (err?.message || "gangguan tidak terduga"), "error");
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = origBtnTxt || "Unduh Excel (.xlsx)";
+      }
+    }
   }
 
   function populateMerchantProfileForm() {
