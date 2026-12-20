@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://www.google.com" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600..800,0..100,0..1&display=swap"
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Fraunces:ital,opsz,wght,SOFT,WONK@1,9..144,600..800,0..100,0..1&display=swap"
     rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet" />
   <script>
@@ -47,7 +48,7 @@
           var meta = document.getElementById("dynamic-theme-color");
           if (meta) meta.setAttribute("content", "#FFFFFF");
         }
-      } catch (_e) {}
+      } catch (_e) { }
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=20261219" />
@@ -208,7 +209,8 @@
             <span class="nav-label-mobile">Pemesanan</span>
             <span id="buyer-order-count" class="pill-count">0</span>
           </button>
-          <button type="button" id="btn-nav-faq" class="b-nav-item b-nav-faq-btn" aria-label="Buka FAQ (Pertanyaan Umum)">
+          <button type="button" id="btn-nav-faq" class="b-nav-item b-nav-faq-btn"
+            aria-label="Buka FAQ (Pertanyaan Umum)">
             FAQ
           </button>
           <button type="button" id="btn-open-cart-drawer" class="b-nav-cart-btn" aria-label="Buka Keranjang Saya"
@@ -237,11 +239,13 @@
                 <span class="hero-line-2"><span class="hero-accent-phrase">Tanpa Antre</span> Panjang.</span>
               </h1>
               <p class="hero-desc-mobile">
-                Pilih stand yang telah terdaftar di area Kantin Pusat, Kantin FP, atau Kantin Asrama. Bayar langsung lewat
+                Pilih stand yang telah terdaftar di area Kantin Pusat, Kantin FP, atau Kantin Asrama. Bayar langsung
+                lewat
                 <strong>QRIS Stand</strong>, unggah bukti transfer, dan konfirmasi ke WhatsApp.
               </p>
               <p class="hero-tagline-desktop">
-                <span class="tagline-brand"><span class="tagline-yupien">Yupien</span> <span class="tagline-click">Click</span></span>
+                <span class="tagline-brand"><span class="tagline-yupien">Yupien</span> <span
+                    class="tagline-click">Click</span></span>
                 <span class="tagline-solusi">solusinya</span>
               </p>
               <div class="hero-quick-stats">
@@ -285,7 +289,8 @@
 
               <div class="map-external-actions">
                 <a id="btn-open-gmaps" class="map-action-btn map-action-open"
-                  href="https://www.google.com/maps/search/?api=1&query=-7.3337,112.7883" target="_blank" rel="noopener">
+                  href="https://www.google.com/maps/search/?api=1&query=-7.3337,112.7883" target="_blank"
+                  rel="noopener">
                   Open in Maps &#8599;
                 </a>
                 <a id="btn-street-view" class="map-action-btn map-action-street"
@@ -310,7 +315,8 @@
           <div class="yupien-bg-stage" aria-hidden="true">
             <div class="yupien-bg-sticky">
               <div class="yupien-bg-tilt" id="yupienBgTilt">
-                <svg class="yupien-3d-svg" viewBox="0 0 920 400" xmlns="http://www.w3.org/2000/svg" role="presentation" focusable="false">
+                <svg class="yupien-3d-svg" viewBox="0 0 920 400" xmlns="http://www.w3.org/2000/svg" role="presentation"
+                  focusable="false">
                   <defs>
                     <!-- Palet pastel matte (doff) lembut yang menyatu dengan background putih -->
                     <linearGradient id="ycMattePeach" x1="15%" y1="0%" x2="85%" y2="100%">
@@ -329,11 +335,13 @@
                     </linearGradient>
 
                     <!-- Filter 3D Matte / Doff Clay (TANPA feSpecularLighting agar tidak glossy) -->
-                    <filter id="ycMatteClay3D" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+                    <filter id="ycMatteClay3D" x="-25%" y="-25%" width="150%" height="150%"
+                      color-interpolation-filters="sRGB">
                       <feGaussianBlur in="SourceAlpha" stdDeviation="6.5" result="heightMap" />
 
                       <!-- Pencahayaan diffuse lembut saja (no shiny highlight) -->
-                      <feDiffuseLighting in="heightMap" surfaceScale="9" diffuseConstant="1.05" lighting-color="#FFFFFF" result="rawDiffuse">
+                      <feDiffuseLighting in="heightMap" surfaceScale="9" diffuseConstant="1.05" lighting-color="#FFFFFF"
+                        result="rawDiffuse">
                         <feDistantLight id="ycSunLight" azimuth="225" elevation="56" />
                       </feDiffuseLighting>
 
@@ -376,10 +384,9 @@
                     </g>
 
                     <!-- Baris 1: YUPIEN (tiap huruf sedikit miring kiri/kanan organik, tetap terbaca) -->
-                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif"
-                       font-size="146" font-weight="700" text-anchor="middle"
-                       fill="url(#ycMattePeach)" stroke="url(#ycMattePeach)" stroke-width="6"
-                       stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif" font-size="146"
+                      font-weight="700" text-anchor="middle" fill="url(#ycMattePeach)" stroke="url(#ycMattePeach)"
+                      stroke-width="6" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
                       <text x="196" y="202" transform="rotate(-6 196 165)">Y</text>
                       <text x="284" y="194" transform="rotate(4 284 157)">U</text>
                       <text x="366" y="199" transform="rotate(-3.5 366 162)">P</text>
@@ -389,10 +396,9 @@
                     </g>
 
                     <!-- Baris 2: CLICK (tiap huruf sedikit miring kiri/kanan organik, rapat di bawah YUPIEN) -->
-                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif"
-                       font-size="136" font-weight="700" text-anchor="middle"
-                       fill="url(#ycMatteMint)" stroke="url(#ycMatteMint)" stroke-width="6"
-                       stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
+                    <g font-family="'Fredoka', 'Arial Rounded MT Bold', ui-rounded, sans-serif" font-size="136"
+                      font-weight="700" text-anchor="middle" fill="url(#ycMatteMint)" stroke="url(#ycMatteMint)"
+                      stroke-width="6" stroke-linejoin="round" stroke-linecap="round" paint-order="stroke fill">
                       <text x="296" y="302" transform="rotate(-4.5 296 266)">C</text>
                       <text x="374" y="297" transform="rotate(3.5 374 261)">L</text>
                       <text x="430" y="302" transform="rotate(-2.5 430 266)">I</text>
@@ -407,8 +413,10 @@
                     </g>
 
                     <!-- Ikon kursor 3D matte di bawah huruf I pada CLICK -->
-                    <path d="M 432 280 L 472 306 C 476 309 474 316 469 316 L 453 317 L 444 334 C 441 339 434 338 432 332 L 428 286 C 428 281 429 278 432 280 Z"
-                      fill="url(#ycMatteCursor)" stroke="url(#ycMatteCursor)" stroke-width="4" stroke-linejoin="round" />
+                    <path
+                      d="M 432 280 L 472 306 C 476 309 474 316 469 316 L 453 317 L 444 334 C 441 339 434 338 432 332 L 428 286 C 428 281 429 278 432 280 Z"
+                      fill="url(#ycMatteCursor)" stroke="url(#ycMatteCursor)" stroke-width="4"
+                      stroke-linejoin="round" />
                   </g>
                 </svg>
               </div>
@@ -418,100 +426,106 @@
           <div class="buyer-white-stage-content">
             <!-- Bar Pencarian & Daftar Stand -->
             <div id="stands-section" class="section-block">
-          <div class="section-head-row stands-head-row stands-head-glass">
-            <div class="stands-title-block">
-              <h2>Daftar Stand Kantin</h2>
-              <p>Menu akan tampil setelah pedagang mendaftarkan stand dan produk mereka</p>
-            </div>
-            <div class="search-filter-bar stands-filter-bar">
-              <input type="text" id="buyer-search-input" class="input-control"
-                placeholder="Cari nama stand atau makanan..." />
-              <select id="buyer-type-filter" class="input-control">
-                <option value="ALL">Semua Jenis Toko</option>
-                <option value="Makanan">Makanan</option>
-                <option value="Minuman">Minuman</option>
-                <option value="Makanan & minuman">Makanan & minuman</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="buyer-stand-grid" class="stand-cards-grid"></div>
-        </div>
-
-        <!-- FAQ (PERTANYAAN UMUM) — ACCORDION KAPSUL LIQUID GLASS -->
-        <section id="faq" class="terms-section" aria-label="FAQ (Pertanyaan Umum)">
-          <div class="terms-section-head">
-            <h3 class="terms-section-title">FAQ (Pertanyaan Umum)</h3>
-          </div>
-
-          <div class="terms-accordion" id="buyer-terms-accordion">
-            <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-1">
-                <span class="terms-capsule-title">Bagaimana cara pesan lewat YupienClick?</span>
-                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
-              </button>
-              <div id="faq-panel-1" class="terms-capsule-body" role="region">
-                <div class="terms-capsule-body-inner">
-                  <p class="faq-answer-text">Pilih stand yang berstatus <strong>Buka</strong>, tentukan menu dan jam ambil, isi nama, NPM (11 digit, isi jika kamu mahasiswa UPN), serta nomor WhatsApp aktif, lalu unggah bukti bayar QRIS dan kirim konfirmasi WhatsApp.</p>
+              <div class="section-head-row stands-head-row stands-head-glass">
+                <div class="stands-title-block">
+                  <h2>Daftar Stand Kantin</h2>
+                  <p>Menu akan tampil setelah pedagang mendaftarkan stand dan produk mereka</p>
+                </div>
+                <div class="search-filter-bar stands-filter-bar">
+                  <input type="text" id="buyer-search-input" class="input-control"
+                    placeholder="Cari nama stand atau makanan..." />
+                  <select id="buyer-type-filter" class="input-control">
+                    <option value="ALL">Semua Jenis Toko</option>
+                    <option value="Makanan">Makanan</option>
+                    <option value="Minuman">Minuman</option>
+                    <option value="Makanan & minuman">Makanan & minuman</option>
+                  </select>
                 </div>
               </div>
+
+              <div id="buyer-stand-grid" class="stand-cards-grid"></div>
             </div>
 
-            <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-2">
-                <span class="terms-capsule-title">Apakah ada biaya admin atau saldo mengendap di aplikasi?</span>
-                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
-              </button>
-              <div id="faq-panel-2" class="terms-capsule-body" role="region">
-                <div class="terms-capsule-body-inner">
-                  <p class="faq-answer-text">Tidak ada. Pembayaran dilakukan <em>cashless</em> lewat QRIS stand terkait dan dana langsung masuk ke pedagang tanpa ditampung aplikasi.</p>
+            <!-- FAQ (PERTANYAAN UMUM) — ACCORDION KAPSUL LIQUID GLASS -->
+            <section id="faq" class="terms-section" aria-label="FAQ (Pertanyaan Umum)">
+              <div class="terms-section-head">
+                <h3 class="terms-section-title">FAQ (Pertanyaan Umum)</h3>
+              </div>
+
+              <div class="terms-accordion" id="buyer-terms-accordion">
+                <div class="terms-capsule-item">
+                  <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-1">
+                    <span class="terms-capsule-title">Bagaimana cara pesan lewat YupienClick?</span>
+                    <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div id="faq-panel-1" class="terms-capsule-body" role="region">
+                    <div class="terms-capsule-body-inner">
+                      <p class="faq-answer-text">Pilih stand yang berstatus <strong>Buka</strong>, tentukan menu dan jam
+                        ambil, isi nama, NPM (11 digit, isi jika kamu mahasiswa UPN), serta nomor WhatsApp aktif, lalu
+                        unggah bukti bayar QRIS dan kirim konfirmasi WhatsApp.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="terms-capsule-item">
+                  <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-2">
+                    <span class="terms-capsule-title">Apakah ada biaya admin atau saldo mengendap di aplikasi?</span>
+                    <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div id="faq-panel-2" class="terms-capsule-body" role="region">
+                    <div class="terms-capsule-body-inner">
+                      <p class="faq-answer-text">Tidak ada. Pembayaran dilakukan <em>cashless</em> lewat QRIS stand
+                        terkait dan dana langsung masuk ke pedagang tanpa ditampung aplikasi.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="terms-capsule-item">
+                  <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-3">
+                    <span class="terms-capsule-title">Kenapa stok menu bisa berubah saat mau checkout?</span>
+                    <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div id="faq-panel-3" class="terms-capsule-body" role="region">
+                    <div class="terms-capsule-body-inner">
+                      <p class="faq-answer-text">Stok dipantau secara <em>real-time</em> agar tidak terjadi rebutan
+                        porsi; kalau stok habis di detik terakhir, pilih menu lain atau stand terdekat.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="terms-capsule-item">
+                  <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-4">
+                    <span class="terms-capsule-title">Bisa batalkan pesanan setelah transfer?</span>
+                    <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div id="faq-panel-4" class="terms-capsule-body" role="region">
+                    <div class="terms-capsule-body-inner">
+                      <p class="faq-answer-text">Pesanan yang sudah dibayar dan dikonfirmasi tidak bisa dibatalkan
+                        sepihak, kecuali ada kesepakatan langsung dengan pedagang terkait.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="terms-capsule-item">
+                  <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-5">
+                    <span class="terms-capsule-title">Pesanan sudah siap tapi saya telat ambil, bagaimana?</span>
+                    <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
+                  </button>
+                  <div id="faq-panel-5" class="terms-capsule-body" role="region">
+                    <div class="terms-capsule-body-inner">
+                      <p class="faq-answer-text">Segera kabari stand lewat WhatsApp yang tertera agar makanan tetap
+                        diamankan sesuai batas waktu penyimpanan masing-masing lapak.</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-3">
-                <span class="terms-capsule-title">Kenapa stok menu bisa berubah saat mau checkout?</span>
-                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
-              </button>
-              <div id="faq-panel-3" class="terms-capsule-body" role="region">
-                <div class="terms-capsule-body-inner">
-                  <p class="faq-answer-text">Stok dipantau secara <em>real-time</em> agar tidak terjadi rebutan porsi; kalau stok habis di detik terakhir, pilih menu lain atau stand terdekat.</p>
-                </div>
+              <div class="terms-minimal-footer">
+                <button type="button" id="btn-open-terms-modal" class="btn-terms-minimal-link">
+                  Baca Syarat &amp; Ketentuan
+                </button>
               </div>
-            </div>
-
-            <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-4">
-                <span class="terms-capsule-title">Bisa batalkan pesanan setelah transfer?</span>
-                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
-              </button>
-              <div id="faq-panel-4" class="terms-capsule-body" role="region">
-                <div class="terms-capsule-body-inner">
-                  <p class="faq-answer-text">Pesanan yang sudah dibayar dan dikonfirmasi tidak bisa dibatalkan sepihak, kecuali ada kesepakatan langsung dengan pedagang terkait.</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="terms-capsule-item">
-              <button type="button" class="terms-capsule-trigger" aria-expanded="false" aria-controls="faq-panel-5">
-                <span class="terms-capsule-title">Pesanan sudah siap tapi saya telat ambil, bagaimana?</span>
-                <span class="terms-capsule-arrow" aria-hidden="true">&#9662;</span>
-              </button>
-              <div id="faq-panel-5" class="terms-capsule-body" role="region">
-                <div class="terms-capsule-body-inner">
-                  <p class="faq-answer-text">Segera kabari stand lewat WhatsApp yang tertera agar makanan tetap diamankan sesuai batas waktu penyimpanan masing-masing lapak.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="terms-minimal-footer">
-            <button type="button" id="btn-open-terms-modal" class="btn-terms-minimal-link">
-              Baca Syarat &amp; Ketentuan
-            </button>
-          </div>
-        </section>
+            </section>
           </div>
         </div>
       </div>
@@ -582,15 +596,15 @@
                   </div>
                   <div id="npm-input-block" class="npm-input-block">
                     <input type="text" id="buyer-npm" class="input-control"
-                      placeholder="Opsional (kosongkan jika bukan mahasiswa)" inputmode="numeric"
-                      maxlength="11" />
+                      placeholder="Opsional (kosongkan jika bukan mahasiswa)" inputmode="numeric" maxlength="11" />
                     <small class="field-hint" id="npm-digit-counter">Pilih kategori pembeli terlebih dahulu.</small>
                   </div>
                   <small class="field-error" id="err-buyer-npm"></small>
                 </div>
 
                 <div class="form-group pickup-field-wrap" id="pickup-field-wrap">
-                  <label for="buyer-pickup" class="pickup-align-label">Jam Ambil (09.00–15.00 WIB) <span class="req">*</span></label>
+                  <label for="buyer-pickup" class="pickup-align-label">Jam Ambil (09.00–15.00 WIB) <span
+                      class="req">*</span></label>
                   <div class="pickup-input-shell" id="pickup-input-shell">
                     <input type="text" id="buyer-pickup" name="buyer-pickup" class="input-control pickup-text-input"
                       placeholder="Pilih jam ambil" readonly autocomplete="off" required />
@@ -706,13 +720,14 @@
         <div class="section-head-row orders-head-row">
           <div class="orders-head-info">
             <h2 class="orders-title-glass">Status Pesanan & Konfirmasi</h2>
-            <p>Masukkan <strong>No. WhatsApp Anda</strong> (opsional: Kode Pesanan) untuk memantau tahapan pesanan secara real-time.</p>
+            <p>Masukkan <strong>No. WhatsApp Anda</strong> (opsional: Kode Pesanan) untuk memantau tahapan pesanan
+              secara real-time.</p>
           </div>
           <div class="search-filter-bar orders-track-bar">
             <input type="tel" id="filter-order-wa" class="input-control" placeholder="No. WhatsApp (08xxxxxxxxxx)"
               inputmode="numeric" maxlength="14" />
             <input type="text" id="filter-order-code" class="input-control orders-code-input"
-              placeholder="Kode Pesanan (opsional, mis: ORD-...)" maxlength="24" />
+              placeholder="Kode Pesanan (opsional)" maxlength="24" />
             <button type="button" id="btn-track-orders" class="btn-primary btn-sm">Lacak</button>
           </div>
         </div>
@@ -870,8 +885,8 @@
         </div>
 
         <div class="auth-illustration-box">
-          <img src="ilustrasi.webp" alt="Ilustrasi Portal Tenant" class="auth-illus-img img-smooth-load" loading="lazy" decoding="async"
-            onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='ilustrasi.png';}" />
+          <img src="ilustrasi.webp" alt="Ilustrasi Portal Tenant" class="auth-illus-img img-smooth-load" loading="lazy"
+            decoding="async" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='ilustrasi.png';}" />
           <div class="illus-check-pill">
             <span>&#10003;</span> Data Pesanan Terisolasi Per Stand
           </div>
@@ -1028,7 +1043,8 @@
                   class="req">*</span></label>
               <input type="file" id="reg-qris-file" class="input-file-control"
                 accept="image/png, image/jpeg, image/webp" required />
-              <small class="field-hint">Format JPG/PNG/WEBP. Gambar dikompresi otomatis &amp; disimpan ke Storage.</small>
+              <small class="field-hint">Format JPG/PNG/WEBP. Gambar dikompresi otomatis &amp; disimpan ke
+                Storage.</small>
               <small class="field-error" id="err-reg-qris"></small>
             </div>
 
@@ -1403,8 +1419,8 @@
 
           <div class="topbar-right-info">
             <span id="topbar-date-label" class="topbar-date" aria-readonly="true"></span>
-            <button type="button" id="btn-merchant-sound-toggle" class="sound-pill-btn is-on"
-              aria-pressed="true" title="Aktifkan atau matikan suara notifikasi pesanan baru">
+            <button type="button" id="btn-merchant-sound-toggle" class="sound-pill-btn is-on" aria-pressed="true"
+              title="Aktifkan atau matikan suara notifikasi pesanan baru">
               <span class="sound-ico" aria-hidden="true">&#128276;</span>
               <span id="merchant-sound-toggle-text">Suara: Aktif</span>
             </button>
@@ -1475,7 +1491,8 @@
           </div>
           <div class="merchant-realtime-banner-actions">
             <button type="button" id="btn-realtime-open-orders" class="btn-primary btn-sm">Lihat Pesanan &rarr;</button>
-            <button type="button" id="btn-realtime-dismiss" class="btn-soft btn-sm" aria-label="Tutup notifikasi">&times;</button>
+            <button type="button" id="btn-realtime-dismiss" class="btn-soft btn-sm"
+              aria-label="Tutup notifikasi">&times;</button>
           </div>
         </div>
 
@@ -1524,7 +1541,8 @@
                 </div>
                 <span class="soft-chip">7 hari terakhir</span>
               </div>
-              <div id="weekly-bar-chart" class="bar-chart-area" aria-label="Grafik pendapatan 7 hari terakhir (WIB)"></div>
+              <div id="weekly-bar-chart" class="bar-chart-area" aria-label="Grafik pendapatan 7 hari terakhir (WIB)">
+              </div>
             </div>
 
             <div class="sage-highlight-card" id="merchant-onboarding-card">
@@ -1590,12 +1608,16 @@
             </div>
           </div>
 
-          <div class="orders-catalog-filter-bar" id="merchant-orders-catalog-filter" aria-label="Filter kategori dan menu pesanan">
-            <div class="orders-cat-chips-scroll" id="merchant-order-category-pills" role="tablist" aria-label="Filter kategori menu">
-              <button type="button" class="orders-cat-chip active" data-ocat="ALL" aria-selected="true">Semua Menu</button>
+          <div class="orders-catalog-filter-bar" id="merchant-orders-catalog-filter"
+            aria-label="Filter kategori dan menu pesanan">
+            <div class="orders-cat-chips-scroll" id="merchant-order-category-pills" role="tablist"
+              aria-label="Filter kategori menu">
+              <button type="button" class="orders-cat-chip active" data-ocat="ALL" aria-selected="true">Semua
+                Menu</button>
             </div>
             <div class="orders-menu-select-wrap">
-              <select id="merchant-order-menu-select" class="input-control orders-menu-select" aria-label="Filter berdasarkan menu spesifik">
+              <select id="merchant-order-menu-select" class="input-control orders-menu-select"
+                aria-label="Filter berdasarkan menu spesifik">
                 <option value="ALL">Semua Item Menu</option>
               </select>
             </div>
@@ -1610,7 +1632,8 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / KELOLA MENU &amp; STOK</span>
               <h2>Kelola Menu &amp; Kontrol Stok 1-Klik</h2>
-              <p>Atur stok langsung dengan tombol <strong>-5</strong>, <strong>+5</strong>, atau <strong>Habis</strong>, atau tambah menu baru secara cepat.</p>
+              <p>Atur stok langsung dengan tombol <strong>-5</strong>, <strong>+5</strong>, atau <strong>Habis</strong>,
+                atau tambah menu baru secara cepat.</p>
             </div>
             <div class="menu-header-actions">
               <button type="button" id="btn-open-menu-modal" class="btn-primary btn-sm">
@@ -1677,7 +1700,8 @@
             <div>
               <span class="breadcrumb-tiny">TENANT / RIWAYAT &amp; ANALITIK</span>
               <h2>Laporan Penjualan &amp; Ekspor Arsip</h2>
-              <p id="merchant-history-period-label">Ringkasan omzet khusus stand Anda (OLAP ROLLUP), peringkat menu terlaris, dan ekspor data.</p>
+              <p id="merchant-history-period-label">Ringkasan omzet khusus stand Anda (OLAP ROLLUP), peringkat menu
+                terlaris, dan ekspor data.</p>
             </div>
             <div class="export-btn-group">
               <button type="button" id="btn-export-pdf" class="btn-primary btn-sm">
@@ -1697,7 +1721,8 @@
             <div class="olap-range-controls">
               <div class="olap-days-pills" role="tablist" aria-label="Rentang hari OLAP">
                 <button type="button" class="olap-days-btn" data-olap-days="7" aria-selected="false">7 Hari</button>
-                <button type="button" class="olap-days-btn active" data-olap-days="30" aria-selected="true">30 Hari</button>
+                <button type="button" class="olap-days-btn active" data-olap-days="30" aria-selected="true">30
+                  Hari</button>
                 <button type="button" class="olap-days-btn" data-olap-days="90" aria-selected="false">90 Hari</button>
               </div>
               <button type="button" id="btn-refresh-olap" class="btn-soft btn-sm" title="Muat ulang analitik OLAP">
@@ -1758,13 +1783,15 @@
           <div class="olap-two-col" style="margin-top: 20px;">
             <div class="white-panel-card">
               <h3>Jam Ambil Tersibuk (Peak Hours)</h3>
-              <p class="muted-sub" style="margin-bottom: 12px;">Distribusi kepadatan pesanan berdasarkan slot jam pengambilan.</p>
+              <p class="muted-sub" style="margin-bottom: 12px;">Distribusi kepadatan pesanan berdasarkan slot jam
+                pengambilan.</p>
               <div id="olap-peak-hours-list" class="olap-bars-stack"></div>
             </div>
 
             <div class="white-panel-card">
               <h3>Segmen Pembeli</h3>
-              <p class="muted-sub" style="margin-bottom: 12px;">Perbandingan pesanan dari Mahasiswa UPN, Dosen / Tendik, dan Umum.</p>
+              <p class="muted-sub" style="margin-bottom: 12px;">Perbandingan pesanan dari Mahasiswa UPN, Dosen / Tendik,
+                dan Umum.</p>
               <div id="olap-segments-list" class="olap-bars-stack"></div>
             </div>
           </div>
@@ -1824,12 +1851,17 @@
             </div>
           </details>
 
-          <div class="white-panel-card merchant-period-bar" style="margin-top: 20px;" aria-label="Filter Periode Riwayat & Ekspor Stand">
+          <div class="white-panel-card merchant-period-bar" style="margin-top: 20px;"
+            aria-label="Filter Periode Riwayat & Ekspor Stand">
             <div class="merchant-period-pills" role="tablist" aria-label="Pilih periode laporan">
-              <button type="button" class="merchant-period-btn" data-mperiod="daily" aria-selected="false">Harian</button>
-              <button type="button" class="merchant-period-btn" data-mperiod="weekly" aria-selected="false">Mingguan</button>
-              <button type="button" class="merchant-period-btn" data-mperiod="monthly" aria-selected="false">Bulanan</button>
-              <button type="button" class="merchant-period-btn active" data-mperiod="all" aria-selected="true">Semua</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="daily"
+                aria-selected="false">Harian</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="weekly"
+                aria-selected="false">Mingguan</button>
+              <button type="button" class="merchant-period-btn" data-mperiod="monthly"
+                aria-selected="false">Bulanan</button>
+              <button type="button" class="merchant-period-btn active" data-mperiod="all"
+                aria-selected="true">Semua</button>
             </div>
             <div class="merchant-period-date-controls">
               <input type="date" id="merchant-history-date" class="input-control merchant-date-input"
@@ -1947,7 +1979,8 @@
                   </div>
 
                   <div class="profile-form-actions">
-                    <button type="button" id="btn-goto-change-password" class="btn-profile-outline">Ubah Password</button>
+                    <button type="button" id="btn-goto-change-password" class="btn-profile-outline">Ubah
+                      Password</button>
                   </div>
                 </div>
               </details>
@@ -1959,7 +1992,8 @@
 
               <div class="media-upload-stack">
                 <div class="media-slot-card">
-                  <img id="prev-prof-owner" src="" alt="Foto Pedagang" class="media-thumb" loading="lazy" decoding="async" />
+                  <img id="prev-prof-owner" src="" alt="Foto Pedagang" class="media-thumb" loading="lazy"
+                    decoding="async" />
                   <div class="media-slot-info">
                     <strong>Foto Pedagang</strong>
                     <small>JPG/PNG/WEBP (kompresi otomatis)</small>
@@ -1977,7 +2011,8 @@
                 </div>
 
                 <div class="media-slot-card">
-                  <img id="prev-prof-qris" src="" alt="QRIS Stand" class="media-thumb" loading="lazy" decoding="async" />
+                  <img id="prev-prof-qris" src="" alt="QRIS Stand" class="media-thumb" loading="lazy"
+                    decoding="async" />
                   <div class="media-slot-info">
                     <strong>QRIS Pembayaran Stand</strong>
                     <small>JPG/PNG/WEBP (kompresi otomatis)</small>
@@ -2018,9 +2053,10 @@
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                         <circle cx="12" cy="12" r="3"></circle>
                       </svg>
-                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94">
+                        </path>
                         <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
                         <line x1="1" y1="1" x2="23" y2="23"></line>
                       </svg>
@@ -2041,9 +2077,10 @@
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                         <circle cx="12" cy="12" r="3"></circle>
                       </svg>
-                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94">
+                        </path>
                         <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
                         <line x1="1" y1="1" x2="23" y2="23"></line>
                       </svg>
@@ -2064,9 +2101,10 @@
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                         <circle cx="12" cy="12" r="3"></circle>
                       </svg>
-                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                      <svg class="icon-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94">
+                        </path>
                         <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
                         <line x1="1" y1="1" x2="23" y2="23"></line>
                       </svg>
@@ -2114,7 +2152,8 @@
           <span class="eyebrow-badge">KELOLA ETALASE STAND</span>
           <h3 id="menu-form-title">Tambah Menu Baru</h3>
         </div>
-        <button type="button" id="btn-close-menu-modal" class="btn-icon-close" aria-label="Tutup form menu">&times;</button>
+        <button type="button" id="btn-close-menu-modal" class="btn-icon-close"
+          aria-label="Tutup form menu">&times;</button>
       </div>
       <div class="modal-body">
         <form id="form-merchant-menu" novalidate autocomplete="off">
@@ -2123,8 +2162,8 @@
 
           <div class="form-group">
             <label for="menu-name">Nama Menu <span class="req">*</span></label>
-            <input type="text" id="menu-name" class="input-control"
-              placeholder="Contoh: Nasi Goreng / Es Teh" maxlength="60" required />
+            <input type="text" id="menu-name" class="input-control" placeholder="Contoh: Nasi Goreng / Es Teh"
+              maxlength="60" required />
             <small class="field-error" id="err-menu-name"></small>
           </div>
 
@@ -2132,10 +2171,14 @@
             <div class="form-group">
               <label>Kategori <span class="req">*</span></label>
               <div class="menu-cat-toggle" role="radiogroup" aria-label="Pilih kategori menu">
-                <button type="button" class="menu-cat-pill active" data-mcat="Makanan" role="radio" aria-checked="true">Makanan</button>
-                <button type="button" class="menu-cat-pill" data-mcat="Minuman" role="radio" aria-checked="false">Minuman</button>
-                <button type="button" class="menu-cat-pill" data-mcat="Snack" role="radio" aria-checked="false">Snack</button>
-                <button type="button" class="menu-cat-pill" data-mcat="Paket / Lainnya" role="radio" aria-checked="false">Paket / Lainnya</button>
+                <button type="button" class="menu-cat-pill active" data-mcat="Makanan" role="radio"
+                  aria-checked="true">Makanan</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Minuman" role="radio"
+                  aria-checked="false">Minuman</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Snack" role="radio"
+                  aria-checked="false">Snack</button>
+                <button type="button" class="menu-cat-pill" data-mcat="Paket / Lainnya" role="radio"
+                  aria-checked="false">Paket / Lainnya</button>
               </div>
               <small class="field-error" id="err-menu-category"></small>
             </div>
@@ -2151,10 +2194,12 @@
           <div class="form-row-2">
             <div class="form-group">
               <label for="menu-stock">Stok Awal <span class="req">*</span></label>
-              <input type="number" id="menu-stock" class="input-control" value="20" min="0" inputmode="numeric" required />
+              <input type="number" id="menu-stock" class="input-control" value="20" min="0" inputmode="numeric"
+                required />
               <div class="menu-quick-chips">
                 <button type="button" class="menu-num-chip" data-chip-target="menu-stock" data-chip-val="10">10</button>
-                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-stock" data-chip-val="20">20</button>
+                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-stock"
+                  data-chip-val="20">20</button>
                 <button type="button" class="menu-num-chip" data-chip-target="menu-stock" data-chip-val="50">50</button>
               </div>
               <small class="field-error" id="err-menu-stock"></small>
@@ -2162,11 +2207,15 @@
 
             <div class="form-group">
               <label for="menu-max-order">Maks. Pesan <span class="req">*</span></label>
-              <input type="number" id="menu-max-order" class="input-control" value="5" min="1" inputmode="numeric" required />
+              <input type="number" id="menu-max-order" class="input-control" value="5" min="1" inputmode="numeric"
+                required />
               <div class="menu-quick-chips">
-                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order" data-chip-val="3">3</button>
-                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-max-order" data-chip-val="5">5</button>
-                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order" data-chip-val="10">10</button>
+                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order"
+                  data-chip-val="3">3</button>
+                <button type="button" class="menu-num-chip is-selected" data-chip-target="menu-max-order"
+                  data-chip-val="5">5</button>
+                <button type="button" class="menu-num-chip" data-chip-target="menu-max-order"
+                  data-chip-val="10">10</button>
               </div>
               <small class="field-error" id="err-menu-max"></small>
             </div>
@@ -2218,7 +2267,8 @@
           <span class="eyebrow-badge">TOLAK PESANAN &bull; AUTO-RESTOCK</span>
           <h3 id="reject-modal-title">Tolak Pesanan</h3>
         </div>
-        <button type="button" id="btn-close-reject-modal" class="btn-icon-close" aria-label="Tutup modal tolak">&times;</button>
+        <button type="button" id="btn-close-reject-modal" class="btn-icon-close"
+          aria-label="Tutup modal tolak">&times;</button>
       </div>
       <form id="form-merchant-reject" class="modal-body" novalidate>
         <input type="hidden" id="reject-order-id" value="" />
@@ -2230,7 +2280,8 @@
           <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Stok / bahan habis">
             Stok / bahan habis &rarr;
           </button>
-          <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Bukti transfer QRIS tidak valid">
+          <button type="button" class="reject-reason-chip reject-instant-btn"
+            data-reason="Bukti transfer QRIS tidak valid">
             Bukti transfer QRIS tidak valid &rarr;
           </button>
           <button type="button" class="reject-reason-chip reject-instant-btn" data-reason="Stand tutup lebih awal">
@@ -2489,7 +2540,8 @@
               <div class="admin-merchants-pills-row">
                 <span class="admin-inline-stat-pill is-open">
                   <span class="admin-pill-dot" aria-hidden="true"></span>
-                  Stand Buka: <strong id="admin-stat-open-stands">0</strong> / <strong id="admin-stat-total-stands">0</strong>
+                  Stand Buka: <strong id="admin-stat-open-stands">0</strong> / <strong
+                    id="admin-stat-total-stands">0</strong>
                 </span>
                 <span class="admin-inline-stat-pill is-qris">
                   QRIS Valid: <strong id="admin-stat-valid-qris">0</strong>
@@ -2500,7 +2552,8 @@
                 <input type="search" id="admin-search-merchant" class="input-control admin-search-wide"
                   placeholder="Cari stand, pemilik, lapak, email..." />
                 <div class="admin-select-wrap">
-                  <select id="admin-filter-status" class="input-control admin-filter-select" aria-label="Filter status stand">
+                  <select id="admin-filter-status" class="input-control admin-filter-select"
+                    aria-label="Filter status stand">
                     <option value="ALL">Semua Stand</option>
                     <option value="OPEN">Status: Buka</option>
                     <option value="CLOSED">Status: Tutup</option>
@@ -2559,7 +2612,8 @@
             </section>
 
             <section class="admin-panel-card admin-customer-card">
-              <p id="admin-customer-count-label" class="admin-customers-count">Riwayat pesanan pelanggan tersinkronisasi dari public.orders</p>
+              <p id="admin-customer-count-label" class="admin-customers-count">Riwayat pesanan pelanggan tersinkronisasi
+                dari public.orders</p>
               <div id="admin-customer-history-container" aria-live="polite"></div>
             </section>
           </div>
@@ -2630,8 +2684,10 @@
               <article class="admin-panel-card admin-olap-card-wide">
                 <div class="admin-panel-card-head">
                   <div>
-                    <h4>Live OLAP <code>ROLLUP</code> &amp; <code>GROUPING()</code> (<code>v_olap_rollup_area_stand</code>)</h4>
-                    <p>Agregasi hierarkis langsung dari Data Warehouse Supabase: Detail Stand &rarr; Subtotal Area &rarr; Grand Total</p>
+                    <h4>Live OLAP <code>ROLLUP</code> &amp; <code>GROUPING()</code>
+                      (<code>v_olap_rollup_area_stand</code>)</h4>
+                    <p>Agregasi hierarkis langsung dari Data Warehouse Supabase: Detail Stand &rarr; Subtotal Area
+                      &rarr; Grand Total</p>
                   </div>
                   <span id="admin-olap-rollup-badge" class="admin-order-count-pill">Memuat...</span>
                 </div>
@@ -2643,7 +2699,8 @@
                 <div class="admin-panel-card-head">
                   <div>
                     <h4>Live Tren Harian Window Function (<code>v_olap_tren_harian_window</code>)</h4>
-                    <p>Omzet harian, kumulatif (<code>SUM OVER</code>), selisih harian (<code>LAG</code>), &amp; peringkat hari teramai (<code>RANK</code>)</p>
+                    <p>Omzet harian, kumulatif (<code>SUM OVER</code>), selisih harian (<code>LAG</code>), &amp;
+                      peringkat hari teramai (<code>RANK</code>)</p>
                   </div>
                   <div class="admin-olap-head-badges">
                     <span class="admin-cuboid-pill">Cuboid Bulanan: <code>mv_olap_omzet_stand_bulanan</code></span>
@@ -2675,7 +2732,10 @@
                   <div class="admin-xml-export-copy">
                     <span class="admin-xml-eyebrow">Bab 12 &bull; ORDBMS &amp; SQL/XML</span>
                     <h4>Ekspor Katalog Stand &amp; Menu XML (<code>fn_export_katalog_xml</code>)</h4>
-                    <p>Membangkitkan 1 dokumen XML valid berakar tunggal (<code>XMLELEMENT</code>, <code>XMLATTRIBUTES</code>, <code>XMLFOREST</code>, <code>XMLAGG</code>) langsung dari database Supabase.</p>
+                    <p>Membangkitkan 1 dokumen XML valid berakar tunggal (<code>XMLELEMENT</code>,
+                      <code>XMLATTRIBUTES</code>, <code>XMLFOREST</code>, <code>XMLAGG</code>) langsung dari database
+                      Supabase.
+                    </p>
                   </div>
                   <button type="button" id="btn-admin-export-xml" class="btn-admin-export-xml">
                     &darr; Unduh Katalog XML (.xml)
@@ -2688,7 +2748,8 @@
                 <div class="admin-panel-card-head">
                   <div>
                     <h4>Audit Mutasi Stok ACID (<code>stock_logs</code>)</h4>
-                    <p>Menampilkan 30 catatan mutasi stok terbaru (Checkout ACID, Auto-Restock, &amp; Penyesuaian Pedagang)</p>
+                    <p>Menampilkan 30 catatan mutasi stok terbaru (Checkout ACID, Auto-Restock, &amp; Penyesuaian
+                      Pedagang)</p>
                   </div>
                   <span id="admin-audit-stock-badge" class="admin-order-count-pill">0 Log</span>
                 </div>
@@ -2712,7 +2773,8 @@
                 <div class="admin-panel-card-head">
                   <div>
                     <h4>Kepatuhan Keamanan Berlapis &amp; Indeks B-Tree (Bab 6, 7 &amp; 14)</h4>
-                    <p>Verifikasi langsung Row Level Security pada skema <code>public</code>, kontrol keamanan berlapis, dan 3 indeks performa B-Tree</p>
+                    <p>Verifikasi langsung Row Level Security pada skema <code>public</code>, kontrol keamanan berlapis,
+                      dan 3 indeks performa B-Tree</p>
                   </div>
                   <span id="admin-audit-rls-count-badge" class="admin-order-count-pill">Memuat...</span>
                 </div>
@@ -2726,21 +2788,28 @@
                         <strong>PIN Admin Hash Bcrypt</strong>
                         <span class="admin-rls-badge is-active">Aktif</span>
                       </div>
-                      <p>Verifikasi server-side via <code>pgcrypto</code> (<code>crypt</code> + <code>gen_salt('bf')</code>) pada <code>admin_config.secret_hash</code>; nol PIN hardcoded di frontend.</p>
+                      <p>Verifikasi server-side via <code>pgcrypto</code> (<code>crypt</code> +
+                        <code>gen_salt('bf')</code>) pada <code>admin_config.secret_hash</code>; nol PIN hardcoded di
+                        frontend.
+                      </p>
                     </div>
                     <div class="admin-btree-card">
                       <div class="admin-btree-head">
                         <strong>Tabel Audit Append-Only</strong>
                         <span class="admin-rls-badge is-active">Aktif</span>
                       </div>
-                      <p><code>REVOKE UPDATE, DELETE</code> pada <code>stock_logs</code> &amp; <code>product_price_history</code> untuk <code>anon, authenticated</code> menjaga integritas jejak audit.</p>
+                      <p><code>REVOKE UPDATE, DELETE</code> pada <code>stock_logs</code> &amp;
+                        <code>product_price_history</code> untuk <code>anon, authenticated</code> menjaga integritas
+                        jejak audit.
+                      </p>
                     </div>
                     <div class="admin-btree-card">
                       <div class="admin-btree-head">
                         <strong>View Pembatas Kolom Publik</strong>
                         <span class="admin-rls-badge is-active">Aktif</span>
                       </div>
-                      <p><code>v_pesanan_publik_ringkas</code> memproyeksikan status pesanan publik tanpa mengekspos No. WA penuh, NPM, atau foto bukti bayar.</p>
+                      <p><code>v_pesanan_publik_ringkas</code> memproyeksikan status pesanan publik tanpa mengekspos No.
+                        WA penuh, NPM, atau foto bukti bayar.</p>
                     </div>
                   </div>
                 </div>
@@ -2753,21 +2822,24 @@
                         <code>idx_orders_merchant_created</code>
                         <span class="admin-rls-badge is-active">B-Tree Aktif</span>
                       </div>
-                      <p>Tabel <strong>public.orders</strong> (<code>merchant_id, created_at DESC</code>) — Mempercepat antrean pesanan terbaru per stand.</p>
+                      <p>Tabel <strong>public.orders</strong> (<code>merchant_id, created_at DESC</code>) — Mempercepat
+                        antrean pesanan terbaru per stand.</p>
                     </div>
                     <div class="admin-btree-card">
                       <div class="admin-btree-head">
                         <code>idx_orders_wa_code</code>
                         <span class="admin-rls-badge is-active">B-Tree Aktif</span>
                       </div>
-                      <p>Tabel <strong>public.orders</strong> (<code>wa, id</code>) — Mempercepat pelacakan pesanan pembeli via No. WhatsApp &amp; kode ORD.</p>
+                      <p>Tabel <strong>public.orders</strong> (<code>wa, id</code>) — Mempercepat pelacakan pesanan
+                        pembeli via No. WhatsApp &amp; kode ORD.</p>
                     </div>
                     <div class="admin-btree-card">
                       <div class="admin-btree-head">
                         <code>idx_products_merchant_id</code>
                         <span class="admin-rls-badge is-active">B-Tree Aktif</span>
                       </div>
-                      <p>Tabel <strong>public.products</strong> (<code>merchant_id</code>) — Mempercepat muat katalog menu aktif per stand.</p>
+                      <p>Tabel <strong>public.products</strong> (<code>merchant_id</code>) — Mempercepat muat katalog
+                        menu aktif per stand.</p>
                     </div>
                   </div>
                 </div>
@@ -2788,17 +2860,20 @@
           <span class="eyebrow-badge">KETENTUAN PENGGUNAAN</span>
           <h3 id="modal-buyer-terms-title">Syarat &amp; Ketentuan YupienClick</h3>
         </div>
-        <button type="button" id="btn-close-terms-modal" class="btn-icon-close" aria-label="Tutup modal Syarat dan Ketentuan">&times;</button>
+        <button type="button" id="btn-close-terms-modal" class="btn-icon-close"
+          aria-label="Tutup modal Syarat dan Ketentuan">&times;</button>
       </div>
       <div class="modal-body terms-modal-body">
         <ul class="terms-modal-list">
           <li>
             <strong>Peran Platform</strong>
-            <p>YupienClick berfungsi sebagai perantara katalog dan pre-order digital antara pembeli dan pedagang kantin UPN &ldquo;Veteran&rdquo; Jawa Timur.</p>
+            <p>YupienClick berfungsi sebagai perantara katalog dan pre-order digital antara pembeli dan pedagang kantin
+              UPN &ldquo;Veteran&rdquo; Jawa Timur.</p>
           </li>
           <li>
             <strong>Tanggung Jawab Produk</strong>
-            <p>Kualitas bahan, kebersihan, porsi, dan ketepatan penyajian sepenuhnya berada di bawah pedagang masing-masing stand.</p>
+            <p>Kualitas bahan, kebersihan, porsi, dan ketepatan penyajian sepenuhnya berada di bawah pedagang
+              masing-masing stand.</p>
           </li>
           <li>
             <strong>Pembayaran &amp; Verifikasi</strong>
@@ -2810,7 +2885,8 @@
           </li>
           <li>
             <strong>Larangan Penyalahgunaan</strong>
-            <p>Bukti transfer palsu, pesanan fiktif, atau upaya manipulasi antrean akan ditolak dan dapat dilaporkan ke pengelola kantin.</p>
+            <p>Bukti transfer palsu, pesanan fiktif, atau upaya manipulasi antrean akan ditolak dan dapat dilaporkan ke
+              pengelola kantin.</p>
           </li>
         </ul>
       </div>
@@ -2887,8 +2963,10 @@
     aria-modal="true" aria-labelledby="mod-header-title">
     <header class="mod-sticky-header">
       <button type="button" id="btn-mod-back" class="mod-back-btn" aria-label="Tutup detail pesanan">
-        <span class="mod-back-mobile"><span class="mod-back-arrow" aria-hidden="true">&larr;</span><span>Kembali</span></span>
-        <span class="mod-back-desktop"><span class="mod-back-arrow" aria-hidden="true">&times;</span><span>Tutup</span></span>
+        <span class="mod-back-mobile"><span class="mod-back-arrow"
+            aria-hidden="true">&larr;</span><span>Kembali</span></span>
+        <span class="mod-back-desktop"><span class="mod-back-arrow"
+            aria-hidden="true">&times;</span><span>Tutup</span></span>
       </button>
       <span id="mod-header-title" class="mod-header-title">Detail Pesanan</span>
       <div class="mod-header-id-group">
