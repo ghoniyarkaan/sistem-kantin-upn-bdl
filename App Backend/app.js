@@ -7820,7 +7820,7 @@
 
   function getMerchantHistoryFilterState() {
     const dateInput = document.getElementById("merchant-history-date");
-    const todayISO = getLocalDateKeyISO(new Date());
+    const todayISO = getWibDateKeyISO(new Date());
     if (dateInput && !dateInput.value) {
       dateInput.value = todayISO;
     }
@@ -10769,6 +10769,26 @@
     return `${y}-${m}-${day}`;
   }
 
+  function getWibDateKeyISO(dateInput = new Date()) {
+    const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+    if (Number.isNaN(d.getTime())) return "";
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(d);
+      const y = parts.find((p) => p.type === "year")?.value;
+      const m = parts.find((p) => p.type === "month")?.value;
+      const day = parts.find((p) => p.type === "day")?.value;
+      if (y && m && day) return `${y}-${m}-${day}`;
+    } catch (_err) {
+      // Fallback ke tanggal lokal browser
+    }
+    return getLocalDateKeyISO(d);
+  }
+
   function parseIndonesianDateKeyToISO(dateKeyStr) {
     if (!dateKeyStr || typeof dateKeyStr !== "string") return "";
     const parts = dateKeyStr.trim().split(/\s+/);
@@ -13074,13 +13094,12 @@
           items.length > 0
             ? items
             : [{ name: "Paket Pesanan Kantin", qty: 1, price: Number(ord.total) || 0 }];
-        const orderRev =
-          orderItems.reduce((acc, it) => acc + (Number(it.qty) || 0) * (Number(it.price) || 0), 0) ||
-          (Number(ord.total) || 0);
         const itemsSummaryLines = orderItems.map(
           (it) => `- ${Number(it.qty) || 1}x ${cleanPdfText(it.name || "Menu")}`
         );
-
+        const orderRev =
+          orderItems.reduce((acc, it) => acc + (Number(it.qty) || 0) * (Number(it.price) || 0), 0) ||
+          (Number(ord.total) || 0);
         const normStatus = normalizePdfOrderStatus(ord.status);
 
         return [
@@ -16878,12 +16897,8 @@
     });
     document.getElementById("btn-merchant-history-today")?.addEventListener("click", () => {
       const dateInput = document.getElementById("merchant-history-date");
-      if (dateInput) dateInput.value = getLocalDateKeyISO(new Date());
-      if (merchantHistoryPeriod === "all") {
-        setMerchantHistoryPeriod("daily");
-      } else {
-        renderMerchantHistoryAndOlap();
-      }
+      if (dateInput) dateInput.value = getWibDateKeyISO(new Date());
+      setMerchantHistoryPeriod("daily");
     });
 
     document.getElementById("form-merchant-profile")?.addEventListener("submit", handleSaveMerchantProfile);
