@@ -572,10 +572,17 @@
   const ADMIN_BYPASS_HOURS_KEY = "yupien_admin_bypass_hours";
   let latestCheckoutReceipt = null;
   let refreshPickupClockAvailability = null;
+  let adminBypassHoursInMemory = null;
+  let adminBypassHoursFetchPromise = null;
 
   function isAdminBypassHoursEnabled() {
+    if (typeof adminBypassHoursInMemory === "boolean") {
+      return adminBypassHoursInMemory;
+    }
     try {
-      return localStorage.getItem(ADMIN_BYPASS_HOURS_KEY) === "1";
+      const cached = localStorage.getItem(ADMIN_BYPASS_HOURS_KEY) === "1";
+      adminBypassHoursInMemory = cached;
+      return cached;
     } catch (_err) {
       return false;
     }
@@ -598,13 +605,14 @@
     }
     if (descEl) {
       descEl.textContent = enabled
-        ? "Akses dibuka oleh admin — seluruh slot jam ambil (09:00–15:00 WIB) dan checkout aktif kapan saja."
+        ? "Akses dibuka oleh admin — seluruh slot jam ambil (09:00–15:00 WIB) dan checkout aktif global di semua perangkat."
         : "Validasi normal aktif — slot jam ambil mengikuti waktu lokal WIB saat ini (09:00–15:00 WIB).";
     }
   }
 
-  function setAdminBypassHoursEnabled(enabled) {
+  function setAdminBypassHoursEnabled(enabled, options = {}) {
     const nextState = Boolean(enabled);
+    adminBypassHoursInMemory = nextState;
     try {
       if (nextState) {
         localStorage.setItem(ADMIN_BYPASS_HOURS_KEY, "1");
@@ -616,8 +624,81 @@
     }
     syncAdminBypassHoursControlUi();
     if (typeof refreshPickupClockAvailability === "function") {
-      refreshPickupClockAvailability(true);
+      refreshPickupClockAvailability(options.autoAdjust !== false);
     }
+  }
+
+  function parseBypassRpcBoolean(data) {
+    if (typeof data === "boolean") return data;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (typeof row === "boolean") return row;
+    if (row && typeof row === "object") {
+      if (typeof row.bypass_operational_hours === "boolean") return row.bypass_operational_hours;
+      if (typeof row.get_operational_hours_bypass === "boolean") return row.get_operational_hours_bypass;
+      if (typeof row.enabled === "boolean") return row.enabled;
+    }
+    return null;
+  }
+
+  async function fetchOperationalHoursBypassFromSupabase(options = {}) {
+    if (!db) return isAdminBypassHoursEnabled();
+    if (adminBypassHoursFetchPromise) return adminBypassHoursFetchPromise;
+
+    adminBypassHoursFetchPromise = (async () => {
+      try {
+        const { data, error } = await db.rpc("get_operational_hours_bypass");
+        if (error) {
+          return isAdminBypassHoursEnabled();
+        }
+        const parsed = parseBypassRpcBoolean(data);
+        if (typeof parsed === "boolean") {
+          setAdminBypassHoursEnabled(parsed, { autoAdjust: options.autoAdjust !== false });
+          return parsed;
+        }
+      } catch (_err) {
+        // Fallback aman ke cache lokal jika jaringan sedang offline
+      } finally {
+        adminBypassHoursFetchPromise = null;
+      }
+      return isAdminBypassHoursEnabled();
+    })();
+
+    return adminBypassHoursFetchPromise;
+  }
+
+  async function updateOperationalHoursBypassOnServer(nextEnabled) {
+    if (!db) {
+      throw new Error("Database Supabase belum terhubung.");
+    }
+    const token = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    if (!token) {
+      throw new Error("Sesi Admin tidak ditemukan. Silakan login kembali ke Panel Admin.");
+    }
+
+    const { data, error } = await db.rpc("set_operational_hours_bypass", {
+      p_token: token,
+      p_enabled: Boolean(nextEnabled)
+    });
+    if (error) {
+      throw new Error(error.message || "Gagal memperbarui pengaturan jam operasional di Supabase.");
+    }
+
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row !== "object" || !row.valid) {
+      throw new Error(row?.message || "Sesi Admin tidak valid atau telah berakhir.");
+    }
+
+    const confirmedEnabled = Boolean(row.enabled);
+    setAdminBypassHoursEnabled(confirmedEnabled, { autoAdjust: true });
+    return {
+      valid: true,
+      enabled: confirmedEnabled,
+      message:
+        row.message ||
+        (confirmedEnabled
+          ? "Checkout di luar jam operasional dibuka secara global."
+          : "Validasi jam operasional dikembalikan ke mode Normal.")
+    };
   }
 
   function getOrderNpmValue(orderOrIdentity) {
@@ -3332,6 +3413,7 @@
       if (typeof refreshPickupClockAvailability === "function") {
         refreshPickupClockAvailability(true);
       }
+      fetchOperationalHoursBypassFromSupabase({ autoAdjust: true });
       renderCheckoutSummary();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (tabName === "qris") {
@@ -8954,6 +9036,7 @@
       popover.setAttribute("aria-hidden", "false");
       clockBackdrop?.classList.add("is-open");
       clockBackdrop?.setAttribute("aria-hidden", "false");
+      fetchOperationalHoursBypassFromSupabase({ autoAdjust: true });
     }
 
     refreshPickupClockAvailability = (autoSelectNext = false) => {
@@ -9166,6 +9249,7 @@
       const isValid = await validateAdminSessionFromServer();
       if (isValid) {
         loadAdminPanelData();
+        fetchOperationalHoursBypassFromSupabase({ autoAdjust: false });
       }
     } else {
       const pinInput = document.getElementById("admin-pin-input");
@@ -9274,6 +9358,7 @@
         db.from("merchants").select("*").order("created_at", { ascending: false }),
         db.from("orders").select("*").order("created_at", { ascending: false })
       ]);
+      fetchOperationalHoursBypassFromSupabase({ autoAdjust: false });
 
       if (mRes.error) throw mRes.error;
       if (oRes.error) throw oRes.error;
@@ -14697,22 +14782,36 @@
     });
     document.getElementById("btn-admin-lock")?.addEventListener("click", lockAdminPanel);
     syncAdminBypassHoursControlUi();
-    document.getElementById("admin-toggle-bypass-hours")?.addEventListener("change", (evt) => {
-      const enabled = Boolean(evt.target.checked);
-      setAdminBypassHoursEnabled(enabled);
-      showToast(
-        enabled
-          ? "Checkout di luar jam operasional dibuka untuk uji coba (09:00–15:00 WIB)."
-          : "Validasi jam operasional dikembalikan ke mode Normal (09:00–15:00 WIB).",
-        enabled ? "warning" : "success"
-      );
+    document.getElementById("admin-toggle-bypass-hours")?.addEventListener("change", async (evt) => {
+      const toggleEl = evt.currentTarget;
+      const nextState = Boolean(toggleEl.checked);
+      const prevState = !nextState;
+      toggleEl.disabled = true;
+      try {
+        const res = await updateOperationalHoursBypassOnServer(nextState);
+        showToast(res.message, res.enabled ? "warning" : "success");
+      } catch (err) {
+        setAdminBypassHoursEnabled(prevState, { autoAdjust: false });
+        showToast(
+          `Gagal menyimpan status jam operasional ke Supabase: ${err?.message || "Periksa koneksi atau sesi Admin Anda."}`,
+          "error"
+        );
+      } finally {
+        toggleEl.disabled = false;
+      }
     });
     window.addEventListener("storage", (evt) => {
       if (evt.key === ADMIN_BYPASS_HOURS_KEY) {
+        adminBypassHoursInMemory = null;
         syncAdminBypassHoursControlUi();
         if (typeof refreshPickupClockAvailability === "function") {
           refreshPickupClockAvailability(true);
         }
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        fetchOperationalHoursBypassFromSupabase({ autoAdjust: true });
       }
     });
     document.getElementById("admin-search-merchant")?.addEventListener("input", renderAdminMerchantList);
@@ -15110,6 +15209,7 @@
     });
 
     initDesktopDigitalClock();
+    fetchOperationalHoursBypassFromSupabase({ autoAdjust: true });
 
     document.getElementById("form-buyer-checkout")?.addEventListener("submit", (e) => {
       e.preventDefault();
