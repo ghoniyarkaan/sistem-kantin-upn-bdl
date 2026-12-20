@@ -15710,6 +15710,40 @@
     }
   }
 
+  function initGlobalContentProtection() {
+    const ALLOW_SELECT_SELECTOR = 'input, textarea, [contenteditable="true"], .allow-select';
+
+    const isInsideAllowedElement = (node) => {
+      if (!node) return false;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      return Boolean(el && typeof el.closest === "function" && el.closest(ALLOW_SELECT_SELECTOR));
+    };
+
+    document.addEventListener("dragstart", (e) => {
+      const target = e.target;
+      const el = target && target.nodeType === 1 ? target : target?.parentElement;
+      if (el && typeof el.closest === "function" && el.closest("img, canvas, svg")) {
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("contextmenu", (e) => {
+      const target = e.target;
+      if (isInsideAllowedElement(target)) return;
+      const el = target && target.nodeType === 1 ? target : target?.parentElement;
+      if (el && typeof el.closest === "function" && el.closest("img, canvas")) {
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("copy", (e) => {
+      if (isInsideAllowedElement(e.target) || isInsideAllowedElement(document.activeElement)) {
+        return;
+      }
+      e.preventDefault();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
     const startupHash = (window.location.hash || "").toLowerCase();
     const isMerchantStartup = startupHash.startsWith("#pedagang");
@@ -15771,6 +15805,11 @@
     }
 
     initSmoothImageReveal(document);
+    try {
+      initGlobalContentProtection();
+    } catch (protErr) {
+      console.warn("[Content Protection Init Warning]", protErr);
+    }
     initBuyerHeaderFoodBalls();
     initPullToRefresh();
     try {

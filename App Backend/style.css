@@ -43,6 +43,65 @@ body {
   overflow-x: hidden;
 }
 
+/* Proteksi global anti-seleksi (anti-blok biru & anti-copy) — kompatibel Safari macOS/iOS */
+html,
+body,
+body * {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+::selection {
+  background: transparent;
+  color: inherit;
+}
+
+::-moz-selection {
+  background: transparent;
+  color: inherit;
+}
+
+img,
+svg,
+canvas {
+  -webkit-user-drag: none;
+}
+
+/* Whitelist aman agar form input, textarea, select & .allow-select tetap normal */
+input,
+textarea,
+select,
+[contenteditable="true"],
+.allow-select,
+.allow-select * {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+input::selection,
+textarea::selection,
+[contenteditable="true"]::selection,
+.allow-select::selection,
+.allow-select *::selection {
+  background: rgba(22, 63, 43, 0.22);
+  color: inherit;
+}
+
+input::-moz-selection,
+textarea::-moz-selection,
+[contenteditable="true"]::-moz-selection,
+.allow-select::-moz-selection,
+.allow-select *::-moz-selection {
+  background: rgba(22, 63, 43, 0.22);
+  color: inherit;
+}
+
 img {
   max-width: 100%;
   display: block;
@@ -14439,14 +14498,14 @@ body.drawer-open {
   border-top: none;
   box-shadow: none;
   background: #ffffff;
-  overflow-x: clip;
+  overflow: clip;
   isolation: isolate;
 }
 
 #buyer-tab-home .yupien-bg-stage {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -14479,6 +14538,13 @@ body.drawer-open {
   max-width: 92%;
   height: auto;
   opacity: 0.92;
+  filter: brightness(1) saturate(1) contrast(1);
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: center center;
+  transition:
+    opacity 800ms ease-in-out,
+    filter 800ms ease-in-out,
+    transform 800ms ease-in-out;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -14486,7 +14552,7 @@ body.drawer-open {
 
 #buyer-tab-home .buyer-white-stage-content {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   max-width: 1140px;
   margin: 0 auto;
 }
@@ -14553,5 +14619,206 @@ body.drawer-open {
   .orders-title-glass {
     backdrop-filter: blur(6px) saturate(130%) !important;
     -webkit-backdrop-filter: blur(6px) saturate(130%) !important;
+  }
+}
+
+/* =========================================================
+   FITUR MUSIMAN: KEMBANG API TAHUN BARU 2027 (KHUSUS DESKTOP)
+   Dikurung ketat di dalam #buyer-white-stage (Stand & FAQ saja)
+   Layering: .yupien-fw-dimmer (z:0) < .yupien-fw-stage (z:1) < .yupien-bg-stage (z:2) < .buyer-white-stage-content (z:3)
+   ========================================================= */
+#buyer-tab-home .yupien-fw-dimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(16, 29, 24, 0.34) 0%,
+    rgba(12, 22, 18, 0.48) 100%
+  );
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+  contain: layout style paint;
+}
+
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .yupien-fw-dimmer {
+  opacity: 1;
+  transition: opacity 450ms ease-out;
+  will-change: opacity;
+}
+
+/* Transisi warna halus untuk teks polos di atas background putih (di luar kartu putih) saat dimmer aktif */
+#buyer-tab-home #buyer-white-stage .terms-section-title,
+#buyer-tab-home #buyer-white-stage .btn-terms-minimal-link,
+#buyer-tab-home #buyer-white-stage .stand-group-title,
+#buyer-tab-home #buyer-white-stage .stand-group-count-badge,
+#buyer-tab-home #buyer-white-stage .section-head-row:not(.stands-head-glass) h2,
+#buyer-tab-home #buyer-white-stage .section-head-row:not(.stands-head-glass) p {
+  transition: color 450ms ease, text-shadow 450ms ease, background-color 450ms ease, border-color 450ms ease;
+}
+
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .terms-section-title,
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .stand-group-title,
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .section-head-row:not(.stands-head-glass) h2 {
+  color: #F8FAFC;
+  text-shadow: 0 2px 10px rgba(10, 20, 16, 0.45);
+}
+
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .btn-terms-minimal-link,
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .section-head-row:not(.stands-head-glass) p {
+  color: #E2E8F0;
+  text-shadow: 0 1px 8px rgba(10, 20, 16, 0.4);
+}
+
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .stand-group-count-badge {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #F8FAFC;
+}
+
+/* Logo 3D menyala cerah & kontras saat latar meredup (tanpa drop-shadow agar bebas lag Safari; pendaran emas berasal dari .yupien-fw-sticky::before) */
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .yupien-3d-svg {
+  opacity: 1;
+  filter: brightness(1.14) saturate(1.85) contrast(1.14);
+  transform: translate3d(0, 0, 0) scale(1.025);
+  transition:
+    opacity 420ms ease-out,
+    filter 420ms ease-out,
+    transform 420ms ease-out;
+  will-change: opacity, transform;
+}
+
+#buyer-tab-home .yupien-fw-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#buyer-tab-home .yupien-fw-sticky {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Pendaran emas hangat di belakang logo (menggantikan drop-shadow): statis, HANYA opacity yang dianimasikan sinkron dengan dimmer */
+#buyer-tab-home .yupien-fw-sticky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 46% 40% at 50% 50%,
+    rgba(240, 168, 48, 0.26) 0%,
+    rgba(240, 168, 48, 0.11) 42%,
+    rgba(240, 168, 48, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 900ms ease-in-out;
+}
+
+#buyer-tab-home #buyer-white-stage.yupien-fw-dimmed .yupien-fw-sticky::before {
+  opacity: 1;
+  transition: opacity 450ms ease-out;
+}
+
+#buyer-tab-home .yupien-fireworks-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: layout style paint;
+}
+
+.yupien-fw-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 16px 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 83, 30, 0.30);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 12px rgba(20, 83, 56, 0.12);
+  color: #145338;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease,
+    opacity 0.22s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.yupien-fw-fab[hidden] {
+  display: none !important;
+}
+
+.yupien-fw-fab.is-offstage {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(10px) !important;
+}
+
+.yupien-fw-fab:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(217, 83, 30, 0.55);
+  box-shadow: 0 6px 16px rgba(20, 83, 56, 0.16);
+}
+
+.yupien-fw-fab:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.yupien-fw-fab:disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+  border-color: rgba(20, 83, 56, 0.18);
+  box-shadow: 0 6px 16px rgba(20, 83, 56, 0.08);
+}
+
+.yupien-fw-fab-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  color: #D9531E;
+}
+
+.yupien-fw-fab.is-launching .yupien-fw-fab-icon {
+  color: #D98A16;
+}
+
+.yupien-fw-fab-label {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1023px), (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  #buyer-tab-home .yupien-fw-dimmer,
+  #buyer-tab-home .yupien-fw-stage,
+  #buyer-tab-home .yupien-fireworks-canvas,
+  .yupien-fw-fab {
+    display: none !important;
   }
 }
