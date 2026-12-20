@@ -1876,6 +1876,9 @@
     if (typeof closeMobileOrderDetail === "function" && viewId !== "view-buyer") {
       closeMobileOrderDetail({ fromPopstate: true });
     }
+    if (typeof clearQrisReservationTimer === "function" && viewId !== "view-buyer") {
+      clearQrisReservationTimer({ clearStorage: true });
+    }
     currentMainViewId = viewId;
     const isLanding = viewId === "view-landing";
     document.documentElement.classList.toggle("landing-locked", isLanding);
@@ -3387,6 +3390,9 @@
     if (tabName !== "orders" && typeof closeMobileOrderDetail === "function") {
       closeMobileOrderDetail({ fromPopstate: true });
     }
+    if (tabName !== "qris" && typeof clearQrisReservationTimer === "function") {
+      clearQrisReservationTimer({ clearStorage: true });
+    }
     currentBuyerSubtab = tabName || "home";
     setCartDrawerOpen(false);
     if (tabName === "home" || tabName === "stands") {
@@ -4184,6 +4190,143 @@
     };
   }
 
+  const QRIS_TIMER_END_STORAGE_KEY = "yupien_qris_timer_end";
+  const QRIS_TIMER_SIG_STORAGE_KEY = "yupien_qris_timer_sig";
+  const QRIS_RESERVATION_DURATION_MS = 15 * 60 * 1000;
+  let qrisReservationIntervalId = null;
+  let isQrisReservationExpired = false;
+
+  function buildQrisPayloadSignature(payload) {
+    if (!payload) return "";
+    const itemsKey = (payload.items || [])
+      .map((it) => `${it.productId}:${it.qty}:${it.price}`)
+      .join(",");
+    return `${payload.merchantId || ""}|${payload.total || 0}|${payload.pickupTime || ""}|${itemsKey}`;
+  }
+
+  function clearQrisReservationTimer(options = {}) {
+    if (qrisReservationIntervalId !== null) {
+      clearInterval(qrisReservationIntervalId);
+      qrisReservationIntervalId = null;
+    }
+    isQrisReservationExpired = false;
+    if (options.clearStorage !== false) {
+      try {
+        sessionStorage.removeItem(QRIS_TIMER_END_STORAGE_KEY);
+        sessionStorage.removeItem(QRIS_TIMER_SIG_STORAGE_KEY);
+      } catch (_err) {
+        // Abaikan jika sessionStorage dibatasi
+      }
+    }
+    const bannerEl = document.getElementById("qris-reservation-timer-banner");
+    const titleEl = document.getElementById("qris-timer-title");
+    const descEl = document.getElementById("qris-timer-desc");
+    const countEl = document.getElementById("qris-timer-countdown");
+    const submitBtn = document.getElementById("btn-submit-order-final");
+    if (bannerEl) {
+      bannerEl.classList.remove("is-warning", "is-expired");
+    }
+    if (titleEl) {
+      titleEl.textContent = "Timer Reservasi Stok • Batas Waktu Pembayaran QRIS";
+    }
+    if (descEl) {
+      descEl.textContent = "Stok menu diprioritaskan selama 15 menit sebelum bukti transfer dikirim.";
+    }
+    if (countEl) {
+      countEl.textContent = "15:00";
+    }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+    }
+  }
+
+  function startQrisReservationTimer(payload) {
+    if (qrisReservationIntervalId !== null) {
+      clearInterval(qrisReservationIntervalId);
+      qrisReservationIntervalId = null;
+    }
+
+    const sig = buildQrisPayloadSignature(payload);
+    let endTimeMs = 0;
+
+    try {
+      const savedEnd = Number(sessionStorage.getItem(QRIS_TIMER_END_STORAGE_KEY) || 0);
+      const savedSig = sessionStorage.getItem(QRIS_TIMER_SIG_STORAGE_KEY) || "";
+      if (savedEnd > 0 && savedSig === sig) {
+        endTimeMs = savedEnd;
+      } else {
+        endTimeMs = Date.now() + QRIS_RESERVATION_DURATION_MS;
+        sessionStorage.setItem(QRIS_TIMER_END_STORAGE_KEY, String(endTimeMs));
+        sessionStorage.setItem(QRIS_TIMER_SIG_STORAGE_KEY, sig);
+      }
+    } catch (_err) {
+      endTimeMs = Date.now() + QRIS_RESERVATION_DURATION_MS;
+    }
+
+    const bannerEl = document.getElementById("qris-reservation-timer-banner");
+    const titleEl = document.getElementById("qris-timer-title");
+    const descEl = document.getElementById("qris-timer-desc");
+    const countEl = document.getElementById("qris-timer-countdown");
+    const submitBtn = document.getElementById("btn-submit-order-final");
+
+    const renderTick = () => {
+      const remainingSec = Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
+      const mins = Math.floor(remainingSec / 60);
+      const secs = remainingSec % 60;
+      const formatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+      if (countEl) countEl.textContent = formatted;
+
+      if (remainingSec <= 0) {
+        isQrisReservationExpired = true;
+        if (qrisReservationIntervalId !== null) {
+          clearInterval(qrisReservationIntervalId);
+          qrisReservationIntervalId = null;
+        }
+        if (bannerEl) {
+          bannerEl.classList.remove("is-warning");
+          bannerEl.classList.add("is-expired");
+        }
+        if (titleEl) {
+          titleEl.textContent = "Waktu Reservasi Stok Berakhir";
+        }
+        if (descEl) {
+          descEl.textContent = "Waktu reservasi 15 menit berakhir — silakan ulangi checkout jika stok masih tersedia.";
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+        }
+        return;
+      }
+
+      isQrisReservationExpired = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+      }
+
+      const isWarn = remainingSec <= 180;
+      if (bannerEl) {
+        bannerEl.classList.remove("is-expired");
+        bannerEl.classList.toggle("is-warning", isWarn);
+      }
+      if (titleEl) {
+        titleEl.textContent = isWarn
+          ? "Segera Selesaikan Pembayaran QRIS"
+          : "Timer Reservasi Stok • Batas Waktu Pembayaran QRIS";
+      }
+      if (descEl) {
+        descEl.textContent = isWarn
+          ? "Sisa waktu reservasi kurang dari 3 menit. Segera unggah bukti transfer Anda."
+          : "Stok menu diprioritaskan selama 15 menit sebelum bukti transfer dikirim.";
+      }
+    };
+
+    renderTick();
+    if (!isQrisReservationExpired) {
+      qrisReservationIntervalId = setInterval(renderTick, 1000);
+    }
+  }
+
   function openQrisPaymentModal(payload) {
     const merchant = appState.merchants.find((m) => m.id === payload.merchantId);
     if (!merchant) return;
@@ -4205,14 +4348,17 @@
     if (previewWrap) previewWrap.style.display = "none";
     setFieldError("input-proof-file", "err-proof-file", "");
     switchBuyerSubtab("qris");
+    startQrisReservationTimer(payload);
   }
 
   function closeQrisModalByUser() {
+    clearQrisReservationTimer({ clearStorage: true });
     switchBuyerSubtab("checkout");
   }
 
   function closeQrisModalAfterSuccess() {
-    // Transisi langsung ke halaman status pesanan setelah bukti QRIS tersimpan
+    // Hapus timer reservasi & transisi ke halaman status pesanan setelah bukti QRIS tersimpan
+    clearQrisReservationTimer({ clearStorage: true });
   }
 
   function buildOrderWhatsAppUrl(order, mode = "confirm") {
@@ -4278,6 +4424,11 @@
   async function finalizeOrderWithProof(evt) {
     evt.preventDefault();
     if (!pendingCheckoutPayload) return;
+
+    if (isQrisReservationExpired) {
+      showToast("Waktu reservasi 15 menit berakhir — silakan ulangi checkout jika stok masih tersedia.", "error");
+      return;
+    }
 
     const fileInput = document.getElementById("input-proof-file");
     const file = fileInput?.files?.[0];

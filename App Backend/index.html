@@ -716,6 +716,27 @@
           </div>
 
           <div class="modal-body">
+            <!-- Banner Timer Reservasi Stok 15 Menit -->
+            <div id="qris-reservation-timer-banner" class="qris-timer-banner" role="status" aria-live="polite">
+              <div class="qris-timer-left">
+                <span class="qris-timer-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                  </svg>
+                </span>
+                <div class="qris-timer-copy">
+                  <strong id="qris-timer-title" class="qris-timer-title">Timer Reservasi Stok &bull; Batas Waktu Pembayaran QRIS</strong>
+                  <p id="qris-timer-desc" class="qris-timer-desc">Stok menu diprioritaskan selama 15 menit sebelum bukti transfer dikirim.</p>
+                </div>
+              </div>
+              <div class="qris-timer-countdown-wrap">
+                <span class="qris-timer-countdown-label">Sisa Waktu</span>
+                <strong id="qris-timer-countdown" class="qris-timer-countdown">15:00</strong>
+              </div>
+            </div>
+
             <div class="qris-modal-grid">
               <div class="qris-scan-column">
                 <div class="qris-image-frame">
