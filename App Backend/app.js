@@ -569,8 +569,56 @@
 
   const BUYER_PROFILE_STORAGE_KEY = "yupien_buyer_profile";
   const BUYER_RECENT_ORDERS_KEY = "yupien_buyer_recent_orders";
+  const ADMIN_BYPASS_HOURS_KEY = "yupien_admin_bypass_hours";
   let latestCheckoutReceipt = null;
   let refreshPickupClockAvailability = null;
+
+  function isAdminBypassHoursEnabled() {
+    try {
+      return localStorage.getItem(ADMIN_BYPASS_HOURS_KEY) === "1";
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function syncAdminBypassHoursControlUi() {
+    const enabled = isAdminBypassHoursEnabled();
+    const toggleEl = document.getElementById("admin-toggle-bypass-hours");
+    const badgeEl = document.getElementById("admin-bypass-hours-badge");
+    const descEl = document.getElementById("admin-bypass-hours-desc");
+
+    if (toggleEl) {
+      toggleEl.checked = enabled;
+      toggleEl.setAttribute("aria-checked", enabled ? "true" : "false");
+    }
+    if (badgeEl) {
+      badgeEl.textContent = enabled ? "Dibuka untuk Uji" : "Normal";
+      badgeEl.classList.toggle("is-bypass", enabled);
+      badgeEl.classList.toggle("is-normal", !enabled);
+    }
+    if (descEl) {
+      descEl.textContent = enabled
+        ? "Akses dibuka oleh admin — seluruh slot jam ambil (09:00–15:00 WIB) dan checkout aktif kapan saja."
+        : "Validasi normal aktif — slot jam ambil mengikuti waktu lokal WIB saat ini (09:00–15:00 WIB).";
+    }
+  }
+
+  function setAdminBypassHoursEnabled(enabled) {
+    const nextState = Boolean(enabled);
+    try {
+      if (nextState) {
+        localStorage.setItem(ADMIN_BYPASS_HOURS_KEY, "1");
+      } else {
+        localStorage.removeItem(ADMIN_BYPASS_HOURS_KEY);
+      }
+    } catch (_err) {
+      // Abaikan jika localStorage dibatasi
+    }
+    syncAdminBypassHoursControlUi();
+    if (typeof refreshPickupClockAvailability === "function") {
+      refreshPickupClockAvailability(true);
+    }
+  }
 
   function getOrderNpmValue(orderOrIdentity) {
     if (orderOrIdentity && typeof orderOrIdentity === "object") {
@@ -654,6 +702,7 @@
   }
 
   function getCurrentWibTimeInfo() {
+    const bypassActive = isAdminBypassHoursEnabled();
     try {
       const parts = new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Jakarta",
@@ -670,7 +719,9 @@
       const isBeforeOpen = totalMinutes < MIN_OP;
       const isAfterClose = totalMinutes > MAX_OP;
       let minSelectableMinutes = MIN_OP;
-      if (!isBeforeOpen && !isAfterClose) {
+      if (bypassActive) {
+        minSelectableMinutes = MIN_OP;
+      } else if (!isBeforeOpen && !isAfterClose) {
         const rounded = Math.ceil(totalMinutes / 5) * 5;
         minSelectableMinutes = Math.min(MAX_OP, Math.max(MIN_OP, rounded));
       } else if (isAfterClose) {
@@ -685,6 +736,7 @@
         MAX_OP,
         isBeforeOpen,
         isAfterClose,
+        bypassActive,
         minSelectableMinutes
       };
     } catch (_err) {
@@ -701,7 +753,12 @@
         MAX_OP: 900,
         isBeforeOpen: totalMinutes < 540,
         isAfterClose: totalMinutes > 900,
-        minSelectableMinutes: totalMinutes > 900 ? null : Math.max(540, Math.min(900, Math.ceil(totalMinutes / 5) * 5))
+        bypassActive,
+        minSelectableMinutes: bypassActive
+          ? 540
+          : totalMinutes > 900
+            ? null
+            : Math.max(540, Math.min(900, Math.ceil(totalMinutes / 5) * 5))
       };
     }
   }
@@ -3984,7 +4041,7 @@
     }
 
     const wibNow = getCurrentWibTimeInfo();
-    if (wibNow.isAfterClose) {
+    if (!wibNow.bypassActive && wibNow.isAfterClose) {
       setFieldError(
         "buyer-pickup",
         "err-buyer-pickup",
@@ -3997,7 +4054,7 @@
     } else if (!/^(0\d|1\d|2[0-3]):[0-5]\d$/.test(pickup) || pickup < "09:00" || pickup > "15:00") {
       setFieldError("buyer-pickup", "err-buyer-pickup", "Jam pengambilan hanya tersedia pukul 09.00 – 15.00 WIB.");
       isValid = false;
-    } else {
+    } else if (!wibNow.bypassActive) {
       const [ph, pm] = pickup.split(":").map(Number);
       const chosenMinutes = ph * 60 + pm;
       if (!wibNow.isBeforeOpen && chosenMinutes < wibNow.totalMinutes) {
@@ -8733,7 +8790,7 @@
       if (nextH === 15) {
         nextM = 0;
       }
-      if (!wib.isBeforeOpen && !wib.isAfterClose && wib.minSelectableMinutes !== null) {
+      if (!wib.bypassActive && !wib.isBeforeOpen && !wib.isAfterClose && wib.minSelectableMinutes !== null) {
         const chosen = nextH * 60 + nextM;
         if (chosen < wib.minSelectableMinutes) {
           nextH = Math.floor(wib.minSelectableMinutes / 60);
@@ -8770,7 +8827,11 @@
         }
       };
 
-      if (wib.isAfterClose) {
+      if (wib.bypassActive) {
+        const msg = `Akses dibuka oleh admin (${wib.formatted} WIB) — seluruh slot 09:00–15:00 WIB dapat dipilih untuk pengujian.`;
+        setBanner(noticeEl, msg, true);
+        setBanner(bannerEl, msg, true);
+      } else if (wib.isAfterClose) {
         const msg = `Saat ini pukul ${wib.formatted} WIB — di luar jam operasional pengambilan (09:00–15:00 WIB). Seluruh slot hari ini sudah terlewat.`;
         setBanner(noticeEl, msg, false);
         setBanner(bannerEl, msg, false);
@@ -8783,16 +8844,16 @@
         setBanner(bannerEl, "", false);
       }
 
-      // Nonaktifkan (disabled) slot jam yang sudah terlewat dari jam lokal WIB saat ini
+      // Nonaktifkan (disabled) slot jam yang sudah terlewat kecuali akses uji Admin aktif
       popover.querySelectorAll(".clock-preset-btn").forEach((btn) => {
         const [sh, sm] = String(btn.dataset.time || "09:00").split(":").map(Number);
         const slotMins = sh * 60 + sm;
-        const isPast = wib.isAfterClose || (!wib.isBeforeOpen && slotMins < wib.totalMinutes);
+        const isPast = !wib.bypassActive && (wib.isAfterClose || (!wib.isBeforeOpen && slotMins < wib.totalMinutes));
         btn.disabled = isPast;
         btn.classList.toggle("is-past", isPast);
       });
 
-      const allDisabled = wib.isAfterClose;
+      const allDisabled = !wib.bypassActive && wib.isAfterClose;
       if (hourSlider) hourSlider.disabled = allDisabled;
       if (minSlider) minSlider.disabled = allDisabled || currentHour === 15;
       if (hourUpBtn) hourUpBtn.disabled = allDisabled || currentHour >= 15;
@@ -8814,8 +8875,13 @@
         const match = /^(\d{2}):(\d{2})$/.exec(currentVal);
         const existingMins = match ? Number(match[1]) * 60 + Number(match[2]) : -1;
         if (existingMins < wib.minSelectableMinutes || existingMins > wib.MAX_OP) {
-          currentHour = Math.floor(wib.minSelectableMinutes / 60);
-          currentMinute = wib.minSelectableMinutes % 60;
+          if (wib.bypassActive) {
+            currentHour = 11;
+            currentMinute = 30;
+          } else {
+            currentHour = Math.floor(wib.minSelectableMinutes / 60);
+            currentMinute = wib.minSelectableMinutes % 60;
+          }
           const hh = String(currentHour).padStart(2, "0");
           const mm = String(currentMinute).padStart(2, "0");
           pickupInput.value = `${hh}:${mm}`;
@@ -8826,7 +8892,7 @@
 
     function syncClockDisplay(writeInput = true) {
       const wib = updateOperationalSlotStates(false);
-      if (wib.isAfterClose) return;
+      if (!wib.bypassActive && wib.isAfterClose) return;
 
       const clamped = clampTime(currentHour, currentMinute);
       currentHour = clamped.h;
@@ -8839,7 +8905,7 @@
       animateDigit(hourValEl, hh);
       animateDigit(minValEl, mm);
 
-      const minHourAllowed = !wib.isBeforeOpen && wib.minSelectableMinutes !== null
+      const minHourAllowed = !wib.bypassActive && !wib.isBeforeOpen && wib.minSelectableMinutes !== null
         ? Math.floor(wib.minSelectableMinutes / 60)
         : 9;
 
@@ -8855,7 +8921,7 @@
       if (hourDownBtn) hourDownBtn.disabled = currentHour <= minHourAllowed;
       if (minUpBtn) minUpBtn.disabled = currentHour === 15;
       if (minDownBtn) {
-        const minTotal = wib.minSelectableMinutes ?? 540;
+        const minTotal = wib.bypassActive ? 540 : (wib.minSelectableMinutes ?? 540);
         minDownBtn.disabled = currentHour === 15 || currentHour * 60 + currentMinute <= minTotal;
       }
 
@@ -8880,7 +8946,7 @@
 
     function openPickupPicker() {
       const wib = updateOperationalSlotStates(true);
-      if (!wib.isAfterClose) {
+      if (wib.bypassActive || !wib.isAfterClose) {
         const hadValidInput = parseInputIntoClock();
         syncClockDisplay(!hadValidInput || pickupInput.value !== `${String(currentHour).padStart(2, "0")}:${String(currentMinute).padStart(2, "0")}`);
       }
@@ -8892,7 +8958,7 @@
 
     refreshPickupClockAvailability = (autoSelectNext = false) => {
       const wib = updateOperationalSlotStates(autoSelectNext);
-      if (!wib.isAfterClose) {
+      if (wib.bypassActive || !wib.isAfterClose) {
         parseInputIntoClock();
         syncClockDisplay(false);
       }
@@ -14630,6 +14696,25 @@
       loadAdminPanelData();
     });
     document.getElementById("btn-admin-lock")?.addEventListener("click", lockAdminPanel);
+    syncAdminBypassHoursControlUi();
+    document.getElementById("admin-toggle-bypass-hours")?.addEventListener("change", (evt) => {
+      const enabled = Boolean(evt.target.checked);
+      setAdminBypassHoursEnabled(enabled);
+      showToast(
+        enabled
+          ? "Checkout di luar jam operasional dibuka untuk uji coba (09:00–15:00 WIB)."
+          : "Validasi jam operasional dikembalikan ke mode Normal (09:00–15:00 WIB).",
+        enabled ? "warning" : "success"
+      );
+    });
+    window.addEventListener("storage", (evt) => {
+      if (evt.key === ADMIN_BYPASS_HOURS_KEY) {
+        syncAdminBypassHoursControlUi();
+        if (typeof refreshPickupClockAvailability === "function") {
+          refreshPickupClockAvailability(true);
+        }
+      }
+    });
     document.getElementById("admin-search-merchant")?.addEventListener("input", renderAdminMerchantList);
     document.getElementById("admin-filter-status")?.addEventListener("change", renderAdminMerchantList);
 

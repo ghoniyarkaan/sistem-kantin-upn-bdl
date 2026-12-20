@@ -2554,6 +2554,24 @@
         </header>
 
         <main class="admin-main-container">
+          <!-- KONTROL OPERASIONAL ADMIN: BUKA-TUTUP CHECKOUT DI LUAR JAM 09:00-15:00 WIB -->
+          <section class="admin-ops-hours-bar" aria-label="Kontrol Jam Operasional Pengambilan">
+            <div class="admin-ops-hours-copy">
+              <div class="admin-ops-hours-title-row">
+                <span class="admin-ops-hours-title">Buka Checkout di Luar Jam Operasional (09:00-15:00 WIB)</span>
+                <span id="admin-bypass-hours-badge" class="admin-ops-status-badge is-normal">Normal</span>
+              </div>
+              <p id="admin-bypass-hours-desc" class="admin-ops-hours-desc">
+                Validasi normal aktif — slot jam ambil mengikuti waktu lokal WIB saat ini (09:00–15:00 WIB).
+              </p>
+            </div>
+            <label class="admin-ops-switch" for="admin-toggle-bypass-hours"
+              title="Aktifkan untuk membuka seluruh slot jam ambil 09:00-15:00 WIB di luar jam operasional">
+              <input type="checkbox" id="admin-toggle-bypass-hours" role="switch" aria-checked="false" />
+              <span class="admin-ops-slider" aria-hidden="true"></span>
+            </label>
+          </section>
+
           <!-- PANEL 1 (DEFAULT): OMZET & TOP MENU TERLARIS -->
           <div id="admin-panel-analytics" class="admin-subtab-panel active">
             <section class="admin-toolbar-flat admin-analytics-toolbar">
