@@ -16820,3 +16820,514 @@ body.drawer-open {
     padding-top: 12px;
   }
 }
+
+
+/* =========================================================================
+   UNIFIED CUSTOM DATE RANGE & PRODUCT CATEGORY FILTER BAR (ADMIN & TENANT)
+   ========================================================================= */
+.custom-filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.custom-filter-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #143625;
+  white-space: nowrap;
+}
+
+.merchant-unified-filter-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.merchant-filter-inputs-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.merchant-filter-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.merchant-cat-select {
+  min-width: 158px;
+  height: 38px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.merchant-unified-filter-bar .merchant-date-input {
+  width: 155px;
+  height: 38px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.admin-custom-filter-field .admin-date-input {
+  width: 148px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-custom-filter-field .admin-period-select {
+  min-width: 154px;
+}
+
+#view-merchant.merchant-theme-dark .custom-filter-label {
+  color: #CBD5E1 !important;
+}
+
+#view-merchant.merchant-theme-dark .merchant-unified-filter-bar .input-control {
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+@media (max-width: 768px) {
+  .merchant-filter-inputs-row,
+  .admin-shell-v2 .admin-toolbar-filter-left {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .custom-filter-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .merchant-filter-inputs-row .custom-filter-field:nth-child(3),
+  .merchant-filter-inputs-row #btn-refresh-olap,
+  .admin-shell-v2 .admin-toolbar-filter-left .admin-custom-filter-field:nth-child(3),
+  .admin-shell-v2 .admin-toolbar-filter-left #admin-analytics-date-label {
+    grid-column: 1 / -1;
+  }
+
+  .merchant-unified-filter-bar .merchant-date-input,
+  .merchant-cat-select,
+  .admin-custom-filter-field .admin-date-input,
+  .admin-custom-filter-field .admin-select-wrap,
+  .admin-custom-filter-field .admin-period-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+
+/* =========================================================================
+   PANEL ADMIN: HEADER EKSPOR SEJAJAR, KARTU FILTER 4-KONTROL & CUSTOM CALENDAR
+   ========================================================================= */
+.admin-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.admin-topbar-actions .btn-admin-export-primary-green {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #143625;
+  background: linear-gradient(135deg, #1b4d3e 0%, #143625 100%);
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(20, 54, 37, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+
+.admin-topbar-actions .btn-admin-export-primary-green:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(20, 54, 37, 0.22);
+}
+
+.admin-topbar-actions .btn-admin-export-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.2);
+  background: #ffffff;
+  color: #143625;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.admin-topbar-actions .btn-admin-export-outline:hover {
+  background: #f3f7f4;
+  border-color: #1b4d3e;
+  transform: translateY(-1px);
+}
+
+.admin-topbar-actions .btn-admin-refresh-clean {
+  height: 38px;
+}
+
+.admin-filter-card {
+  background: #ffffff;
+  border: 1px solid rgba(20, 54, 37, 0.12);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(20, 54, 37, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-filter-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.admin-filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.admin-filter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #365043;
+  letter-spacing: 0.01em;
+}
+
+.admin-datepicker-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.admin-datepicker-trigger {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(20, 54, 37, 0.2);
+  background: #ffffff;
+  color: #143625;
+  font-size: 0.86rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.admin-datepicker-trigger:hover {
+  border-color: #1b4d3e;
+  background: #fafcfb;
+}
+
+.admin-datepicker-trigger[aria-expanded="true"],
+.admin-datepicker-trigger:focus-visible {
+  outline: none;
+  border-color: #1b4d3e;
+  box-shadow: 0 0 0 3px rgba(27, 77, 62, 0.14);
+}
+
+.admin-datepicker-icon {
+  color: #4b685a;
+  flex-shrink: 0;
+}
+
+.admin-filter-select-wrap {
+  width: 100%;
+  display: flex;
+}
+
+.admin-filter-select-uniform {
+  width: 100%;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 36px 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(20, 54, 37, 0.2) !important;
+  background-color: #ffffff !important;
+  color: #143625 !important;
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none !important;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.admin-filter-select-uniform:focus {
+  outline: none;
+  border-color: #1b4d3e !important;
+  box-shadow: 0 0 0 3px rgba(27, 77, 62, 0.14) !important;
+}
+
+.admin-filter-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid rgba(20, 54, 37, 0.08);
+}
+
+.admin-filter-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #f1f6f3;
+  color: #1b4d3e;
+  font-size: 0.81rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* Custom Lightweight Calendar Popover (Admin Only) */
+.admin-cal-popover {
+  position: fixed;
+  z-index: 2500;
+  width: 286px;
+  background: #ffffff;
+  border: 1px solid rgba(20, 54, 37, 0.14);
+  border-radius: 14px;
+  box-shadow: 0 16px 36px rgba(15, 36, 26, 0.16), 0 4px 12px rgba(15, 36, 26, 0.08);
+  padding: 12px;
+  color: #18261e;
+  font-family: inherit;
+  user-select: none;
+}
+
+.admin-cal-popover[hidden] {
+  display: none !important;
+}
+
+.admin-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.admin-cal-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(20, 54, 37, 0.14);
+  background: #f7faf8;
+  color: #143625;
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.admin-cal-nav-btn:hover {
+  background: #e8f3ee;
+  border-color: #1b4d3e;
+}
+
+.admin-cal-selects {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-cal-select {
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(20, 54, 37, 0.16);
+  background: #ffffff;
+  color: #143625;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-cal-select.is-month {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-cal-select.is-year {
+  width: 68px;
+  flex-shrink: 0;
+}
+
+.admin-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.admin-cal-weekdays span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6b7f74;
+  padding: 3px 0;
+}
+
+.admin-cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.admin-cal-day {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #18261e;
+  font-size: 0.81rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.admin-cal-day:hover {
+  background: #eef5f1;
+}
+
+.admin-cal-day.is-outside {
+  color: #a9b8af;
+  font-weight: 500;
+}
+
+.admin-cal-day.is-in-range {
+  background: #e8f3ee;
+  color: #143625;
+}
+
+.admin-cal-day.is-today {
+  border-color: #d98a16;
+  font-weight: 800;
+}
+
+.admin-cal-day.is-selected {
+  background: #1b4d3e !important;
+  color: #ffffff !important;
+  border-color: #1b4d3e !important;
+  font-weight: 700;
+}
+
+.admin-cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(20, 54, 37, 0.08);
+}
+
+.admin-cal-today-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(27, 77, 62, 0.22);
+  background: #f1f6f3;
+  color: #1b4d3e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-cal-today-btn:hover {
+  background: #e2efe8;
+}
+
+.admin-cal-close-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #5c6b62;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-cal-close-btn:hover {
+  color: #143625;
+  background: #f3f6f4;
+}
+
+@media (max-width: 1100px) {
+  .admin-filter-controls-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-page-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .admin-topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .admin-topbar-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .admin-filter-controls-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-filter-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
